@@ -5,18 +5,32 @@ on:
 concurrency: { group: map, cancel-in-progress: true }
 permissions: { contents: write }
 jobs:
-  wide:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+  heights:
+    strategy:
+      fail-fast: false
+      matrix: { include: [ { n: 1, os: ubuntu-latest }, { n: 2, os: ubuntu-24.04-arm }, { n: 4, os: windows-latest }, { n: 5, os: ubuntu-latest }, { n: 6, os: ubuntu-22.04 } ] }
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: '3.13' }
       - run: pip install -r mapbuilder/requirements.txt
-      - run: PYTHONPATH=mapbuilder python mapbuilder/fetch_wide.py
+      - run: PYTHONPATH=mapbuilder python mapbuilder/fetch_heights.py
+      - uses: actions/upload-artifact@v5
+        with: { name: 'heights-${{ matrix.n }}', path: wide }
+  save:
+    needs: [heights]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: map-wide, path: map }
+      - uses: actions/download-artifact@v6
+        with: { path: got }
       - run: |
-          gzip -9 wide/osm.json && ls -la wide && cd wide
-          printf 'osm.json.gz: (c) OpenStreetMap contributors, ODbL.\n' > README.md
-          git init -q -b map-wide && git add -A
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Map data"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" map-wide
+          C=$(ls -d got/heights-* | head -1); cp "$C"/heights.json.gz map/ && cd map && ls -la
+          printf 'osm.json.gz: (c) OpenStreetMap contributors, ODbL.\nheights.json.gz: Direccion General del Catastro, outlines and floors only.\n' > README.md
+          git add -A && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Building heights"
+          git push origin map-wide
