@@ -42,6 +42,8 @@ OX, OY = TO_UTM.transform(ORIGIN_LON, ORIGIN_LAT)
 OVERPASS = [
     "https://overpass-api.de/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
 ]
 CATASTRO = [
     "https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx",
@@ -157,7 +159,13 @@ def fetch() -> None:
     shutil.rmtree(new, ignore_errors=True)
     new.mkdir(parents=True)
     with httpx.Client(headers=HEADERS, follow_redirects=True) as client:
-        fetch_osm(client, new)
+        try:
+            fetch_osm(client, new)
+        except SystemExit as exc:
+            if not (RAW / "osm.json").exists():
+                raise
+            print(f"WARNING: {exc}. Using the saved OpenStreetMap data.", file=sys.stderr)
+            shutil.copy(RAW / "osm.json", new)
         try:
             fetch_catastro(client, new)
         except ConnectionError as exc:

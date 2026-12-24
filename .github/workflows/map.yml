@@ -19,6 +19,8 @@ jobs:
       - run: pip install -r mapbuilder/requirements.txt
       - run: |
           mkdir -p data
+          if git fetch --depth 1 origin map-data; then git archive FETCH_HEAD raw | tar x -C data; fi
+          rm -f data/raw/catastro_*.gml
           python mapbuilder/build_city.py fetch
           ls data/raw/catastro_8.gml
           mkdir /tmp/map && cp -r data/raw /tmp/map/ && cd /tmp/map
