@@ -13,6 +13,7 @@ import hashlib
 import json
 import math
 import re
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -39,7 +40,10 @@ OVERPASS = [
     "https://overpass-api.de/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
 ]
-CATASTRO = "http://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx"
+CATASTRO = [
+    "https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx",
+    "http://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx",
+]
 HEADERS = {"User-Agent": "murcia-open-world/0.1 (hobby game map builder)"}
 
 # road type -> (width in metres when not tagged, cars allowed)
@@ -62,12 +66,15 @@ def overpass_query() -> str:
         'way["waterway"~"^(river|riverbank)$"]',
         'way["leisure"~"^(park|garden)$"]', 'relation["leisure"~"^(park|garden)$"]',
         'way["landuse"="grass"]', 'node["natural"="tree"]',
+        'way["building:part"]', 'relation["building:part"]',
+        'nwr["historic"]["name"]', 'nwr["tourism"~"^(museum|attraction|gallery)$"]["name"]',
+        'nwr["amenity"~"^(place_of_worship|theatre|townhall|marketplace|university)$"]["name"]',
     ]
     bounds = f"({SOUTH},{WEST},{NORTH},{EAST})"
     return "[out:json][timeout:120];(" + "".join(p + bounds + ";" for p in parts) + ");out geom;"
 
 
-def fetch_osm(client: httpx.Client) -> None:
+def fetch_osm(client: httpx.Client, folder: Path) -> None:
     error = "no attempt made"
     for attempt in range(3):
         for url in OVERPASS:
@@ -76,7 +83,7 @@ def fetch_osm(client: httpx.Client) -> None:
                 r.raise_for_status()
                 data = r.json()
                 if len(data.get("elements", [])) > 100:
-                    (RAW / "osm.json").write_text(json.dumps(data))
+                    (folder / "osm.json").write_text(json.dumps(data))
                     print(f"OpenStreetMap: {len(data['elements'])} objects")
                     return
                 error = f"{url}: too few objects ({data.get('remark', 'no remark')})"
@@ -87,7 +94,7 @@ def fetch_osm(client: httpx.Client) -> None:
     raise SystemExit(f"OpenStreetMap download failed: {error}")
 
 
-def fetch_catastro(client: httpx.Client) -> None:
+def fetch_catastro(client: httpx.Client, folder: Path) -> None:
     """Service limit is 4 km2 and 5,000 features per request, so ask in quarters."""
     x0, y0, x1, y1 = game_bounds_utm()
     xm, ym = (x0 + x1) / 2, (y0 + y1) / 2
@@ -98,28 +105,42 @@ def fetch_catastro(client: httpx.Client) -> None:
             "typenames": "BU.BUILDINGPART", "srsname": "EPSG::25830",
             "bbox": ",".join(str(round(v)) for v in q),
         }
-        r = client.get(CATASTRO, params=params, timeout=180)
-        r.raise_for_status()
-        count = len(parse_catastro(r.content))
-        if count == 0:
-            raise ValueError(f"Catastro returned no buildings for part {i}: {r.text[:200]}")
-        (RAW / f"catastro_{i}.gml").write_bytes(r.content)
-        print(f"Catastro part {i + 1}/4: {count} building parts")
+        error: Exception | None = None
+        for attempt, url in enumerate(CATASTRO * 2):
+            try:
+                r = client.get(url, params=params, timeout=90)
+                r.raise_for_status()
+                count = len(parse_catastro(r.content))
+                if count == 0:
+                    raise ValueError(f"no buildings in the answer: {r.text[:200]}")
+                (folder / f"catastro_{i}.gml").write_bytes(r.content)
+                print(f"Catastro part {i + 1}/4: {count} building parts")
+                break
+            except (httpx.HTTPError, ValueError, etree.XMLSyntaxError) as exc:
+                error = exc
+                print(f"  Catastro attempt {attempt + 1}: {exc}", file=sys.stderr)
+                time.sleep(4)
+        else:
+            raise ConnectionError(f"part {i + 1}: {error}")
 
 
 def fetch() -> None:
-    RAW.mkdir(parents=True, exist_ok=True)
-    for old in RAW.glob("*"):
-        old.unlink()
+    """Replaces data/raw only when the new download is usable."""
+    new = RAW.with_name("raw_new")
+    shutil.rmtree(new, ignore_errors=True)
+    new.mkdir(parents=True)
     with httpx.Client(headers=HEADERS, follow_redirects=True) as client:
-        fetch_osm(client)
+        fetch_osm(client, new)
         try:
-            fetch_catastro(client)
-        except (httpx.HTTPError, ValueError, etree.XMLSyntaxError) as exc:
-            for partial in RAW.glob("catastro_*.gml"):
+            fetch_catastro(client, new)
+        except ConnectionError as exc:
+            for partial in new.glob("catastro_*.gml"):
                 partial.unlink()  # half a city from each source would overlap
-            print(f"WARNING: Catastro failed, using OpenStreetMap buildings instead. {exc}",
-                  file=sys.stderr)
+            print(f"WARNING: Catastro failed. {exc}", file=sys.stderr)
+            for saved in RAW.glob("catastro_*.gml"):
+                shutil.copy(saved, new)  # buildings from an earlier download still fit
+    shutil.rmtree(RAW, ignore_errors=True)
+    new.rename(RAW)
 
 
 # ---------------------------------------------------------------- geometry helpers

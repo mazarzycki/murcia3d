@@ -11,7 +11,7 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write # saves the map download to the map-data branch
   pages: write
   id-token: write
 
@@ -41,27 +41,22 @@ jobs:
       - run: npm test
         working-directory: game
 
-      - name: Reuse downloaded map data
-        id: map
-        if: ${{ !inputs.refresh_map }}
-        uses: actions/cache/restore@v6
-        with:
-          path: data/raw
-          key: map-${{ hashFiles('mapbuilder/build_city.py') }}-${{ github.run_id }}
-          restore-keys: map-${{ hashFiles('mapbuilder/build_city.py') }}-
+      # The download is kept in the map-data branch, so builds do not depend on the map servers.
+      - name: Get saved map data
+        run: |
+          mkdir -p data
+          if git fetch --depth 1 origin map-data; then git archive FETCH_HEAD raw | tar x -C data; fi
+          if [ -f data/raw/osm.json ]; then echo "SAVED=yes" >> "$GITHUB_ENV"; fi
       - name: Download map data
-        id: fetch
-        if: ${{ !steps.map.outputs.cache-matched-key }}
+        if: ${{ env.SAVED != 'yes' || inputs.refresh_map }}
         run: |
           python mapbuilder/build_city.py fetch
-          if [ -f data/raw/catastro_3.gml ]; then echo "complete=yes" >> "$GITHUB_OUTPUT"
-          else echo "::warning::Catastro was not available. Building heights are estimated from OpenStreetMap."; fi
-      - name: Keep map data for the next run
-        if: ${{ steps.fetch.outputs.complete == 'yes' }}
-        uses: actions/cache/save@v6
-        with:
-          path: data/raw
-          key: map-${{ hashFiles('mapbuilder/build_city.py') }}-${{ github.run_id }}
+          ls data/raw/catastro_3.gml || echo "::warning::Catastro was not available, building heights are estimated."
+          mkdir /tmp/map && cp -r data/raw /tmp/map/ && cd /tmp/map
+          printf '# Map data\n\nraw/osm.json: (c) OpenStreetMap contributors, ODbL.\nraw/catastro_*.gml: Direccion General del Catastro.\n' > README.md
+          git init -q -b map-data && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Map data"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" map-data
 
       - name: Build the real city
         run: python mapbuilder/build_city.py build
