@@ -91,7 +91,7 @@ export function buildCity(city: City, reflections: THREE.Texture): Scenery {
   }
   const turn = new THREE.Quaternion(), upAxis = new THREE.Vector3(0, 1, 0)
 
-  for (const b of city.buildings) {
+  for (const b of [...city.buildings, ...city.outer.buildings]) {
     const t = middle(b.r[0]), stone = b.s < 0, seed = Math.max(0, b.s)
     // Tall blocks are mostly modern, low houses mostly traditional.
     const look = stone ? 'stone' : b.h > 20 ? ['modern', 'modern', 'brick', 'small', 'office', 'bay'][seed % 6] : ['classic', 'ornate', 'classic', 'small', 'bay', 'brick', 'modern'][seed % 7]
@@ -142,13 +142,15 @@ export function buildCity(city: City, reflections: THREE.Texture): Scenery {
   }
 
   const water = new Batch()
-  for (const s of city.surfaces) {
+  for (const s of [...city.surfaces, ...city.outer.surfaces]) {
     if (s.k === 'water') water.flat(s.r, WATER_Y, tint.set('#fff'), 0)
     else middle(s.r[0]).flat(s.r, 0, tint.set(GROUND[s.k]), GROUND_LAYER[s.k])
   }
   tint.set('#b7a184') // river walls face the water, so they run the other way round
-  for (const r of city.river) for (let i = 0; i < r.length; i += 2) {
+  const [bx0, bz0, bx1, bz1] = city.bounds, same = (a: number, b: number, c: number) => Math.abs(a - c) < 0.4 && Math.abs(b - c) < 0.4
+  for (const r of [...city.river, ...city.outer.river]) for (let i = 0; i < r.length; i += 2) {
     const j = (i + 2) % r.length, len = Math.hypot(r[j] - r[i], r[j + 1] - r[i + 1])
+    if (same(r[i], r[j], bx0) || same(r[i], r[j], bx1) || same(r[i + 1], r[j + 1], bz0) || same(r[i + 1], r[j + 1], bz1)) continue // the river flows on here
     tileAt(r[i], r[i + 1]).wall(r[j], r[j + 1], r[i], r[i + 1], WATER_Y, 0, tint, L.stone, len / 4, 0.8, 0.6)
   }
   tint.set('#d6c3a4')
@@ -163,7 +165,7 @@ export function buildCity(city: City, reflections: THREE.Texture): Scenery {
   for (const rings of groupRings(city.deck)) middle(rings[0]).flat(rings, -0.6, tint, 0, true)
 
   // Open ground around the map, so the city does not end in mid-air.
-  const [x0, z0, x1, z1] = city.bounds, far = 900, edge = new Batch()
+  const [x0, z0, x1, z1] = city.outer.bounds, far = 900, edge = new Batch()
   tint.set('#cdb98f')
   for (const [a, b, c, d] of [[x0 - far, z0 - far, x1 + far, z0], [x0 - far, z1, x1 + far, z1 + far], [x0 - far, z0, x0, z1], [x1, z0, x1 + far, z1]])
     edge.flat([[a, b, c, b, c, d, a, d]], 0, tint, 0)

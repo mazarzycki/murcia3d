@@ -1,3 +1,4 @@
+import type { City } from './city'
 import type { Collision, Vec } from './collision'
 import type { Edge, Navigation } from './navigation'
 import type { Signals } from './signals'
@@ -12,33 +13,85 @@ export function steerTo(c: Vehicle, t: Vec, goal: number, dt: number, world: Col
 
 const NEAR = 75, FAR = 230
 
-interface Pilot { car: Vehicle; a: number; e: Edge; next: Edge; lane: number; wait: number; stuck: number; hurry: number; look: number; aim: number; left: number; line: number; patience: number }
+interface Pilot { car: Vehicle; a: number; e: Edge; next: Edge | null; out: { path: Vec[]; i: number } | null; lane: number; wait: number; stuck: number; hurry: number; look: number; aim: number; left: number; line: number; patience: number }
 
 /** Cars with drivers. They use the same physics as the player's car. */
 export class Traffic {
   pilots: Pilot[] = []
   onHonk = (_: Vehicle) => {}
   private starts: { a: number; e: Edge }[] = []
-  constructor(private net: Navigation, private world: Collision, private cars: Vehicle[], private rnd: () => number, private make: () => { colour: number; kind: number }, private signals: Signals | null = null) {
-    net.nodes.forEach((n, a) => { if (net.main.car.has(a)) for (const e of n.to) if (e.car && net.main.car.has(e.n) && e.d > 6) this.starts.push({ a, e }) })
+  private good = new Set<Edge>()
+  private exits = new Map<number, Vec[]>()
+  constructor(private net: Navigation, private world: Collision, private cars: Vehicle[], private rnd: () => number, private make: () => { colour: number; kind: number }, private signals: Signals | null = null, city: City | null = null) {
+    this.plan(city)
+    net.nodes.forEach((n, a) => { for (const e of n.to) if (this.good.has(e) && e.d > 6) this.starts.push({ a, e }) })
   }
+  /** Finds the streets that lead somewhere: on through the city, or out of the map. Dead ends are left out. */
+  private plan(city: City | null) {
+    const N = this.net.nodes
+    if (city) {
+      const [x0, z0, x1, z1] = city.bounds
+      N.forEach((n, i) => {
+        if (Math.min(n.x - x0, x1 - n.x, n.z - z0, z1 - n.z) > 1.6) return
+        const into = this.net.edges.find(e => (e.a === i && e.back) || (e.b === i && e.there))
+        if (into) this.exits.set(i, this.wayOut(city, n, N[into.a === i ? into.b : into.a]))
+      })
+    }
+    N.forEach(n => n.to.forEach(e => { if (e.car) this.good.add(e) }))
+    for (let changed = true; changed;) {
+      changed = false
+      N.forEach((_, a) => {
+        for (const e of N[a].to) if (this.good.has(e) && !this.exits.has(e.n) && !N[e.n].to.some(t => t.n !== a && this.good.has(t))) { this.good.delete(e); changed = true }
+      })
+    }
+  }
+  /** Follows the real street beyond the border for a good hundred metres. */
+  private wayOut(city: City, from: Vec, before: Vec): Vec[] {
+    const path: Vec[] = [{ x: from.x, z: from.z }], used = new Set<object>()
+    let dir = Math.atan2(from.x - before.x, from.z - before.z), long = 0
+    while (long < 150) {
+      const end = path[path.length - 1]
+      let best: Vec[] | null = null, bend = 1.3, road: object | null = null
+      for (const r of city.outer.roads) {
+        if (used.has(r)) continue
+        const pts: Vec[] = []
+        for (let i = 0; i < r.p.length; i += 2) pts.push({ x: r.p[i], z: r.p[i + 1] })
+        for (const way of [pts, [...pts].reverse()]) {
+          if (Math.hypot(way[0].x - end.x, way[0].z - end.z) > 1.2) continue
+          const h = Math.atan2(way[1].x - way[0].x, way[1].z - way[0].z), d = Math.abs(Math.atan2(Math.sin(h - dir), Math.cos(h - dir)))
+          if (d < bend) { bend = d; best = way; road = r }
+        }
+      }
+      if (!best) break
+      used.add(road!)
+      for (let i = 1; i < best.length; i++) { long += Math.hypot(best[i].x - best[i - 1].x, best[i].z - best[i - 1].z); path.push(best[i]) }
+      const [p, q] = path.slice(-2)
+      dir = Math.atan2(q.x - p.x, q.z - p.z)
+    }
+    const end = path[path.length - 1]
+    if (long < 110) path.push({ x: end.x + Math.sin(dir) * (120 - long), z: end.z + Math.cos(dir) * (120 - long) })
+    return path
+  }
+
   has(c: Vehicle) { return this.pilots.some(p => p.car === c) }
   /** The player takes this car, so the driver is gone. */
-  release(c: Vehicle) { this.pilots = this.pilots.filter(p => p.car !== c) }
+  release(c: Vehicle) { c.out = false; this.pilots = this.pilots.filter(p => p.car !== c) }
 
   resize(n: number) {
     while (this.pilots.length < n && this.starts.length) {
       const { colour, kind } = this.make(), car = new Vehicle(1e6, 1e6, 0, colour, kind), s = this.starts[0]
       this.cars.push(car)
-      this.pilots.push({ car, a: s.a, e: s.e, next: s.e, lane: 0, wait: 0, stuck: 0, hurry: 0, look: Math.floor(this.rnd() * 6), aim: 0, left: 99, line: 99, patience: 0 })
+      this.pilots.push({ car, a: s.a, e: s.e, next: s.e, out: null, lane: 0, wait: 0, stuck: 0, hurry: 0, look: Math.floor(this.rnd() * 6), aim: 0, left: 99, line: 99, patience: 0 })
     }
     for (const p of this.pilots.splice(n)) this.cars.splice(this.cars.indexOf(p.car), 1)
   }
 
-  private choose(from: number, e: Edge): Edge {
-    const here = this.net.nodes[e.n], a = this.net.nodes[from], ways = here.to.filter(t => t.car && this.net.main.car.has(t.n))
-    const onward = ways.filter(t => t.n !== from), list = onward.length ? onward : ways
-    if (!list.length) return e
+  /** The next street, or null where this one leaves the map. */
+  private choose(from: number, e: Edge): Edge | null {
+    const here = this.net.nodes[e.n], a = this.net.nodes[from]
+    if (this.exits.has(e.n)) return null
+    const list = here.to.filter(t => t.n !== from && this.good.has(t))
+    if (!list.length) return null
     const dx = (here.x - a.x) / e.d, dz = (here.z - a.z) / e.d
     const weight = list.map(t => { // mostly straight on, and rather a wide street than an alley
       const n = this.net.nodes[t.n], dot = ((n.x - here.x) * dx + (n.z - here.z) * dz) / (t.d || 1)
@@ -68,6 +121,8 @@ export class Traffic {
   }
   private place(p: Pilot, me: Vec, hidden: (x: number, z: number) => boolean) {
     const s = this.spot(me, hidden, NEAR, FAR - 30, p.car), c = p.car
+    p.out = null
+    c.out = false
     if (s) {
       Object.assign(c, { x: s.x, z: s.z, heading: s.heading, y: 0, vy: 0, wet: 0, spin: 0, steer: 0, damage: 0 })
       c.vx = Math.sin(c.heading) * 5; c.vz = Math.cos(c.heading) * 5
@@ -91,10 +146,18 @@ export class Traffic {
   }
 
   private drive(p: Pilot, dt: number, people: Vec[]) {
+    if (p.out) return this.leave(p, dt, people)
     const c = p.car, a = this.net.nodes[p.a], b = this.net.nodes[p.e.n], dx = (b.x - a.x) / p.e.d, dz = (b.z - a.z) / p.e.d
     const done = (c.x - a.x) * dx + (c.z - a.z) * dz, left = p.e.d - done, v = c.speed
     const reach = 3.6 + Math.abs(v) * 0.42
-    if (left < Math.min(1.5, p.e.d * 0.5)) {
+    if (left < (p.next ? Math.min(1.5, p.e.d * 0.5) : 5)) { // the border already stops cars two metres earlier
+      if (!p.next) {
+        const path = this.exits.get(p.e.n)
+        if (!path) { c.x = 1e6; return }
+        p.out = { path, i: 1 }
+        c.out = true
+        return this.leave(p, dt, people)
+      }
       p.a = p.e.n
       p.e = p.next
       p.next = this.choose(p.a, p.e)
@@ -102,12 +165,23 @@ export class Traffic {
     }
     this.drive2(p, dt, people, reach)
   }
+  private leave(p: Pilot, dt: number, people: Vec[]) {
+    const c = p.car, o = p.out!, off = this.laneOffset(p.e, p.lane)
+    while (o.i < o.path.length && Math.hypot(o.path[o.i].x - c.x, o.path[o.i].z - c.z) < 5 + off) o.i++
+    if (o.i >= o.path.length) { c.x = 1e6; return } // far away by now, a new car takes its place
+    const a = o.path[o.i - 1], b = o.path[o.i], len = Math.hypot(b.x - a.x, b.z - a.z) || 1, dx = (b.x - a.x) / len, dz = (b.z - a.z) / len
+    const along = Math.min(len, Math.max(0, (c.x - a.x) * dx + (c.z - a.z) * dz) + 6)
+    if (--p.look < 0) { p.look = 5; p.aim = this.clearSpeed(c, people, false) }
+    p.left = p.line = 99
+    p.stuck = Math.abs(c.speed) < 0.4 ? p.stuck + dt : 0
+    steerTo(c, { x: a.x + dx * along - dz * off, z: a.z + dz * along + dx * off }, Math.min(9, p.aim), dt, this.world)
+  }
   private drive2(p: Pilot, dt: number, people: Vec[], reach: number) {
-    const c = p.car, N = this.net.nodes, a = N[p.a], b = N[p.e.n], n = N[p.next.n]
+    const c = p.car, N = this.net.nodes, a = N[p.a], b = N[p.e.n]
     const dx = (b.x - a.x) / p.e.d, dz = (b.z - a.z) / p.e.d, done = Math.max(0, (c.x - a.x) * dx + (c.z - a.z) * dz), left = p.e.d - done
-    const t = left > reach ? this.at(p.a, p.e, done + reach, p.lane) : this.at(p.e.n, p.next, Math.min(p.next.d, reach - left), p.lane)
+    const t = left > reach || !p.next ? this.at(p.a, p.e, done + reach, p.lane) : this.at(p.e.n, p.next, Math.min(p.next.d, reach - left), p.lane)
     const want = Math.atan2(t.x - c.x, t.z - c.z), err = Math.atan2(Math.sin(want - c.heading), Math.cos(want - c.heading))
-    const bend = Math.acos(Math.max(-1, Math.min(1, (dx * (n.x - b.x) + dz * (n.z - b.z)) / (p.next.d || 1))))
+    const n = p.next && N[p.next.n], bend = n ? Math.acos(Math.max(-1, Math.min(1, (dx * (n.x - b.x) + dz * (n.z - b.z)) / (p.next!.d || 1)))) : 0
     const cruise = p.e.w >= 9 ? 11.5 : p.e.w >= 5.5 ? 8.5 : 5.5, corner = Math.max(2.8, cruise * (1 - bend * 0.75))
     p.left = left
     p.hurry -= dt

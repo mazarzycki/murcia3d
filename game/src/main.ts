@@ -67,10 +67,12 @@ async function start() {
   const traffic = new Traffic(roads, world, cars, dice, () => {
     const d = dice(), kind = d < 0.06 ? POLICE : d < 0.18 ? TAXI : d < 0.21 ? 6 : d < 0.25 ? 7 : Math.floor(dice() * STREET_KINDS)
     return { kind, colour: kind === TAXI || kind === POLICE ? 0xf4f3ef : PAINT[Math.floor(dice() * PAINT.length)] }
-  }, signals)
+  }, signals, city)
+  let begun = false
   const walkers = new Pedestrians(roads, world, dice, 0)
   /** True if the player cannot see this spot, so things may appear there. */
   const hidden = (x: number, z: number) => {
+    if (!begun) return true // seen from above, nobody notices
     const dx = x - camera.position.x, dz = z - camera.position.z, ahead = dx * Math.sin(yaw) + dz * Math.cos(yaw)
     return ahead < 0.35 * Math.hypot(dx, dz) || world.clear(camera.position, { x, z }, 2.5) < 1
   }
@@ -106,11 +108,11 @@ async function start() {
     player.y = player.vy = player.pace = 0
     play()
   }
-  $('credits').textContent = city.attribution.join(' · ')
   $('note').textContent = city.sample
     ? 'Test city with invented streets. The real centre of Murcia replaces it when the map data is built.'
-    : 'The real streets of central Murcia. Drive a taxi, dodge the police and get to know the city.'
+    : 'Drive a taxi, dodge the police and get to know the real streets of Murcia.'
   $<HTMLButtonElement>('play').disabled = false
+  if (wallet.p.rides || wallet.p.cards.length) $('note').textContent = `You have ${euro(wallet.p.money)} and ${wallet.p.cards.length} of ${postcards.length} postcards.`
 
   function openMap() {
     running = false
@@ -202,6 +204,8 @@ async function start() {
     hear(false)
     $('hud').hidden = true
     $('panel').hidden = false
+    $('cash').hidden = $('rows').hidden = false
+    $('text').hidden = true
     $('panel').querySelector('h2')!.textContent = title
     refresh = () => {
       $('cash').textContent = euro(wallet.p.money)
@@ -288,10 +292,49 @@ async function start() {
     toast('Album complete!', `You know Murcia like a local. Here is ${euro(300)}.`, 10)
     return true
   }
-  $('album').onclick = () => {
+  /** Pages opened from the main page go back there. */
+  function page(title: string, rows: () => Row[]) {
     backToMenu = true
     $('menu').hidden = true
-    openPanel('Album', () => [
+    openPanel(title, rows)
+    $('cash').hidden = true
+  }
+  function read(title: string, template: string) {
+    page(title, () => [])
+    $('rows').hidden = true
+    $('text').hidden = false
+    $('text').replaceChildren(($(template) as unknown as HTMLTemplateElement).content.cloneNode(true))
+    $('text').scrollTop = 0
+  }
+  $('help').onclick = () => read('How to play', 'help-text')
+  $('about').onclick = () => {
+    read('About', 'about-text')
+    const names = new Set(city.roads.map(o => o.n).filter(Boolean)).size, [x0, z0, x1, z1] = city.bounds
+    const facts: [string, string][] = [
+      [city.buildings.length.toLocaleString('en'), 'building parts from the land registry'], [names.toLocaleString('en'), 'named streets and squares'],
+      [(city.trees.length / 2).toLocaleString('en'), 'trees'], [`${(((x1 - x0) * (z1 - z0)) / 1e6).toFixed(1)} km²`, 'to walk and drive around'],
+    ]
+    $('facts').replaceChildren(...facts.map(([n, t]) => {
+      const div = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd')
+      dt.textContent = t
+      dd.textContent = n
+      div.append(dt, dd)
+      return div
+    }))
+  }
+  $('settings').onclick = () => page('Settings', () => [
+    { title: 'Graphics', text: quality === 'high' ? 'High: shadows, balconies, more traffic and people' : 'Low: for older phones, or to save battery', button: quality === 'high' ? 'Use low' : 'Use high', act: () => {
+      setQuality(quality === 'high' ? 'low' : 'high')
+      try { localStorage.setItem(`${SAVE}-quality`, quality) } catch { /* not remembered */ }
+    } },
+    { title: 'Sound', text: soundOn ? 'On' : 'Off', button: soundOn ? 'Turn off' : 'Turn on', act: () => {
+      soundOn = !soundOn
+      if (!soundOn) hear(false)
+      try { localStorage.setItem(`${SAVE}-sound`, soundOn ? 'on' : 'off') } catch { /* not remembered */ }
+    } },
+  ])
+  $('album').onclick = () => {
+    page('Album', () => [
       { title: `${wallet.p.cards.length} of ${postcards.length} postcards, ${wallet.p.dishes.length} of ${DISHES.length} dishes`, text: `${wallet.p.rides} taxi rides, best shift ${euro(wallet.p.best)}` },
       ...postcards.map(c => (wallet.p.cards.includes(c.id) ? { title: c.id, text: c.fact } : { title: 'Not found yet', text: `Look for a green light near ${streetAt(city, c.x, c.z) || 'a sight'}` })),
       ...DISHES.map(d => (wallet.p.dishes.includes(d.id) ? { title: d.name, text: d.about } : { title: 'Not tasted yet', text: 'Try the bars on the map' })),
@@ -341,14 +384,6 @@ async function start() {
       hush = window.setTimeout(() => void audio?.suspend(), 350)
     }
   }
-  const showSound = () => { $('sound').textContent = `Sound: ${soundOn ? 'on' : 'off'}` }
-  showSound()
-  $('sound').onclick = () => {
-    soundOn = !soundOn
-    showSound()
-    if (!soundOn) hear(false)
-    try { localStorage.setItem(`${SAVE}-sound`, soundOn ? 'on' : 'off') } catch { /* not remembered */ }
-  }
   traffic.onHonk = c => sound?.horn(c, 0.3 + dice() * 0.3, 0.86 + ((c.colour * 7) % 9) * 0.035)
   walkers.onFall = (p, c) => {
     sound?.thud(p)
@@ -387,16 +422,12 @@ async function start() {
     if (shadows) sun.shadow.mapSize.set(s.shadow, s.shadow)
     traffic.resize(s.traffic)
     walkers.resize(s.people)
-    $('quality').textContent = `Graphics: ${q}`
     resize()
   }
-  $('quality').onclick = () => {
-    setQuality(quality === 'high' ? 'low' : 'high')
-    try { localStorage.setItem(`${SAVE}-quality`, quality) } catch { /* not remembered */ }
-  }
-
   function play() {
     running = true
+    begun = true
+    camera.clearViewOffset()
     hear(true)
     $('menu').hidden = true
     $('hud').hidden = false
@@ -409,6 +440,7 @@ async function start() {
     $('menu').hidden = false
     $('hud').hidden = true
     $('play').textContent = 'Continue'
+    $('note').textContent = 'Paused. Your progress is saved.'
     $('reset').hidden = false
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden && running) pause() })
@@ -571,13 +603,30 @@ async function start() {
     camera.fov = (camera.aspect < 1 ? 74 : 60) + fast * 12
     camera.updateProjectionMatrix()
   }
+  /** Before the first game the main page shows a slow flight around the Cathedral. */
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const sight = { x: city.spawn[0] + (city.sample ? 0 : 74), z: city.spawn[1] - (city.sample ? 0 : 24) }
+  let flight = 3.55
+  function tour(dt: number) {
+    if (!calm) flight += dt * 0.045
+    const tall = camera.aspect < 1, far = tall ? 235 : 205
+    camera.position.set(sight.x + Math.sin(flight) * far, 62 + Math.sin(flight * 1.7) * 9, sight.z + Math.cos(flight) * far)
+    camera.lookAt(sight.x, tall ? 40 : 37, sight.z)
+    camera.fov = tall ? 58 : 42
+  }
+  /** Moves the picture aside, so the text of the main page does not cover it. */
+  function aside() {
+    const tall = camera.aspect < 1
+    camera.setViewOffset(innerWidth, innerHeight, tall ? 0 : -innerWidth * 0.2, tall ? innerHeight * 0.1 : 0, innerWidth, innerHeight)
+  }
   const figures: typeof player[] = []
   function draw(dt: number) {
-    const at = driving ?? player, eye = camera.position
+    const at = begun ? driving ?? player : { ...sight, heading: 0 }, eye = camera.position
     heaven.dome.position.set(eye.x, 0, eye.z)
     // The shadow area follows a point ahead of the player, in whole texels so edges do not crawl.
     if (sun.castShadow) {
-      const texel = 144 / sun.shadow.mapSize.x, ahead = 34
+      const wide = begun ? 72 : 150, texel = (wide * 2) / sun.shadow.mapSize.x, ahead = begun ? 34 : 0, box = sun.shadow.camera
+      if (box.right !== wide) { box.left = box.bottom = -wide; box.right = box.top = wide; box.updateProjectionMatrix() }
       const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize(), up = new THREE.Vector3().crossVectors(SUN, right)
       const p = new THREE.Vector3(at.x + Math.sin(yaw) * ahead, 0, at.z + Math.cos(yaw) * ahead)
       const u = Math.round(p.dot(right) / texel) * texel, v = Math.round(p.dot(up) / texel) * texel
@@ -588,7 +637,7 @@ async function start() {
       sun.position.copy(sun.target.position).addScaledVector(SUN, 230)
     }
     const reach = QUALITY[quality].detail
-    for (const n of scenery.near) n.mesh.visible = Math.abs(n.x - eye.x) < reach + 50 && Math.abs(n.z - eye.z) < reach + 50
+    for (const n of scenery.near) n.mesh.visible = Math.abs(n.x - at.x) < reach + 50 && Math.abs(n.z - at.z) < reach + 50
     fleet.draw(cars, eye, dt, c => police.has(c) && !!police.stars)
     signals.draw(scene, eye)
     if (driving && driving.damage > 0.45 && Math.random() < dt * 14 * driving.damage) puffs.push({ x: driving.x + Math.sin(driving.heading) * 1.6, y: 0.9 + driving.y, z: driving.z + Math.cos(driving.heading) * 1.6, age: 0 })
@@ -602,7 +651,7 @@ async function start() {
       ...places.map(p => ({ x: p.x, z: p.z, colour: p.kind === 'garage' ? '#3aa0ff' : '#ff9d3a', size: p.kind === 'garage' ? 2.6 : 1.6 })),
     ]
     if (taxi.target) marks.push({ x: taxi.target.x, z: taxi.target.z, colour: taxi.state === 'ride' ? '#b05cff' : '#ffd94d', size: 3 })
-    beacons.draw(marks, eye, now / 1000)
+    beacons.draw(begun ? marks : [], eye, now / 1000)
     const sway = player.y <= AFLOAT + 0.05 ? Math.sin(now / 500) * 0.05 : 0
     figures.length = 0
     if (!driving) figures.push({ ...player, y: player.y + sway })
@@ -613,7 +662,9 @@ async function start() {
   function say(text: string) { notice = text; noticeTime = 4 }
   function metres(m: number) { return m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km` }
   let hudWait = 0, planWait = 0
+  let edgeWait = 0
   function hud(dt: number) {
+    if ((edgeWait -= dt) < 0 && world.atEdge(driving ?? player, 1.6)) { edgeWait = 8; say('The map ends here') }
     noticeTime -= dt
     if ((toastTime -= dt) < 0) $('toast').hidden = true
     if ((planWait -= dt) < 0) { planWait = 1; plan() }
@@ -668,14 +719,19 @@ async function start() {
         if (slow / 90 > 0.025 && ratio > 1) { ratio = Math.max(1, ratio * 0.8); resize() }
         slow = frames = 0
       }
+    } else if (!begun) { // the city is already alive on the main page
+      input.moveX = input.moveY = 0
+      for (debt = Math.min(debt + dt, 0.05); debt >= STEP; debt -= STEP) step()
     } else yaw += dt * 0.05
-    moveCamera(dt)
-    draw(running ? dt : 0)
+    if (begun) moveCamera(dt)
+    else tour(dt)
+    if (!running) aside()
+    draw(running || !begun ? dt : 0)
     if (!manual) requestAnimationFrame(frame)
   }
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, set pitch(v: number) { pitch = v },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); renderer.render(scene, camera) },

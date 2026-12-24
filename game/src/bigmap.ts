@@ -110,9 +110,9 @@ export class BigMap {
     g.setTransform(r, 0, 0, r, 0, 0)
     g.fillStyle = '#c9b48d'
     g.fillRect(0, 0, w, h)
-    const [bx, by] = at(x0, z0)
+    const [ax0, az0, ax1, az1] = this.base.area, [bx, by] = at(ax0, az0)
     g.imageSmoothingQuality = 'high'
-    g.drawImage(this.base.map, bx, by, (x1 - x0) * s, (z1 - z0) * s)
+    g.drawImage(this.base.map, bx, by, (ax1 - ax0) * s, (az1 - az0) * s)
 
     const { me, cars, goal, route } = this.state
     if (route && goal) drawRoute(g, route, goal, at, 6)
@@ -135,7 +135,7 @@ export class BigMap {
     for (const p of this.city.places) {
       if (p.k >= 2 && s < 1.6 || p.k >= 4 && s < 2.6) continue
       const [x, y] = at(p.x, p.z)
-      g.font = `700 ${p.k < 1 ? 16 : 14}px "Trebuchet MS",system-ui,sans-serif`
+      g.font = `700 ${p.k < 1 ? 16 : 14}px "Rubik Variable",system-ui,sans-serif`
       const text = p.n.length > 30 ? p.n.slice(0, 28) + '…' : p.n
       if (!fits(x, y + 7, g.measureText(text).width / 2 + 5, 17)) continue
       this.shown.push(p)
@@ -144,7 +144,7 @@ export class BigMap {
       label(g, text, x, y + 13, p.shop ? '#123f6e' : '#6d2415')
     }
     if (s > 1.5) for (const t of this.streets) {
-      g.font = '600 13px "Trebuchet MS",system-ui,sans-serif'
+      g.font = '600 13px "Rubik Variable",system-ui,sans-serif'
       const half = g.measureText(t.n).width / 2
       if (half * 2 > t.len * s * 1.5) continue
       const [x, y] = at(t.x, t.z), c = Math.abs(Math.cos(t.a)), n = Math.abs(Math.sin(t.a))

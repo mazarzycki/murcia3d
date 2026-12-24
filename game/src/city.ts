@@ -18,6 +18,11 @@ export interface City {
   police: [number, number] | []
   roads: { n: string; w: number; c: 0 | 1; o: -1 | 0 | 1; j: 0 | 1; p: number[] }[]
   trees: number[]
+  /** Real surroundings, only to look at. */
+  outer: {
+    bounds: City['bounds']; surfaces: City['surfaces']; buildings: City['buildings']; river: Ring[]; trees: number[]
+    roads: { w: number; p: number[] }[]
+  }
   attribution: string[]
 }
 

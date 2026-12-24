@@ -5,7 +5,9 @@
 <title>Murcia Open World</title>
 <meta name="claude:search" content="A small 3D open-world driving game in the browser. The player walks around a low-poly Spanish-style city, gets into parked cars and drives through the streets, with a minimap and touch or keyboard controls. Bright stylised look with ochre and salmon buildings.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#8fc7e8">
+<meta name="theme-color" content="#1c4694">
+<meta name="description" content="Drive a taxi through the real streets of Murcia, Spain. A free open-world game in your browser, built from public map data.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%231c4694'/%3E%3Crect x='3' y='3' width='26' height='26' rx='1' fill='%23f4f8f9'/%3E%3Cpath d='M8 24V8h3l5 9 5-9h3v16h-3.4V14.5L16 23l-4.600-8.500V24z' fill='%231c4694'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
@@ -36,27 +38,84 @@
   <button id="cleargoal" hidden>Remove route</button>
   <div id="zoom"><button id="zoomin" aria-label="Zoom in">+</button><button id="zoomout" aria-label="Zoom out">−</button></div>
 </section>
-<section id="panel" hidden>
+<section id="panel" hidden role="dialog" aria-labelledby="paneltitle">
   <div>
-    <header><h2></h2><b id="cash"></b><button id="closepanel">Close</button></header>
+    <header><h2 id="paneltitle"></h2><b id="cash"></b><button id="closepanel">Close</button></header>
     <ul id="rows"></ul>
+    <article id="text" hidden></article>
   </div>
 </section>
 <section id="menu">
-  <h1>Murcia Open World</h1>
-  <p id="note">Loading the city…</p>
-  <button id="play" disabled>Play</button>
-  <button id="quality">Graphics: high</button>
-  <button id="sound">Sound: on</button>
-  <button id="album">Album</button>
-  <button id="reset" hidden>Back to start</button>
-  <dl>
-    <div><dt>Touch</dt><dd>Left side moves or steers. Drag on the right to look around. Tap the small map to open the full one.</dd></div>
-    <div><dt>Keyboard</dt><dd>WASD or arrows, E to get in or out, F for work, garage and food, H for the horn, M for the map, Shift to run, Space for handbrake, Esc to pause.</dd></div>
-  </dl>
-  <p id="how">Take a taxi and tap Start work to earn money. Spend it in a garage or on tapas, and look for green lights to collect postcards of Murcia.</p>
-  <small id="credits"></small>
+  <h1><span class="sign" aria-hidden="true"><i>M</i><i>U</i><i>R</i><i>C</i><i>I</i><i>A</i></span><span class="sub">Open World</span></h1>
+  <div id="deck">
+    <p id="note">Loading the city…</p>
+    <button id="play" disabled>Play</button>
+    <nav aria-label="Menu">
+      <button id="reset" hidden>Back to start</button>
+      <button id="album">Album</button>
+      <button id="settings">Settings</button>
+      <button id="help">How to play</button>
+      <button id="about">About</button>
+    </nav>
+    <p id="maker">A project by <a href="https://www.nubecode.eu/" target="_blank" rel="noopener">NubeCode</a></p>
+  </div>
 </section>
+<template id="help-text">
+  <h3>What to do</h3>
+  <ul>
+    <li><b>Work.</b> Get into a taxi, tap <b>Start work</b> and stop at the yellow light. Drive passengers where they want to go. Fast and careful pays best.</li>
+    <li><b>Spend.</b> Blue lights are garages: repairs, paint, upgrades and new cars. Orange lights are bars with local dishes.</li>
+    <li><b>Explore.</b> Green lights mark sights. Each one adds a postcard to your album.</li>
+    <li><b>Stay out of trouble.</b> Hitting people, taking a car from its driver or running a red light near a patrol brings the police. Get out of sight, or repaint your car.</li>
+  </ul>
+  <h3>Touch</h3>
+  <p>The left side of the screen moves or steers. Drag on the right side to look around. Tap the small map to see the whole city and pick a destination.</p>
+  <h3>Keyboard</h3>
+  <dl class="keys">
+    <div><dt>W A S D</dt><dd>move, drive</dd></div><div><dt>E</dt><dd>get in or out</dd></div><div><dt>F</dt><dd>work, garage, food</dd></div>
+    <div><dt>Shift</dt><dd>run</dd></div><div><dt>Space</dt><dd>handbrake</dd></div><div><dt>H</dt><dd>horn</dd></div><div><dt>M</dt><dd>map</dd></div><div><dt>Esc</dt><dd>pause</dd></div>
+  </dl>
+</template>
+<template id="about-text">
+  <p class="lead">Murcia Open World turns the real centre of Murcia, in the south-east of Spain, into a small open-world game that runs in your browser. It is a project by <a href="https://www.nubecode.eu/" target="_blank" rel="noopener">NubeCode</a>.</p>
+
+  <h3>Where the city comes from</h3>
+  <p>Nobody modelled these streets by hand. They are built from two public sources:</p>
+  <ul>
+    <li><b>The Spanish land registry</b> (Dirección General del Catastro) provides the outline of every building and its number of floors.</li>
+    <li><b>OpenStreetMap</b> provides the streets with their names, widths and directions, the river, parks, trees, bus stops, taxi ranks and sights, and the buildings beyond the edge of the map.</li>
+  </ul>
+  <dl class="facts" id="facts"></dl>
+
+  <h3>From map to game</h3>
+  <ol>
+    <li>A Python script downloads both sources and converts them to metres around the Cathedral.</li>
+    <li>Floors become heights. Courtyards stay open, and passages under buildings are cut free.</li>
+    <li>The ground is split into road, pavement, park and water, so nothing overlaps.</li>
+    <li>The result is one compact file. Your browser turns it into 3D when the game starts.</li>
+  </ol>
+
+  <h3>What it is built with</h3>
+  <dl class="stack">
+    <div><dt>Game</dt><dd>TypeScript and Three.js, drawn with WebGL</dd></div>
+    <div><dt>City builder</dt><dd>Python with Shapely, pyproj, lxml and httpx</dd></div>
+    <div><dt>Driving, traffic, police and routes</dt><dd>Own code, no physics or game engine</dd></div>
+    <div><dt>Facades, trees, cars and people</dt><dd>Made in code, no image files or downloaded models</dd></div>
+    <div><dt>Sound</dt><dd>Web Audio, generated while you play, no recordings</dd></div>
+    <div><dt>Build and tests</dt><dd>Vite, Vitest and pytest</dd></div>
+    <div><dt>Hosting</dt><dd>GitHub Actions rebuilds the city and publishes it on GitHub Pages</dd></div>
+  </dl>
+  <p>The source code is on <a href="https://github.com/mazarzycki/murcia3d" target="_blank" rel="noopener">GitHub</a>.</p>
+
+  <h3>Real and invented</h3>
+  <p>Streets, building shapes and most heights are real. The Cathedral, Puente Viejo, Puente Nuevo and Teatro Romea are simplified models. Window styles, shops, garages, kinds of trees and some of the traffic lights are invented, and so are all people and cars.</p>
+
+  <h3>Your data</h3>
+  <p>There is no account, and the game does not track you. Your progress is stored only in this browser.</p>
+
+  <h3>Credits</h3>
+  <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, available under the Open Database License. Building data from the <a href="https://www.catastro.hacienda.gob.es/" target="_blank" rel="noopener">Dirección General del Catastro</a>, adapted for this game. This is not official land registry information. Fonts: Yeseva One and Rubik, under the SIL Open Font License.</p>
+</template>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

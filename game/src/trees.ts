@@ -74,8 +74,9 @@ export function buildTrees(city: City): THREE.InstancedMesh[] {
   const kinds = [orange(), palm(), plane(), cypress()], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), rnd = seeded(7)
   const spin = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)
-  for (let i = 0; i < city.trees.length; i += 2) {
-    const x = city.trees[i], z = city.trees[i + 1], zone = seeded(Math.floor(x / 70) * 91 + Math.floor(z / 70) * 7)()
+  const all = [...city.trees, ...city.outer.trees]
+  for (let i = 0; i < all.length; i += 2) {
+    const x = all[i], z = all[i + 1], zone = seeded(Math.floor(x / 70) * 91 + Math.floor(z / 70) * 7)()
     let kind = zone < 0.36 ? 0 : zone < 0.62 ? 1 : 2
     if (rnd() < 0.05) kind = 3
     const s = [0.95, 0.85, 0.9, 0.85][kind] + rnd() * 0.35, key = `${kind},${Math.floor(x / 200)},${Math.floor(z / 200)}`

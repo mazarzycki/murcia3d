@@ -10,6 +10,8 @@
     "build": "tsc --noEmit && vite build"
   },
   "dependencies": {
+    "@fontsource-variable/rubik": "^5.3.1",
+    "@fontsource/yeseva-one": "^5.3.1",
     "three": "^0.188.0"
   },
   "devDependencies": {

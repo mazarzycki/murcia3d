@@ -18,6 +18,8 @@
 | Eight car models, moving traffic, pedestrians | Built |
 | Traffic lights and right of way | Built. Mapped lights plus lights at other big junctions |
 | Taxi job, police, garage, own cars, food | Built |
+| Real surroundings, 300 m around the map | Built, only to look at. Traffic drives out there |
+| Main page with city flight, settings, help and About | Built |
 | Murcia album: 14 postcards with facts, 5 dishes | Built |
 | Puente Viejo, Puente Nuevo, Teatro Romea, bus stops, taxi ranks, Christmas lights | Built, simplified |
 | Graphics setting: high or low | Built, in the menu |
@@ -135,9 +137,10 @@ Saves belong to one browser. The game starts at the normal spawn point if a new 
 2. Take building shapes from Catastro. Height is floors × 3.1 m + 1 m. Parts with zero floors stay open as courtyards.
 3. Turn streets into shapes using their mapped width, lanes or type.
 4. Cut road, footpath, park, pavement and water so they never overlap.
-5. Lower the river into a channel. Bridges stay at street level.
-6. Open the passages that run under buildings.
-7. Stop the build if there are too few buildings or streets.
+5. Add the surroundings from OpenStreetMap, 300 m on every side.
+6. Lower the river into a channel. Bridges stay at street level.
+7. Open the passages that run under buildings.
+8. Stop the build if there are too few buildings or streets.
 
 ## 7. Milestones
 

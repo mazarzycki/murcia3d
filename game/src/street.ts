@@ -27,6 +27,20 @@ export function furniture(city: City, net: Navigation, world: Collision, christm
   const sign = join([box(0.08, 2.7, 0.08, 0, 1.35, 0, steel), box(0.75, 0.55, 0.07, 0, 2.6, 0, '#1d4fa0'), box(0.5, 0.12, 0.09, 0, 2.6, 0, '#ffffff'), box(0.12, 0.36, 0.09, 0, 2.5, 0, '#ffffff')])
   const cyl = (a: number, b: number, h: number, y: number, c: string) => tinted(new THREE.CylinderGeometry(a, b, h, 20).translate(0, y, 0), c)
   const fountain = join([cyl(3, 3.1, 0.6, 0.3, '#d8c6a2'), cyl(2.7, 2.7, 0.06, 0.6, '#7fc1c9'), cyl(0.35, 0.5, 1.8, 1.2, '#d8c6a2'), cyl(1.1, 0.4, 0.3, 2, '#d8c6a2'), cyl(0.95, 0.95, 0.05, 2.16, '#7fc1c9')])
+  // Where a street ends and only a footpath goes on, bollards keep cars out.
+  const posts: THREE.Matrix4[] = []
+  net.nodes.forEach((n, i) => {
+    const e = n.to.find(o => o.road)
+    if (net.arms(i) !== 1 || !e || !n.to.some(o => !o.road) || world.atEdge(n, 4)) return
+    const from = net.nodes[e.n], dx = (n.x - from.x) / e.d, dz = (n.z - from.z) / e.d, count = Math.max(1, Math.round(e.w / 1.5))
+    for (let k = 0; k <= count; k++) {
+      const o = (k / count - 0.5) * (e.w + 0.4), x = n.x + dx * (e.w / 2 - 0.3) - dz * o, z = n.z + dz * (e.w / 2 - 0.3) + dx * o
+      if (!world.isFree(x, z, 0.15)) continue
+      posts.push(new THREE.Matrix4().makeTranslation(x, 0, z))
+      world.addPost(x, z)
+    }
+  })
+  many(join([cyl(0.09, 0.11, 0.85, 0.42, '#3a4247'), cyl(0.1, 0.1, 0.1, 0.72, '#e8e4da'), tinted(new THREE.SphereGeometry(0.1, 8, 5).translate(0, 0.86, 0), '#3a4247')]), posts)
   const clear = (l: { p: { x: number; z: number }; m: THREE.Matrix4 }[], r: number) => l.filter(o => world.isFree(o.p.x, o.p.z, r)).map(o => o.m)
   many(shelter, clear(city.street.stops.map(s => kerb(s, 1.9)), 1))
   many(sign, clear(city.street.taxis.map(s => kerb(s, 0.8)), 0.4))

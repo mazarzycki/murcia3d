@@ -16,7 +16,7 @@ import { Wallet } from '../src/wallet'
 
 const square = (x: number, z: number, s: number) => [x, z, x + s, z, x + s, z + s, x, z + s]
 const city = (buildings: City['buildings'] = []): City => ({
-  formatVersion: 5, name: '', sample: true, bounds: [-500, -500, 500, 500], spawn: [0, 0, 0], deck: [], rails: [], landmarks: [], places: [], street: { signals: [], taxis: [], stops: [], benches: [], fountains: [] }, police: [],
+  formatVersion: 5, name: '', sample: true, bounds: [-500, -500, 500, 500], spawn: [0, 0, 0], deck: [], rails: [], landmarks: [], places: [], street: { signals: [], taxis: [], stops: [], benches: [], fountains: [] }, police: [], outer: { bounds: [-800, -800, 800, 800], surfaces: [], buildings: [], river: [], trees: [], roads: [] },
   buildings, surfaces: [], river: [], roads: [], trees: [], attribution: [],
 })
 const gas = { throttle: 1, steer: 0, handbrake: false }
@@ -150,7 +150,7 @@ test('a knock is remembered for the crash sound, and footsteps know the ground',
 const life = (seed = 3) => {
   const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
   const w = new Collision(c), cars: Vehicle[] = [], rnd = seeded(seed), net = new Navigation(c), sig = new Signals(net, c)
-  const t = new Traffic(net, w, cars, rnd, () => ({ colour: 0, kind: 0 }), sig)
+  const t = new Traffic(net, w, cars, rnd, () => ({ colour: 0, kind: 0 }), sig, c)
   return { c, w, cars, rnd, net, sig, t }
 }
 test('fares grow with distance, tips shrink with time and rough driving', () => {
@@ -210,6 +210,29 @@ test('every postcard, bar and garage can be reached on foot', () => {
   for (const p of all) expect([p, w.isFree(p.x, p.z, 0.4)]).toEqual([p, true])
   if (!c.sample) { expect(cards(c, net).length).toBe(14); expect(spots(c, net).length).toBe(5) }
 })
+test('traffic never turns back in a dead end, and some of it leaves the map', () => {
+  const { c, t, net, cars, sig } = life(6), me = { x: c.bounds[2] - 90, z: c.spawn[1] }
+  t.resize(24)
+  let turns = 0, left = 0
+  const at = new Map<Vehicle, { x: number; z: number }>()
+  const last = new Map<Vehicle, [number, number]>(), was = new Set<Vehicle>()
+  for (let i = 0; i < 60 * 150; i++) {
+    sig.time += 1 / 60
+    t.step(1 / 60, me, [], () => true)
+    for (let a = 0; a < cars.length; a++) for (let b = 0; b < cars.length; b++) if (a !== b) cars[a].bump(cars[b])
+    for (const p of t.pilots) {
+      const l = last.get(p.car)
+      const jumped = Math.hypot(p.car.x - (at.get(p.car)?.x ?? 1e6), p.car.z - (at.get(p.car)?.z ?? 1e6)) > 5 // a new car, not a turn
+      at.set(p.car, { x: p.car.x, z: p.car.z })
+      if (!jumped && l && l[0] === p.e.n && l[1] === p.a) turns++
+      last.set(p.car, [p.a, p.e.n])
+      if (p.car.out && !was.has(p.car)) { was.add(p.car); left++ } else if (!p.car.out) was.delete(p.car)
+    }
+  }
+  expect(turns).toBe(0)
+  expect(left).toBeGreaterThan(2)
+  expect(net.nodes.length).toBeGreaterThan(0)
+}, 60000)
 test('random driving never enters a building in the built city', () => {
   const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
   const w = new Collision(c), v = new Vehicle(c.spawn[0], c.spawn[1], 0, 0)

@@ -1,4 +1,4 @@
-import { RIVER, STREET, WATER_Y, type Collision, type Vec } from './collision'
+import { OUTSIDE, RIVER, STREET, WATER_Y, type Collision, type Vec } from './collision'
 
 /** Change these numbers to tune how driving feels. */
 export const HANDLING = {
@@ -31,6 +31,7 @@ export class Vehicle {
   wet = 0 // seconds in the river
   damage = 0 // 0 = perfect, 1 = barely moves
   tune: Tune = { engine: 0, brakes: 0, tyres: 0 }
+  out = false // traffic that is leaving the map
   owned = -1 // number in the player's garage
   jolt = 0 // same, read by the game rules
   impact = 0 // hardest knock since it was last read, for the crash sound
@@ -104,7 +105,7 @@ export class Vehicle {
     this.heading += (-turn + this.spin) * dt
     this.x += this.vx * dt
     this.z += this.vz * dt
-    this.hit(world, STREET)
+    this.hit(world, this.out ? STREET | OUTSIDE : STREET)
   }
 
   private hit(world: Collision, level: number) {

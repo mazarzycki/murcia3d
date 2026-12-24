@@ -1,60 +1,103 @@
-:root{--ink:#2b1a12;--sun:#f6b13c;--brick:#b8452b;--cream:#fff4df}
+@import "@fontsource/yeseva-one/latin-400.css";
+@import "@fontsource/yeseva-one/latin-ext-400.css";
+@import "@fontsource-variable/rubik/index.css";
+/* Murcia's street signs: white glazed tiles, cobalt letters. Lemon yellow for the one thing to press. */
+:root{--cobalt:#1c4694;--ink:#14264a;--glaze:#f4f8f9;--grout:#c3cfd8;--lemon:#ffd02e;--leaf:#2f7d4a;--shade:rgba(16,31,62,.72)}
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#8fc7e8;overscroll-behavior:none;font:600 16px/1.4 "Trebuchet MS","Segoe UI",system-ui,sans-serif;color:var(--cream)}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fc7e8;overscroll-behavior:none;font:500 16px/1.45 "Rubik Variable","Trebuchet MS",sans-serif;color:var(--glaze)}
 [hidden]{display:none!important}
 #view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
-button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:none}
-button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--lemon);outline-offset:3px}
+a{color:inherit;text-underline-offset:3px}
+
+/* ---- in the game */
 #hud{position:fixed;inset:0;pointer-events:none}
 #hud>*{position:absolute;margin:0}
-#hud button{pointer-events:auto;background:rgba(43,26,18,.62);border-radius:50%;width:74px;height:74px}
-#hud button.on{background:var(--brick)}
-#map{left:14px;top:14px;width:120px;height:120px;border-radius:50%;pointer-events:auto;cursor:pointer;touch-action:none;border:3px solid var(--cream);background:#d9c7a4}
-#street{left:146px;right:72px;top:24px;font-size:18px;text-shadow:0 1px 4px #000a}
-#goal{left:146px;right:72px;top:50px;font-size:15px;color:#ffe3a3;text-shadow:0 1px 4px #000a}
-#speed{left:146px;top:72px;text-shadow:0 1px 4px #000a}
-#speed b{font-size:30px;font-variant-numeric:tabular-nums}
-#hud #pause{right:14px;top:14px;width:48px;height:48px;border-radius:12px}
-#hud #openmap{right:14px;top:70px;width:48px;height:48px;border-radius:12px;font-size:14px;padding:0}
-#purse{right:72px;top:20px;text-align:right;font-size:19px;text-shadow:0 1px 4px #000a}
-#stars{display:block;color:#ffd34d;font-size:24px;line-height:1;letter-spacing:2px}#stars.alarm{color:#6db3ff}
-#hud #street{right:170px}
-#hud #act{right:18px;bottom:204px;width:auto;min-width:160px;height:52px;border-radius:14px;padding:0 18px;background:#fff4df;color:var(--ink)}
-#toast{left:50%;bottom:26px;transform:translateX(-50%);width:min(440px,46vw);padding:12px 16px;border-radius:12px;background:rgba(43,26,18,.88);font-weight:400;font-size:15px}
-#toast b{display:block;color:var(--sun);font-size:17px}
-#stick{left:26px;bottom:34px;width:124px;height:124px;border-radius:50%;background:rgba(43,26,18,.35);border:2px solid rgba(255,244,223,.5)}
-#stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:var(--cream);opacity:.85}
+#hud button{pointer-events:auto;background:var(--shade);border-radius:50%;width:74px;height:74px;touch-action:none}
+#hud button.on{background:var(--cobalt)}
+#map{left:14px;top:14px;width:120px;height:120px;border-radius:50%;pointer-events:auto;cursor:pointer;touch-action:none;border:3px solid var(--glaze);background:#d9c7a4}
+#street{left:146px;top:16px;max-width:calc(100% - 330px);padding:3px 11px 4px;background:var(--glaze);color:var(--cobalt);border:2px solid var(--cobalt);box-shadow:0 0 0 2px var(--glaze);border-radius:2px;font:400 16px/1.25 "Yeseva One",Georgia,serif}
+#street:empty{display:none}
+#goal{left:146px;right:170px;top:54px;font-size:15px;color:#ffe79a;text-shadow:0 1px 4px #000a}
+#speed{left:146px;top:74px;text-shadow:0 1px 4px #000a}
+#speed b{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+#purse{right:72px;top:18px;text-align:right;font-size:20px;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000a}
+#stars{display:block;color:var(--lemon);font-size:24px;line-height:1;letter-spacing:2px}#stars.alarm{color:#7dbbff}
+#hud #pause{right:14px;top:14px;width:48px;height:48px;border-radius:10px}
+#hud #openmap{right:14px;top:70px;width:48px;height:48px;border-radius:10px;font-size:14px;padding:0}
+#hud #act{right:18px;bottom:204px;width:auto;min-width:160px;height:52px;border-radius:10px;padding:0 18px;background:var(--glaze);color:var(--ink);font-weight:600}
+#toast{left:50%;bottom:26px;transform:translateX(-50%);width:min(440px,46vw);padding:12px 16px;border-radius:10px;background:rgba(16,31,62,.9);font-weight:400;font-size:15px}
+#toast b{display:block;color:var(--lemon);font-size:17px;font-weight:600}
+#stick{left:26px;bottom:34px;width:124px;height:124px;border-radius:50%;background:rgba(16,31,62,.35);border:2px solid rgba(244,248,249,.5)}
+#stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:var(--glaze);opacity:.88}
 #pedals{right:18px;bottom:30px;display:grid;grid-template-columns:74px 74px;gap:12px;direction:rtl}
 #pedals button{direction:ltr}
-#hud #use{background:var(--sun);color:var(--ink);grid-column:1;grid-row:1}
+#hud #use{background:var(--lemon);color:var(--ink);font-weight:600;grid-column:1;grid-row:1}
 #horn{grid-column:2;grid-row:1}
 #gas,#run{grid-column:1;grid-row:2}#brake{grid-column:2;grid-row:2}
 @media(hover:hover) and (pointer:fine){#stick,#gas,#brake,#run{display:none!important}}
-#panel{position:fixed;inset:0;display:grid;place-items:center;background:rgba(30,18,12,.6);padding:12px}
-#panel>div{width:min(600px,100%);max-height:calc(100dvh - 24px);display:flex;flex-direction:column;background:var(--cream);color:var(--ink);border-radius:16px;overflow:hidden}
-#panel header{display:flex;align-items:center;gap:14px;padding:10px 12px 10px 18px;background:var(--brick);color:var(--cream)}
-#panel h2{margin:0;font-size:22px;flex:1}#cash{font-size:19px}
-#panel ul{list-style:none;margin:0;padding:4px 18px 14px;overflow:auto;touch-action:pan-y;font-weight:400;font-size:15px}
-#panel li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #2b1a1222}
-#panel li p{margin:0;flex:1}#panel li b{display:block;font-size:16px}
-#panel button{min-height:46px;min-width:84px;padding:0 14px;border-radius:10px;background:var(--sun);color:var(--ink);font-weight:700;touch-action:manipulation}
-#panel button:disabled{opacity:.4}
-#swatches{display:flex;gap:8px;flex-wrap:wrap}#panel #swatches button{min-width:46px;padding:0;border:2px solid #2b1a1255}
+
+/* ---- full map */
 #bigmap{position:fixed;inset:0;background:#c9b48d;color:var(--ink)}
 #bigview{width:100%;height:100%;display:block;touch-action:none}
-#bigmap button{position:absolute;min-width:48px;height:48px;padding:0 18px;border-radius:12px;background:var(--brick);color:var(--cream)}
-#picked{position:absolute;left:0;right:0;top:0;margin:0;padding:12px 120px 12px 16px;min-height:64px;display:flex;align-items:center;background:var(--cream);line-height:1.25}
+#bigmap button{position:absolute;min-width:48px;height:48px;padding:0 18px;border-radius:8px;background:var(--cobalt);color:var(--glaze)}
+#picked{position:absolute;left:0;right:0;top:0;margin:0;padding:12px 120px 12px 16px;min-height:64px;display:flex;align-items:center;background:var(--glaze);line-height:1.25}
 #bigmap #closemap{right:10px;top:8px}
 #bigmap #cleargoal{left:14px;bottom:24px;background:var(--ink)}
 #zoom{position:absolute;right:14px;bottom:24px;display:grid;gap:8px;width:48px;height:104px}
 #bigmap #zoom button{position:static;padding:0;font-size:24px;background:var(--ink)}
-#menu{position:fixed;inset:0;overflow:auto;padding:max(8vh,24px) 24px 24px;background:linear-gradient(100deg,rgba(150,52,32,.95) 0 42%,rgba(150,52,32,.55) 75%,rgba(150,52,32,.2))}
-#menu>*{max-width:460px}
-h1{font-size:clamp(38px,9vw,60px);line-height:1;margin:0 0 14px;text-wrap:balance}
-#menu button{padding:14px 30px;border-radius:10px;background:var(--sun);color:var(--ink);font-size:19px;margin:0 8px 8px 0;min-height:48px}
-#menu button:disabled{opacity:.5}
-#menu #reset,#menu #album,#menu #quality,#menu #sound{background:var(--cream)}
-#how{font-weight:400;margin:14px 0}
-@media(max-width:560px){#toast{width:calc(100% - 28px);bottom:250px}#hud #street{right:72px;top:20px;font-size:16px}#purse{top:78px;right:72px}#goal{top:44px;right:110px}}
-dl{margin:18px 0;font-weight:400}dl div{margin-bottom:10px}dt{font-weight:700}dd{margin:0}
-small{display:block;font-weight:400;font-size:13px}
+
+/* ---- main page */
+#menu{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;justify-content:space-between;gap:20px;padding:max(22px,env(safe-area-inset-top)) clamp(20px,4vw,56px) max(18px,env(safe-area-inset-bottom));background:linear-gradient(78deg,rgba(16,31,62,.82) 0,rgba(16,31,62,.5) 34%,rgba(16,31,62,0) 62%)}
+h1{margin:0;font:400 1em/1 "Yeseva One",Georgia,serif;--t:clamp(46px,min(11vw,15vh),104px);width:max-content;max-width:100%}
+.sign{display:grid;grid-template-columns:repeat(6,var(--t));gap:2px;width:max-content;padding:2px;background:var(--grout);position:relative;box-shadow:0 10px 34px rgba(8,18,40,.45)}
+.sign i{height:calc(var(--t)*1.12);display:grid;place-items:center;font-style:normal;font-size:calc(var(--t)*.68);color:var(--cobalt);padding-bottom:.04em;background:radial-gradient(120% 90% at 28% 16%,#fff 0,var(--glaze) 46%,#e4edf1 100%)}
+.sign i:first-child{padding-left:.16em}.sign i:last-child{padding-right:.14em}
+.sign i:nth-child(even){background:radial-gradient(120% 90% at 66% 22%,#fff 0,#eff5f7 50%,#dfe9ee 100%)}
+/* painted border, running over all six tiles */
+.sign::before{content:"";position:absolute;inset:calc(var(--t)*.07);border:calc(var(--t)*.045) solid var(--cobalt);pointer-events:none}
+.sign::after{content:"";position:absolute;inset:calc(var(--t)*.145);border:calc(var(--t)*.016) solid var(--cobalt);pointer-events:none}
+.sub{display:block;margin-top:.42em;font-size:clamp(22px,calc(var(--t)*.4),40px);text-shadow:0 2px 14px rgba(8,18,40,.6)}
+#deck{max-width:520px}
+#note{margin:0 0 14px;font-size:17px;max-width:34ch;text-shadow:0 1px 8px rgba(8,18,40,.7)}
+#menu #play{display:block;min-width:210px;min-height:60px;padding:0 34px;border-radius:8px;background:var(--lemon);color:var(--ink);font-size:23px;font-weight:700}
+#menu #play:disabled{background:var(--grout);cursor:progress}
+#menu nav{display:flex;flex-wrap:wrap;gap:2px 22px;margin:12px 0 8px}
+#menu nav button{background:none;padding:0;min-height:46px;font-size:17px;border-bottom:2px solid transparent;text-shadow:0 1px 8px rgba(8,18,40,.8)}
+@media(hover:hover){#menu nav button:hover{border-color:var(--lemon)}#menu #play:not(:disabled):hover{background:#ffdc5c}}
+#maker{margin:0;font-weight:400;font-size:15px;text-shadow:0 1px 8px rgba(8,18,40,.8)}
+@media(orientation:portrait){#menu{background:linear-gradient(0deg,rgba(16,31,62,.9) 0,rgba(16,31,62,.62) 34%,rgba(16,31,62,0) 58%),linear-gradient(180deg,rgba(16,31,62,.7) 0,rgba(16,31,62,0) 26%)}h1{--t:min(calc((100vw - 54px)/6),104px)}#deck{max-width:none}#menu #play{width:100%}}
+@media(max-height:430px){#menu{gap:8px}.sub{font-size:22px}#note{margin-bottom:10px}#menu #play{min-height:52px}#menu nav{margin:6px 0 2px}}
+
+/* ---- panels: garage, food, album, settings, help, about */
+#panel{position:fixed;inset:0;display:grid;place-items:center;background:rgba(16,31,62,.62);padding:12px}
+#panel>div{width:min(680px,100%);max-height:calc(100dvh - 24px);display:flex;flex-direction:column;background:var(--glaze);color:var(--ink);border-radius:8px;overflow:hidden}
+#panel header{display:flex;align-items:center;gap:14px;padding:10px 12px 10px 20px;background:var(--cobalt);color:var(--glaze)}
+#panel h2{margin:0;font:400 24px/1.2 "Yeseva One",Georgia,serif;flex:1}#cash{font-size:19px;font-variant-numeric:tabular-nums}
+#rows,#text{margin:0;overflow:auto;touch-action:pan-y;font-weight:400;overscroll-behavior:contain}
+#rows{list-style:none;padding:4px 20px 14px;font-size:15px}
+#rows li{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #14264a22}
+#rows li p{margin:0;flex:1}#rows li b{display:block;font-size:16px;font-weight:600}
+#panel button{min-height:46px;min-width:84px;padding:0 14px;border-radius:8px;background:var(--lemon);color:var(--ink);font-weight:600}
+#panel header button{background:var(--glaze)}
+#panel button:disabled{opacity:.4;cursor:default}
+#swatches{display:flex;gap:8px;flex-wrap:wrap}#panel #swatches button{min-width:46px;padding:0;border:2px solid #14264a55}
+#text{padding:18px 20px 26px;font-size:16px;line-height:1.55;-webkit-user-select:text;user-select:text}
+#text *{-webkit-user-select:text;user-select:text}
+#text>*{max-width:66ch}
+#text h3{margin:26px 0 6px;font:400 20px/1.25 "Yeseva One",Georgia,serif;color:var(--cobalt)}
+#text>h3:first-child{margin-top:0}
+#text p{margin:0 0 10px}#text .lead{font-size:18px}
+#text a{color:var(--cobalt);font-weight:500}
+#text b{font-weight:600}
+#text ul,#text ol{margin:0 0 10px;padding-left:22px}#text li{margin-bottom:7px}
+#text dl{margin:14px 0 4px}#text dd{margin:0}#text dt{font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:2px;background:var(--grout);padding:2px}
+.facts div{background:#fff;padding:10px 12px;display:flex;flex-direction:column-reverse}
+#text .facts dt{font-weight:400;font-size:14px;line-height:1.3}#text .facts dd{font:400 25px/1.15 "Yeseva One",Georgia,serif;color:var(--cobalt)}
+.stack div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:4px 18px;padding:9px 0;border-top:1px solid #14264a22}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 18px}.keys div{display:flex;gap:10px;align-items:baseline}
+#text .keys dt{min-width:64px;text-align:center;border:1.5px solid var(--cobalt);border-radius:4px;padding:1px 6px;color:var(--cobalt);font-size:14px}
+@media(max-width:560px){#toast{width:calc(100% - 28px);bottom:250px}#street{top:16px;max-width:calc(100% - 226px);font-size:15px}#goal{top:66px;right:14px}#purse{top:120px;right:14px}#speed{top:96px}.stack div{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

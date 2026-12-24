@@ -8,9 +8,12 @@ import type { Vehicle } from './vehicle'
 export class Minimap {
   readonly map = document.createElement('canvas')
   private g: CanvasRenderingContext2D
-  private k = 2.4 // map pixels per metre
-  constructor(private view: HTMLCanvasElement, private city: City) {
-    const [x0, z0, x1, z1] = city.bounds, k = this.k
+  /** The part of the world on the picture, with its surroundings. */
+  readonly area: City['bounds']
+  private k = 1.8 // map pixels per metre
+  constructor(private view: HTMLCanvasElement, city: City) {
+    this.area = city.outer.bounds
+    const [x0, z0, x1, z1] = this.area, k = this.k
     this.map.width = (x1 - x0) * k
     this.map.height = (z1 - z0) * k
     const g = this.map.getContext('2d')!
@@ -26,13 +29,17 @@ export class Minimap {
       g.fill('evenodd')
     }
     const colours = { pave: '#dccbab', path: '#efe0c2', park: '#9dbb6c', road: '#fffaf0', water: '#6fb0b5' }
+    for (const s of city.outer.surfaces) fill(s.r, colours[s.k])
+    for (const b of city.outer.buildings) fill(b.r, '#b98f6c')
+    g.fillStyle = 'rgba(201,180,141,.5)' // the surroundings are paler: you cannot go there
+    g.fillRect(x0, z0, x1 - x0, z1 - z0)
     for (const s of city.surfaces) fill(s.r, colours[s.k])
     for (const b of city.buildings) fill(b.r, '#b98f6c')
     this.g = view.getContext('2d')!
   }
 
   draw(x: number, z: number, yaw: number, heading: number, cars: Vehicle[], goal: Vec | null, route: Route | null) {
-    const g = this.g, s = this.view.width, [x0, z0, x1, z1] = this.city.bounds, k = 1.2
+    const g = this.g, s = this.view.width, [x0, z0, x1, z1] = this.area, k = 1.2
     g.setTransform(1, 0, 0, 1, 0, 0)
     g.fillStyle = '#c9b48d'
     g.fillRect(0, 0, s, s)

@@ -6,6 +6,8 @@ const CELL = 10
 export const WATER_Y = -3.2
 /** Walls count for people and cars on the street, down in the river, or both. */
 export const STREET = 1, RIVER = 2
+/** Added for traffic that may leave the map. */
+export const OUTSIDE = 4
 
 /** The city is flat, so walls are lines on the ground looked up through a grid. */
 export class Collision {
@@ -25,6 +27,14 @@ export class Collision {
       const x = city.trees[i], z = city.trees[i + 1], s = 0.22
       this.addLine([x - s, z - s, x + s, z - s, x + s, z + s, x - s, z + s], 1, STREET, true)
     }
+  }
+
+  /** A solid post, such as a bollard. */
+  addPost(x: number, z: number, s = 0.12) { this.addLine([x - s, z - s, x + s, z - s, x + s, z + s, x - s, z + s], 1, STREET, true) }
+  /** At the border of the map? */
+  atEdge(p: Vec, reach = 1.3) {
+    const [x0, z0, x1, z1] = this.bounds
+    return Math.min(p.x - x0, x1 - p.x, p.z - z0, z1 - p.z) < reach
   }
 
   private key(cx: number, cz: number) { return (cx + 5000) * 10000 + cz + 5000 }
@@ -76,6 +86,7 @@ export class Collision {
       }
       if (!hit) break
     }
+    if (level & OUTSIDE) return { x: p.x - sx, z: p.z - sz }
     const [x0, z0, x1, z1] = this.bounds
     p.x = Math.max(x0 + radius, Math.min(x1 - radius, p.x))
     p.z = Math.max(z0 + radius, Math.min(z1 - radius, p.z))
