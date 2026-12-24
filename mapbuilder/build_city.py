@@ -179,6 +179,17 @@ def fetch() -> None:
     new.rename(RAW)
 
 
+def fetch_part(source: str) -> None:
+    """Downloads one source into data/raw, for the map workflow that tries several machines."""
+    RAW.mkdir(parents=True, exist_ok=True)
+    with httpx.Client(headers=HEADERS, follow_redirects=True) as client:
+        if source == "osm":
+            fetch_osm(client, RAW)
+            (RAW / "query.txt").write_text(query_id())
+        else:
+            fetch_catastro(client, RAW)
+
+
 # ---------------------------------------------------------------- geometry helpers
 
 def to_local(lon: float, lat: float) -> tuple[float, float]:
@@ -843,10 +854,12 @@ def write_sample() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("command", choices=["fetch", "current", "build", "sample"])
+    parser.add_argument("command", choices=["fetch", "osm", "catastro", "current", "build", "sample"])
     command = parser.parse_args().command
     if command == "fetch":
         fetch()
+    elif command in ("osm", "catastro"):
+        fetch_part(command)
     elif command == "current":  # used by the publishing workflow
         raise SystemExit(0 if is_current() else 1)
     elif command == "build":
