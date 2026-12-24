@@ -11,6 +11,13 @@ const W = 9, L = 10, H = 2.9, DEEP = 2.9, WOOD = '#a9794c', DARK = '#6b452b', WH
 const FAR = 12, WIDE = Math.tan((55 * Math.PI) / 180) * FAR * 2, ASPECT = 16 / 9
 const MEDAL = ['#5d564d', '#b9773a', '#c9cdd2', '#e9bd3f']
 
+/** Lets the upper part and the sides of the picture melt into the real sky behind it. */
+function faded(g: THREE.PlaneGeometry) {
+  const uv = g.getAttribute('uv'), c = new Float32Array(uv.count * 4).fill(1), soft = (v: number) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t) }
+  for (let i = 0; i < uv.count; i++) c[i * 4 + 3] = soft((1 - uv.getY(i)) / 0.17) * soft(Math.min(uv.getX(i), 1 - uv.getX(i)) / 0.09)
+  return g.setAttribute('color', new THREE.BufferAttribute(c, 4))
+}
+
 /** Your flat: what stands where, and the parts that change with your progress. */
 export class HomeParts {
   spots: (Vec & { id: Thing; r: number })[] = [
@@ -31,7 +38,7 @@ export class HomeParts {
     this.view.generateMipmaps = false
     this.view.minFilter = THREE.LinearFilter
     this.group.add(
-      new THREE.Mesh(new THREE.PlaneGeometry(WIDE, WIDE / ASPECT).translate(0, 1.55, -L / 2 - DEEP / 2 - FAR), new THREE.MeshBasicMaterial({ map: this.view, fog: false, toneMapped: false })),
+      new THREE.Mesh(faded(new THREE.PlaneGeometry(WIDE, WIDE / ASPECT, 12, 12)).translate(0, 1.55, -L / 2 - DEEP / 2 - FAR), new THREE.MeshBasicMaterial({ map: this.view, vertexColors: true, transparent: true, depthWrite: false, fog: false, toneMapped: false })),
       new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.4).rotateY(Math.PI / 2).translate(-W / 2 + 0.05, 1.72, -2.4), new THREE.MeshLambertMaterial({ map: this.boardMap })))
     b.group.add(this.group)
   }

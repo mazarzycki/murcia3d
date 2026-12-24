@@ -1044,6 +1044,8 @@ async function start() {
     if (interiors.inside?.home && begun && (viewAge += dt) > 25) { viewAge = 0; lookOut() }
     const at = begun ? driving ?? player : { ...sight, heading: 0 }, eye = camera.position
     heaven.dome.position.set(eye.x, 0, eye.z)
+    // The terrace looks towards -z, the real view towards the Cathedral: turn the sky, so the clouds fit together.
+    heaven.dome.rotation.y = interiors.inside?.home ? Math.PI - Math.atan2(sight.x - ROOF[0], sight.z - ROOF[2]) : 0
     const h = now24()
     daylight.set(h)
     heaven.set(daylight)
