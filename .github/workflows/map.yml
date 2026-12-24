@@ -6,6 +6,10 @@ on:
   push:
     branches: ['map-area**']
 
+concurrency:
+  group: map
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -28,10 +32,8 @@ jobs:
         include:
           - { n: 1, os: ubuntu-latest }
           - { n: 2, os: ubuntu-24.04-arm }
-          - { n: 3, os: macos-latest }
           - { n: 4, os: windows-latest }
           - { n: 5, os: ubuntu-latest }
-          - { n: 6, os: macos-latest }
     runs-on: ${{ matrix.os }}
     continue-on-error: true
     timeout-minutes: 20
