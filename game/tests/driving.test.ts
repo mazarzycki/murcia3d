@@ -16,7 +16,7 @@ import { Wallet } from '../src/wallet'
 
 const square = (x: number, z: number, s: number) => [x, z, x + s, z, x + s, z + s, x, z + s]
 const city = (buildings: City['buildings'] = []): City => ({
-  formatVersion: 4, name: '', sample: true, bounds: [-500, -500, 500, 500], spawn: [0, 0, 0], deck: [], rails: [], landmarks: [], places: [], street: { signals: [], taxis: [], stops: [], benches: [], fountains: [] }, police: [],
+  formatVersion: 5, name: '', sample: true, bounds: [-500, -500, 500, 500], spawn: [0, 0, 0], deck: [], rails: [], landmarks: [], places: [], street: { signals: [], taxis: [], stops: [], benches: [], fountains: [] }, police: [],
   buildings, surfaces: [], river: [], roads: [], trees: [], attribution: [],
 })
 const gas = { throttle: 1, steer: 0, handbrake: false }

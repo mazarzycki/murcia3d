@@ -35,6 +35,7 @@ OUT = ROOT / "game" / "public" / "world" / "city.json"
 SOUTH, WEST, NORTH, EAST = 37.9793, -1.1345, 37.9883, -1.1225
 ORIGIN_LAT, ORIGIN_LON = 37.9838, -1.1285
 TILE = 200
+MARGIN = 300  # metres of real city around the map, only to look at
 TO_UTM = Transformer.from_crs("EPSG:4326", "EPSG:25830", always_xy=True)
 OX, OY = TO_UTM.transform(ORIGIN_LON, ORIGIN_LAT)
 
@@ -85,7 +86,8 @@ def overpass_query() -> str:
         'nwr["shop"="car_repair"]', 'nwr["amenity"="fuel"]', 'nwr["natural"="tree_row"]',
         'nwr["amenity"~"^(place_of_worship|theatre|townhall|marketplace|university)$"]["name"]',
     ]
-    bounds = f"({SOUTH},{WEST},{NORTH},{EAST})"
+    lat, lon = MARGIN / 111_000, MARGIN / 87_700
+    bounds = f"({SOUTH - lat:.5f},{WEST - lon:.5f},{NORTH + lat:.5f},{EAST + lon:.5f})"
     return "[out:json][timeout:120];(" + "".join(p + bounds + ";" for p in parts) + ");out geom;"
 
 
@@ -380,7 +382,8 @@ def build(sample: bool = False) -> dict:
         elif kind == "pedestrian" or tags.get("place") == "square":
             plazas.append(area)
 
-    river = unary_union(water).intersection(bounds)
+    all_water = unary_union(water)
+    river = all_water.intersection(bounds)
     for line in river_lines:  # river mapped only as a line: give it a typical width
         missing = line.intersection(bounds).difference(river.buffer(5))
         if missing.length > 30:
@@ -492,8 +495,9 @@ def build(sample: bool = False) -> dict:
                 and not (path.contains(t) and any_near(lines, t)):
             tree_xy += [round(t.x, 1), round(-t.y, 1)]
 
+    outer = scenery(bounds, osm, all_water, river_lines, parks, lines, solid, sample)
     city = {
-        "formatVersion": 4, "name": "Sample city" if sample else "Murcia", "sample": sample,
+        "formatVersion": 5, "name": "Sample city" if sample else "Murcia", "sample": sample,
         "buildingSource": source,
         "bounds": [round(bx0, 1), round(-by1, 1), round(bx1, 1), round(-by0, 1)],
         "spawn": spawn(road, solid, None if sample else START),
@@ -502,7 +506,7 @@ def build(sample: bool = False) -> dict:
         "deck": [r for p in polygons(deck) for r in rings(p)],
         "rails": bridge_rails(river, deck),
         "roads": roads, "trees": tree_xy, "landmarks": landmarks, "places": pick_places(places),
-        "street": street, "police": police,
+        "street": street, "police": police, "outer": outer,
         "attribution": [] if sample else (["© OpenStreetMap contributors"] + (
             ["Building data: Dirección General del Catastro"] if source == "catastro" else [])),
     }
@@ -558,6 +562,67 @@ def longer(line: LineString, by: float = 5) -> LineString:
         return end[0] + (end[0] - before[0]) / d * by, end[1] + (end[1] - before[1]) / d * by
 
     return LineString([beyond(pts[0], pts[1]), *pts, beyond(pts[-1], pts[-2])])
+
+
+def scenery(bounds, osm, all_water, river_lines, parks, lines, solid, sample) -> dict:
+    """The real surroundings of the map, so streets do not end at its border. Nobody can walk there."""
+    ring = bounds.buffer(MARGIN, join_style="mitre").difference(bounds)
+    water = all_water.intersection(ring)
+    for line in river_lines:
+        missing = line.intersection(ring).difference(water.buffer(5))
+        if missing.length > 30:
+            water = water.union(missing.buffer(18, cap_style="flat")).intersection(ring)
+    drive = unary_union([line.buffer(w / 2, quad_segs=2) for line, w, cars in lines if cars]).intersection(ring)
+    walk = unary_union([line.buffer(w / 2, quad_segs=1) for line, w, cars in lines if not cars]).intersection(ring).difference(drive).difference(water)
+    water = water.difference(drive)
+    park = unary_union(parks).intersection(ring).difference(drive).difference(walk).difference(water)
+    pave = ring.difference(unary_union([water, drive, walk, park]))
+    surfaces = []
+    x0, y0, x1, y1 = ring.bounds
+    for i in range(math.floor(x0 / TILE), math.ceil(x1 / TILE)):
+        for j in range(math.floor(y0 / TILE), math.ceil(y1 / TILE)):
+            cell = box(i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE)
+            for name, geom in (("road", drive), ("path", walk), ("park", park), ("pave", pave), ("water", water)):
+                surfaces += [{"k": name, "r": rings(p)} for p in simple_pieces(geom.intersection(cell).simplify(0.2)) if p.area > 1]
+
+    buildings, shapes, trees = [], [], []
+    keep_out = unary_union([drive.buffer(-0.5), water])
+    for el in osm:
+        tags = el.get("tags", {})
+        if el["type"] == "node":
+            if tags.get("natural") == "tree":
+                p = Point(to_local(el["lon"], el["lat"]))
+                if ring.contains(p) and not keep_out.contains(p):
+                    trees += [round(p.x, 1), round(-p.y, 1)]
+            continue
+        if "building" not in tags:
+            continue
+        area = osm_area(el)
+        if area is None or area.is_empty or not ring.contains(area.representative_point()):
+            continue
+        seed = hashlib.md5(str(el["id"]).encode()).digest()
+        low = tags["building"] in ("garage", "shed", "roof", "kiosk", "greenhouse") or area.area < 60
+        floors = number(tags.get("building:levels"), 1 if low else 4 + seed[1] % 4)
+        height = number(tags.get("height"), floors * 3.1 + 1)
+        for poly in polygons(area.intersection(ring).difference(keep_out).simplify(0.5)):
+            if poly.area > 25:
+                style = -1 if tags["building"] in TALL else seed[0]
+                buildings.append({"h": round(min(max(height, TALL.get(tags["building"], 0)), 80), 1), "s": style, "r": rings(poly)})
+                shapes.append(poly)
+    if buildings:
+        describe_walls(buildings, shapes, lines)
+
+    # Centre lines of the streets, for cars that leave the map.
+    roads = []
+    for line, w, cars in lines:
+        if cars:
+            clipped = line.intersection(ring)
+            for part in getattr(clipped, "geoms", [clipped]):
+                if isinstance(part, LineString) and part.length > 3:
+                    roads.append({"w": round(w, 1), "p": [round(v, 1) for x, y in part.simplify(0.5).coords for v in (x, -y)]})
+    x0, y0, x1, y1 = ring.bounds
+    return {"bounds": [round(x0, 1), round(-y1, 1), round(x1, 1), round(-y0, 1)], "surfaces": surfaces,
+            "buildings": buildings, "river": [r for p in polygons(water) for r in rings(p)], "trees": trees, "roads": roads}
 
 
 def any_near(lines, tree: Point) -> bool:
@@ -690,18 +755,18 @@ def write_sample() -> None:
         name = "Gran Avenida" if avenue else f"Calle {'ABCDEFGHJKLM'[i]}"
         crosses = avenue or x in (120, 470)
         if crosses:
-            way([(x, -620), (x, -330)], highway=kind, name=name, width=width)
+            way([(x, -880), (x, -330)], highway=kind, name=name, width=width)
             way([(x, -330), (x, -210)], highway=kind, name=name, width=width, bridge="yes")
-            way([(x, -210), *((x, y) for y in ys if y > -210), (x, 620)], highway=kind, name=name, width=width)
+            way([(x, -210), *((x, y) for y in ys if y > -210), (x, 880)], highway=kind, name=name, width=width)
         else:
-            way([(x, -620), (x, -375)], highway=kind, name=name, width=width)
-            way([*((x, y) for y in ys if y > -210), (x, 620)], highway=kind, name=name, width=width)
+            way([(x, -880), (x, -375)], highway=kind, name=name, width=width)
+            way([*((x, y) for y in ys if y > -210), (x, 880)], highway=kind, name=name, width=width)
     for j, y in enumerate(ys):
         major = y in (-375, -165, 215)
-        way([(-660, y), *((x, y) for x in xs), (660, y)], highway="secondary" if major else "residential",
+        way([(-880, y), *((x, y) for x in xs), (880, y)], highway="secondary" if major else "residential",
             name="Paseo del Río" if y == -165 else f"Calle {j + 1}", width="11" if major else "6.5")
-    river = [(x, bank(x) + 26) for x in range(-680, 681, 40)]
-    river += [(x, bank(x) - 26) for x in range(680, -681, -40)]
+    river = [(x, bank(x) + 26) for x in range(-920, 921, 40)]
+    river += [(x, bank(x) - 26) for x in range(920, -921, -40)]
     way(river + river[:1], natural="water")
     park, plaza = (350, 20, 470, 110), (10, 20, 120, 110)
     for (a, b, c, d), tags in ((park, {"leisure": "park"}), (plaza, {"place": "square"})):

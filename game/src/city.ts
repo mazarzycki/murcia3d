@@ -2,7 +2,7 @@
 export type Ring = number[] // x, z, x, z...
 export interface Place { n: string; x: number; z: number; k: number; shop?: boolean }
 export interface City {
-  formatVersion: 4
+  formatVersion: 5
   name: string
   sample: boolean
   bounds: [number, number, number, number]
@@ -25,7 +25,7 @@ export async function loadCity(): Promise<City> {
   const res = await fetch('./world/city.json')
   if (!res.ok) throw new Error(`City file missing (${res.status})`)
   const city = (await res.json()) as City
-  if (city.formatVersion !== 4) throw new Error('City file has an unknown format')
+  if (city.formatVersion !== 5) throw new Error('City file has an unknown format')
   return city
 }
 

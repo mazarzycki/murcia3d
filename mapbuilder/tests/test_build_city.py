@@ -114,3 +114,11 @@ def test_one_way_values():
 
 def test_street_details_are_exported(city):
     assert len(city["street"]["signals"]) == 1 and len(city["street"]["taxis"]) == 1 and len(city["police"]) == 2
+
+
+def test_streets_continue_beyond_the_map(city):
+    outer = city["outer"]
+    a, b, c, d = city["bounds"]
+    assert outer["bounds"][0] == pytest.approx(a - bc.MARGIN, abs=1) and len(outer["roads"]) > 10
+    for road in outer["roads"]:  # each one starts or passes outside
+        assert any(x < a + 1 or x > c - 1 or z < b + 1 or z > d - 1 for x, z in zip(road["p"][::2], road["p"][1::2]))
