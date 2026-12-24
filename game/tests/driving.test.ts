@@ -27,8 +27,8 @@ import { Wallet } from '../src/wallet'
 
 const square = (x: number, z: number, s: number) => [x, z, x + s, z, x + s, z + s, x, z + s]
 const city = (buildings: City['buildings'] = []): City => ({
-  formatVersion: 5, name: '', sample: true, bounds: [-500, -500, 500, 500], spawn: [0, 0, 0], deck: [], rails: [], landmarks: [], places: [], street: { signals: [], taxis: [], stops: [], benches: [], fountains: [] }, police: [], outer: { bounds: [-800, -800, 800, 800], surfaces: [], buildings: [], river: [], trees: [], roads: [] },
-  buildings, surfaces: [], river: [], roads: [], trees: [], attribution: [],
+  formatVersion: 6, name: '', sample: true, bounds: [-500, -500, 500, 500], area: [-500, -500, 500, -500, 500, 500, -500, 500], cut: [], motorway: [], tram: [], spawn: [0, 0, 0], deck: [], rails: [], landmarks: [], places: [], street: { signals: [], taxis: [], stops: [], benches: [], fountains: [] }, police: [], outer: { area: [], bounds: [-800, -800, 800, 800], surfaces: [], buildings: [], river: [], trees: [], roads: [] },
+  buildings, surfaces: [], river: [], roads: [], trees: [], groves: [], attribution: [],
 })
 const gas = { throttle: 1, steer: 0, handbrake: false }
 

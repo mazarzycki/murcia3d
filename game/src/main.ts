@@ -6,7 +6,10 @@ import { follow } from './follow'
 import { HomeParts, type Thing } from './home'
 import { loadMaterials } from './materials'
 import { loadCity, seeded, type City } from './city'
-import { buildCity } from './cityMesh'
+import { Scenery } from './cityMesh'
+import { parkingBays } from './lots'
+import { Motorway } from './motorway'
+import { Tram, type Stop } from './tram'
 import { Collision, RIVER, STREET, WATER_Y } from './collision'
 import { language, missing, setLanguage, tr, translatePage } from './i18n'
 import { Input } from './input'
@@ -38,7 +41,9 @@ import { Splash } from './splash'
 import { IDLE, STATS, Vehicle } from './vehicle'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-const STEP = 1 / 60, SAVE = 'murcia-open-world', PARKED = 170
+/** The test version lives in a folder of its own and keeps its own saved game. */
+const TEST = location.pathname.includes('/next/'), SAVE = TEST ? 'murcia-next' : 'murcia-open-world'
+const STEP = 1 / 60, PARKED = 170
 /** Height of the feet when floating upright, with the head above water. */
 const AFLOAT = WATER_Y - 1.32
 const PAINT = [0xc8372d, 0xf4f3ef, 0x2f5d8a, 0xf4f3ef, 0x3b3f45, 0xa7adb2, 0xe0a526, 0x1f2124, 0x7f1d24, 0xd8d2c2, 0x3f6b5a]
@@ -49,6 +54,9 @@ const QUALITY = {
 
 async function start() {
   translatePage()
+  if (TEST) try { // begin with the money, medals and settings of the normal game
+    if (!localStorage.getItem(`${SAVE}-progress`)) for (const k of ['progress', 'quality', 'sound']) { const v = localStorage.getItem(`murcia-open-world-${k}`); if (v) localStorage.setItem(`${SAVE}-${k}`, v) }
+  } catch { /* a fresh game */ }
   const [city] = await Promise.all([loadCity(), loadMaterials()])
   const hasGround = addStadium(city), world = new Collision(city)
   const view = $<HTMLCanvasElement>('view')
@@ -71,8 +79,9 @@ async function start() {
   sun.shadow.bias = -0.0006
   sun.shadow.normalBias = 0.06
   sun.shadow.radius = 1.5 // soft edges
-  const scenery = buildCity(city, reflections)
-  const roads = new Navigation(city), dice = seeded(Date.now() & 0xffff)
+  const roads = new Navigation(city), dice = seeded(Date.now() & 0xffff), bays = parkingBays(city, roads, world)
+  const scenery = new Scenery(city, bays, reflections), motorway = new Motorway(city, seeded(5)), tram = new Tram(city, world)
+  scene.add(motorway.group, tram.group)
   scene.add(sun, sun.target, scenery.group, furniture(city, roads, world, isChristmas(new Date())))
   const lights = new Lights(scene, city, world, roads)
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700)
@@ -81,7 +90,7 @@ async function start() {
   const player = { x: city.spawn[0], y: 0, z: city.spawn[1], heading: city.spawn[2], pace: 0, stride: 0, vy: 0, flat: 0, down: 0, look: HERO }
   let driving: Vehicle | null = null
   let yaw = player.heading, pitch = -0.2, lookIdle = 9, running = false
-  const cars = parkCars(city, world, roads)
+  const cars = parkCars(city, world, roads, bays)
   const fleet = new CarFleet(scene, reflections), crowd = new Crowd(scene, 170)
   const splash = new Splash(scene)
   const signals = new Signals(roads, city)
@@ -117,6 +126,13 @@ async function start() {
     scene.add(s)
     return s
   })
+  const tramSigns = tram.stops.map(q => {
+    const s = doorSign(q.name, tr('Tram stop'))
+    s.position.set(q.x, 3.6, q.z)
+    scene.add(s)
+    return s
+  })
+  for (const q of tram.stops) city.places.push({ n: `Tram: ${q.name}`, x: Math.round(q.x), z: Math.round(q.z), k: q.name === 'Plaza Circular' || q.name.startsWith('Estadio') ? 1 : 3, shop: true })
   const indoorSun = new THREE.DirectionalLight('#ffe9c8', 0) // always there, so entering a house needs no new shaders
   indoorSun.position.set(0.5, 1, 0.65)
   scene.add(indoorSun)
@@ -437,6 +453,26 @@ async function start() {
     openPanel('Your cars', () => (wallet.p.cars.length ? wallet.p.cars.map((o, i) => ({ title: `Your ${STATS[o.kind].name.toLowerCase()}`, text: o.damage > 0.01 ? `${Math.round(o.damage * 100)}% damaged` : 'In good shape', button: 'Bring', act: () => { deliver(i, at); closePanel(); say('Your car is outside') } }))
       : [{ title: 'You have no car of your own yet', text: 'Garages sell them. Look for the blue lights on the map.' }]))
   }
+  // ---- the tram
+  function ride(from: Stop) {
+    const far = (q: Stop) => Math.hypot(q.x - from.x, q.z - from.z) * 1.15
+    openPanel('Take the tram', () => tram.stops.filter(q => q !== from).map(q => {
+      const minutes = Math.max(2, Math.round(far(q) / 420))
+      return { title: q.name, text: `${metres(far(q))}, ${minutes} minutes`, button: euro(1.35), off: wallet.p.money < 1.35, act: () => {
+        if (!wallet.pay(1.35)) return
+        closePanel()
+        count('Tram ride', true)
+        sound?.tram(player)
+        hour = (hour + minutes / 60) % 24
+        Object.assign(player, { x: q.x, z: q.z, pace: 0 })
+        world.push(player, 0.35)
+        const s = roads.spot(q, false)
+        yaw = player.heading = Math.atan2(s.x - q.x, s.z - q.z)
+        for (const c of cars) if (c.owned >= 0 && c !== driving) c.vx = c.vz = 0
+        toast(q.name, 'Have a nice day!', 3)
+      } }
+    }))
+  }
   function leave() {
     const q = interiors.inside
     if (!q) return
@@ -612,10 +648,12 @@ async function start() {
   $('help').onclick = () => read('How to play', 'help-text')
   $('about').onclick = () => {
     read('About', 'about-text')
-    const names = new Set(city.roads.map(o => o.n).filter(Boolean)).size, [x0, z0, x1, z1] = city.bounds
+    const names = new Set(city.roads.map(o => o.n).filter(Boolean)).size, ring = city.area
+    let size = 0
+    for (let i = 0; i < ring.length; i += 2) { const j = (i + 2) % ring.length; size += (ring[i] * ring[j + 1] - ring[j] * ring[i + 1]) / 2 }
     const facts: [string, string][] = [
       [city.buildings.length.toLocaleString(language), 'building parts from the land registry'], [names.toLocaleString(language), 'named streets and squares'],
-      [(city.trees.length / 2).toLocaleString(language), 'trees'], [`${(((x1 - x0) * (z1 - z0)) / 1e6).toLocaleString(language, { maximumFractionDigits: 1 })} km²`, 'to walk and drive around'],
+      [(city.trees.length / 2).toLocaleString(language), 'trees'], [`${(Math.abs(size) / 1e6).toLocaleString(language, { maximumFractionDigits: 1 })} km²`, 'to walk and drive around'],
     ]
     $('facts').replaceChildren(...facts.map(([n, t]) => {
       const div = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd')
@@ -671,6 +709,10 @@ async function start() {
     if (!driving && !penalties.on && !race.running && !police.stars && taxi.state === 'off' && !delivery.active && !(story.mission && (story.left !== null || story.now?.do === 'follow' || story.now?.do === 'lose'))) {
       const q = interiors.nearDoor(player)
       if (q) return { label: 'Go inside', go: () => enter(q) }
+    }
+    if (!driving && !race.running && !taxi.visible) {
+      const q = tram.stops.find(o => Math.hypot(o.x - player.x, o.z - player.z) < 3.6)
+      if (q && !story.mission && !police.stars) return { label: 'Take the tram', go: () => ride(q) }
     }
     if (penalties.on) return penalties.stage === 'side' ? { label: 'Set the side', go: () => penalties.tap() } : penalties.stage === 'height' ? { label: 'Shoot!', go: () => { penalties.tap(); sound?.kick(player) } } : null
     if (ground && !driving && match.phase !== 'play') {
@@ -869,6 +911,17 @@ async function start() {
     }
   }
 
+  tram.onBell = p => sound?.tram(p)
+  /** A tram pushes a car aside. */
+  function shove(c: Vehicle) {
+    for (const e of [1.15, -1.15]) {
+      const p = { x: c.x + Math.sin(c.heading) * e, z: c.z + Math.cos(c.heading) * e }, x = p.x, z = p.z
+      if (!tram.push(p, 0.95)) continue
+      c.x += p.x - x; c.z += p.z - z
+      if (Math.hypot(c.vx, c.vz) > 3) c.impact = c.jolt = Math.hypot(c.vx, c.vz) * 0.6
+      c.vx *= 0.7; c.vz *= 0.7
+    }
+  }
   let crowded = false // extra traffic around the ground
   // ---- one fixed step
   function step() {
@@ -928,6 +981,10 @@ async function start() {
     signals.step(STEP, driving)
     traffic.guest = driving
     const people = [...walkers.list, ...police.units.flatMap(u => u.officer ?? []), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...match.fans.map(f => f.p)]
+    motorway.step(STEP, me)
+    tram.step(STEP, me, cars, driving ? walkers.list : [...walkers.list, player])
+    if (driving) shove(driving)
+    else if (player.y === 0) tram.push(player, 0.35)
     traffic.step(STEP, me, driving ? people : [...people, player], hidden)
     lawAndOrder()
     police.step(STEP, me, driving, hidden)
@@ -1005,9 +1062,10 @@ async function start() {
     camera.fov = (camera.aspect < 1 ? 74 : 60) + fast * 12
     camera.updateProjectionMatrix()
   }
-  /** Before the first game the main page shows a slow flight around the Cathedral. */
+  /** Before the first game the main page shows a slow flight around the Cathedral, or around the place where you stopped. */
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const sight = { x: city.spawn[0] + (city.sample ? 0 : 74), z: city.spawn[1] - (city.sample ? 0 : 24) }
+  const cathedral = { x: city.spawn[0] + (city.sample ? 0 : 74), z: city.spawn[1] - (city.sample ? 0 : 24) }, resume = spotOutside()
+  const sight = Math.hypot(resume.x - cathedral.x, resume.z - cathedral.z) > 650 ? { x: resume.x, z: resume.z } : cathedral
   /** The place on the roof of your house from which the terrace looks at the Cathedral. */
   const ROOF = city.sample ? [city.spawn[0], 22, city.spawn[1]] : [-150, 25.5, -17]
   let flight = 3.55
@@ -1028,7 +1086,7 @@ async function start() {
   function lookOut() {
     const keep = { p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, aspect: camera.aspect, ...(camera.view?.enabled ? { view: { ...camera.view } } : {}) }, room = interiors.inside, was = begun
     camera.clearViewOffset()
-    HomeParts.aim(camera, ROOF, [sight.x, sight.z])
+    HomeParts.aim(camera, ROOF, [cathedral.x, cathedral.z])
     interiors.inside = null
     begun = false
     draw(0)
@@ -1045,7 +1103,7 @@ async function start() {
     const at = begun ? driving ?? player : { ...sight, heading: 0 }, eye = camera.position
     heaven.dome.position.set(eye.x, 0, eye.z)
     // The terrace looks towards -z, the real view towards the Cathedral: turn the sky, so the clouds fit together.
-    heaven.dome.rotation.y = interiors.inside?.home ? Math.PI - Math.atan2(sight.x - ROOF[0], sight.z - ROOF[2]) : 0
+    heaven.dome.rotation.y = interiors.inside?.home ? Math.PI - Math.atan2(cathedral.x - ROOF[0], cathedral.z - ROOF[2]) : 0
     const h = now24()
     daylight.set(h)
     heaven.set(daylight)
@@ -1077,8 +1135,9 @@ async function start() {
     }
     const reach = QUALITY[quality].detail
     for (const n of scenery.near) n.mesh.visible = Math.abs(n.x - at.x) < reach + 50 && Math.abs(n.z - at.z) < reach + 50
-    fleet.draw(cars, eye, dt, c => police.has(c) && !!police.stars)
+    fleet.draw(motorway.cars.length ? [...cars, ...motorway.cars] : cars, eye, dt, c => police.has(c) && !!police.stars)
     signals.draw(scene, eye)
+    tram.draw(eye, daylight.night)
     lights.draw(daylight.night, cars, driving, eye, CarFleet.lens)
     if (driving && driving.damage > 0.45 && Math.random() < dt * 14 * driving.damage) puffs.push({ x: driving.x + Math.sin(driving.heading) * 1.6, y: 0.9 + driving.y, z: driving.z + Math.cos(driving.heading) * 1.6, age: 0 })
     smoke.begin()
@@ -1097,7 +1156,7 @@ async function start() {
     if (race.track) race.track.gates.slice(race.gate, race.gate + 3).forEach((g, i) => marks.push({ x: g.p.x, z: g.p.z, colour: i ? '#ffb3cc' : '#ff4f8b', size: i ? g.w * 0.35 : g.w * 0.55 + 1 }))
     if (ground && !penalties.on && match.phase !== 'play') { const p = toWorld(SPOT + 1.6, 0); marks.push({ x: p.x, z: p.z, colour: '#ff5a3c', size: 1.4 }) }
     ground?.draw({ eye, time: now / 1000, full: match.full, cheer: match.cheer, ball: penalties.on ? penalties.ball : match.phase === 'play' ? match.ball : null, aim: penalties.on && penalties.stage !== 'fly' && penalties.stage !== 'rest' ? penalties.aim : null, board: match.board })
-    for (const s of signs) { // larger from afar, so they can be read across a square
+    for (const s of [...signs, ...tramSigns]) { // larger from afar, so they can be read across a square
       const d = Math.hypot(s.position.x - eye.x, s.position.z - eye.z), k = Math.max(1, Math.min(2.4, d / 12))
       s.visible = begun && d < 110 && world.clear(at, s.position, 2.5) === 1
       s.scale.set(2.9 * k, k, 1)
@@ -1187,7 +1246,11 @@ async function start() {
     const dt = Math.min(0.1, (time - last) / 1000)
     last = now = time
     if (big.open) return void requestAnimationFrame(frame)
-    if (running) {
+    // After a jump to another part of the city, wait until the streets around you are there.
+    const here = begun ? spotOutside() : sight, blank = scenery.ready(here.x, here.z, 170) < 1
+    scenery.update(here.x, here.z, blank)
+    if (blank !== !$('wait').hidden) $('wait').hidden = !blank || !running
+    if (running && !blank) {
       input.read()
       for (debt += dt; debt >= STEP; debt -= STEP) step()
       hud(dt)
@@ -1202,7 +1265,8 @@ async function start() {
         if (slow / 90 > 0.025 && ratio > 1) { ratio = Math.max(1, ratio * 0.8); resize() }
         slow = frames = 0
       }
-    } else if (!begun) { // the city is already alive on the main page
+    } else if (running) debt = 0
+    else if (!begun) { // the city is already alive on the main page
       input.moveX = input.moveY = 0
       for (debt = Math.min(debt + dt, 0.05); debt >= STEP; debt -= STEP) step()
     } else yaw += dt * 0.05
@@ -1214,12 +1278,18 @@ async function start() {
   }
   // Prepare all graphics code first, so the first street does not stutter. Never wait longer than 5 seconds.
   daylight.set(now24())
+  for (let share = 0; share < 1;) {
+    scenery.update(sight.x, sight.z, true)
+    share = scenery.ready(sight.x, sight.z)
+    $('play').textContent = share < 1 ? `${Math.round(share * 100)}%` : tr('Play')
+    if (share < 1) await new Promise(done => setTimeout(done, 12))
+  }
   await Promise.race([renderer.compileAsync(scene, camera).catch(() => {}), new Promise(done => setTimeout(done, 5000))])
   $<HTMLButtonElement>('play').disabled = false
   last = now = performance.now()
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, get camYaw() { return yaw }, set pitch(v: number) { pitch = v },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); renderer.render(scene, camera) },
@@ -1235,11 +1305,11 @@ async function start() {
   requestAnimationFrame(frame)
 }
 
-/** Parks cars along the kerb, the same way every time. The first is close to the start. */
-function parkCars(city: City, world: Collision, roads: Navigation) {
-  const rnd = seeded(11), cars: Vehicle[] = [], spots: [number, number, number][] = []
+/** Parks cars along the kerb and on car parks, the same way every time. The first is close to the start. */
+function parkCars(city: City, world: Collision, roads: Navigation, bays: number[]) {
+  const NORTH = -760, rnd = seeded(11), cars: Vehicle[] = [], spots: [number, number, number][] = []
   for (const r of city.roads) {
-    if (!r.c || r.w < 5) continue
+    if (!r.c || r.w < 5 || r.j || (r.w > 8.5 && r.p[1] < NORTH)) continue // nobody parks on the avenues to the north
     for (let i = 0; i + 3 < r.p.length; i += 2) {
       const [ax, az, bx, bz] = r.p.slice(i, i + 4), len = Math.hypot(bx - ax, bz - az)
       for (let d = 9; d < len - 9; d += 9) {
@@ -1265,7 +1335,14 @@ function parkCars(city: City, world: Collision, roads: Navigation) {
       cars[cars.length - 1].kind = TAXI
     cars.slice(before).forEach(c => { c.colour = 0xf4f3ef })
   }
-  for (const s of spots) { if (cars.length >= PARKED) break; add(s) }
+  for (const s of spots) { if (cars.length >= PARKED) break; if (s[1] > NORTH) add(s) }
+  const more = cars.length + 110
+  for (const s of spots) { if (cars.length >= more) break; if (s[1] <= NORTH) add(s) }
+  for (let i = 0, n = 0; i < bays.length && n < 260; i += 3) { // one side of a bay is as good as the other
+    if (rnd() > 0.16) continue
+    n++
+    cars.push(new Vehicle(bays[i], bays[i + 1], bays[i + 2] + (rnd() < 0.4 ? Math.PI : 0), PAINT[Math.floor(rnd() * PAINT.length)], Math.floor(rnd() * STREET_KINDS)))
+  }
   if (!cars.length) cars.push(new Vehicle(city.spawn[0], city.spawn[1], 0, PAINT[0]))
   return cars
 }

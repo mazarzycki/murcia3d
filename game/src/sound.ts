@@ -208,6 +208,8 @@ export class Sound {
   beep(high: boolean) { const out = this.exit(null, 0, 1)!; this.tone(out, 'triangle', high ? 880 : 440, high ? 880 : 440, 0.24, high ? 0.45 : 0.16) }
   coins() { const out = this.exit(null, 0, 1)!; [1320, 1760, 2210].forEach((f, i) => this.tone(out, 'sine', f, f, 0.13, 0.28, i * 0.07)) }
   no() { const out = this.exit(null, 0, 1)!; this.tone(out, 'triangle', 230, 170, 0.2, 0.22) }
+  /** Two strokes on the bell of a tram. */
+  tram(p: Vec) { const out = this.exit(p, 90, 1); if (out) for (const t of [0, 0.28]) { this.tone(out, 'sine', 1180, 1170, 0.2, 0.9, t, 0.004); this.tone(out, 'sine', 2790, 2770, 0.07, 0.5, t, 0.004) } }
   /** Coffee from the moka pot. */
   pour() { const out = this.exit(null, 0, 1)!; for (let i = 0; i < 6; i++) this.burst(out, 'bandpass', 700 + i * 90, 5, 0.16, 0.09, i * 0.13) }
   arrive() { const out = this.exit(null, 0, 1)!; [523, 659, 784].forEach((f, i) => this.tone(out, 'triangle', f, f, 0.16, 0.5, i * 0.13, 0.01)) }

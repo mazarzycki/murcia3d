@@ -69,6 +69,8 @@ const ES: Record<string, string> = {
   'Good morning!': '¡Buenos días!', 'Good afternoon!': '¡Buenas tardes!', 'Good evening!': '¡Buenas noches!', 'Well rested: you run faster for three minutes.': 'Has descansado bien: corres más rápido durante tres minutos.', 'A short siesta: you run faster for a while.': 'Una siesta corta: corres más rápido un rato.',
   'Wardrobe': 'Armario', 'Shirt': 'Camiseta', 'Trousers': 'Pantalón', 'Hair colour': 'Color de pelo', 'Hair': 'Pelo', 'Skin': 'Piel', 'Long': 'Largo', 'Short': 'Corto', 'Wear it short': 'Llevarlo corto', 'Wear it long': 'Llevarlo largo',
   'Your cars': 'Tus coches', '{}% damaged': '{} % dañado', 'In good shape': 'En buen estado', 'You have no car of your own yet': 'Todavía no tienes coche propio', 'Garages sell them. Look for the blue lights on the map.': 'Los venden en los talleres. Busca las luces azules en el mapa.',
+  // the way north
+  'Tram stop': 'Parada de tranvía', 'Take the tram': 'Coger el tranvía', 'Tram: {}': 'Tranvía: {}', 'Have a nice day!': '¡Que tengas un buen día!', '{}, {} minutes': '{}, {} minutos', 'Loading this part of the city…': 'Cargando esta parte de la ciudad…',
   // the old football ground
   'La Condomina': 'La Condomina', 'La Condomina, the old ground': 'La Condomina, el viejo estadio', 'Toñín': 'Toñín', 'Kick-off': 'Saque inicial',
   'A friendly between club veterans is on. Real Murcia plays its real matches at Nueva Condomina, in the north of the city.': 'Se juega un amistoso entre veteranos del club. El Real Murcia disputa sus partidos oficiales en Nueva Condomina, al norte de la ciudad.',

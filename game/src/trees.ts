@@ -129,11 +129,12 @@ export function buildTrees(city: City): THREE.InstancedMesh[] {
   // Leaves are lit the same from both sides.
   mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);') }
   const spin = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)
-  const all = [...city.trees, ...city.outer.trees]
+  const all = [...city.trees, ...city.outer.trees, ...city.groves], groves = all.length - city.groves.length
   for (let i = 0; i < all.length; i += 2) {
     const x = all[i], z = all[i + 1], zone = seeded(Math.floor(x / 70) * 91 + Math.floor(z / 70) * 7)()
     let kind = zone < 0.36 ? 0 : zone < 0.62 ? 1 : 2
     if (rnd() < 0.05) kind = 3
+    if (i >= groves) kind = 0
     const s = [0.95, 0.85, 0.9, 0.85][kind] + rnd() * 0.35, key = `${kind},${Math.floor(x / 200)},${Math.floor(z / 200)}`
     spin.setFromAxisAngle(up, rnd() * 6.3)
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), spin, new THREE.Vector3(s, s * (0.92 + rnd() * 0.16), s))
