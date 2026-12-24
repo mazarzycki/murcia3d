@@ -30,7 +30,7 @@ import { Splash } from './splash'
 import { IDLE, STATS, Vehicle } from './vehicle'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-const STEP = 1 / 60, SAVE = 'murcia-open-world', PARKED = 130
+const STEP = 1 / 60, SAVE = 'murcia-open-world', PARKED = 170
 /** Height of the feet when floating upright, with the head above water. */
 const AFLOAT = WATER_Y - 1.32
 const PAINT = [0xc8372d, 0xf4f3ef, 0x2f5d8a, 0xf4f3ef, 0x3b3f45, 0xa7adb2, 0xe0a526, 0x1f2124, 0x7f1d24, 0xd8d2c2, 0x3f6b5a]
@@ -62,6 +62,7 @@ async function start() {
   sun.shadow.camera.far = 420
   sun.shadow.bias = -0.0006
   sun.shadow.normalBias = 0.06
+  sun.shadow.radius = 1.5 // soft edges
   const scenery = buildCity(city, reflections)
   const roads = new Navigation(city), dice = seeded(Date.now() & 0xffff)
   scene.add(sun, sun.target, scenery.group, furniture(city, roads, world, isChristmas(new Date())))

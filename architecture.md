@@ -19,6 +19,7 @@
 | Traffic lights and right of way | Built. Mapped lights plus lights at other big junctions |
 | Taxi job, police, garage, own cars, food | Built |
 | Story: six missions with dialogue, riddles, a van to follow and a chase | Built |
+| Tiled roofs, rooftop details, warm light, clouds, detailed people | Built, all generated in code |
 | Curved car bodies, leafy trees, recessed windows with reflections, kerbs, contact shade | Built, all generated in code |
 | Food delivery, three races with medals, measured frame rate in Settings | Built |
 | Real surroundings, 300 m around the map | Built, only to look at. Traffic drives out there |
@@ -111,6 +112,7 @@ murcia-open-world/
     │   ├── taxi.ts               Passengers, fares and tips
     │   ├── delivery.ts           Orders, customers, food that cools down, pay
     │   ├── story.ts              Missions as data, and the class that runs them
+    │   ├── roofs.ts              Sloping tile roofs, and what stands on flat ones
     │   ├── races.ts              Race routes on the street network, gates, medal times
     │   ├── police.ts             Wanted level, chases and arrests
     │   ├── wallet.ts             Money, own cars and album, saved

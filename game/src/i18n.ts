@@ -14,6 +14,7 @@ const ES: Record<string, string> = {
   'Fare {}, tip {}. “Great ride!”': 'Carrera {}, propina {}. «¡Qué buen viaje!»', 'Fare {}, tip {}. “Thank you, bye!”': 'Carrera {}, propina {}. «¡Gracias, adiós!»', 'Fare {}, no tip this time.': 'Carrera {}, esta vez sin propina.',
   'Shift finished': 'Turno terminado', '{} ride, {} earned. Best shift: {}.': '{} carrera, {} ganados. Mejor turno: {}.', '{} rides, {} earned. Best shift: {}.': '{} carreras, {} ganados. Mejor turno: {}.',
   // delivery and races
+  'Bar at El Carmen market': 'Bar del mercado del Carmen', 'Delivery, Plaza de Abastos El Carmen': 'Reparto, Plaza de Abastos El Carmen',
   'Delivery, Mercado de Verónicas': 'Reparto, Mercado de Verónicas', 'Delivery, Plaza de las Flores': 'Reparto, Plaza de las Flores', 'Delivery, Plaza Mayor': 'Reparto, Plaza Mayor', 'Delivery': 'Reparto',
   'Load {} orders': 'Cargar {} pedidos', '{} orders on board. Keep them warm!': 'Llevas {} pedidos. ¡Que no se enfríen!', 'No orders right now': 'Ahora mismo no hay pedidos', 'Careful, the food!': '¡Cuidado con la comida!', 'Stop delivering': 'Dejar de repartir', '{} order left': 'Queda {} pedido', '{} orders left': 'Quedan {} pedidos',
   'All delivered': 'Todo entregado', 'Delivery ended': 'Reparto terminado', '{} earned. Come back for more orders.': '{} ganados. Vuelve a por más pedidos.', '{} earned.': '{} ganados.', 'Delivery, {}, food {}% warm': 'Reparto, {}, comida al {} %',

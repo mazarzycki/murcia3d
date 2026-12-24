@@ -5,7 +5,7 @@ import { seeded } from './city'
 export const L = {
   plain: 0, classic: 1, modern: 2, brick: 3, bay: 4, small: 5, ornate: 6, office: 7,
   shopAwning: 8, shopGlass: 9, portal: 10, cafe: 11, garage: 12,
-  asphalt: 13, paving: 14, grass: 15, roof: 16, stone: 17, side: 18,
+  asphalt: 13, paving: 14, grass: 15, roof: 16, stone: 17, side: 18, tiles: 19,
 }
 const SIZE = 512, DRAWN = 256 // painted on a 256 grid, at twice the resolution
 const FLAT = 128 // height of the wall in the relief map: lower is set back, higher stands out
@@ -155,6 +155,17 @@ function paint(): Record<number, (p: Painter) => void> {
     },
     [L.grass]: p => { p.wall('#fff', 20, 25); p.grain(12, 26, 4); p.grain(8, 30, 20) },
     [L.roof]: p => { p.wall('#fff', 8, 27); for (let y = 0; y < 256; y += 16) p.r(0, y, 256, 3, 'rgba(60,20,0,.16)') },
+    [L.tiles]: p => { // rows of curved clay tiles
+      p.wall('#fff', 9, 31)
+      const r = seeded(32)
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        const g = p.a.createLinearGradient(x * 32, 0, x * 32 + 32, 0), v = 0.05 + r() * 0.2
+        g.addColorStop(0, 'rgba(40,12,4,.62)'); g.addColorStop(0.18, `rgba(60,20,8,${v})`); g.addColorStop(0.45, 'rgba(255,225,190,.28)'); g.addColorStop(0.8, `rgba(70,25,10,${v})`); g.addColorStop(1, 'rgba(40,12,4,.62)')
+        p.a.fillStyle = g
+        p.a.fillRect(x * 32, y * 32, 32, 32)
+        p.r(x * 32, y * 32 + 28, 32, 4, 'rgba(35,10,4,.42)')
+      }
+    },
     [L.stone]: p => {
       p.wall('#fff', 7, 28)
       for (let y = 0; y < 256; y += 32) { p.r(0, y, 256, 2, 'rgba(70,45,15,.2)'); for (let x = (y % 64) ; x < 256; x += 64) p.r(x, y, 2, 32, 'rgba(70,45,15,.2)') }

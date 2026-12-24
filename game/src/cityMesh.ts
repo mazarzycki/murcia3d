@@ -3,6 +3,7 @@ import { groupRings, type City, type Ring } from './city'
 import { WATER_Y } from './collision'
 import { buildLandmarks } from './landmarks'
 import { box, join, tinted } from './shapes'
+import { hipRoof, ROOFTOPS } from './roofs'
 import { cityMaterial, L } from './textures'
 import { buildTrees } from './trees'
 
@@ -11,6 +12,7 @@ const WARM = ['#f1e2c2', '#e8c9a0', '#efd6c2', '#dbae90', '#f5ecda', '#e6d0aa', 
 const MODERN = ['#f1ece2', '#e3d8c6', '#d9cbb4', '#cda288', '#bd8068', '#e9dfcd', '#cfc6ba']
 const BRICK = ['#b57a60', '#c08a6a', '#a86d56', '#c79c7c']
 const ROOFS = ['#bd8064', '#c6937a', '#b09a88', '#c1b1a0']
+const CLAY = ['#c4805c', '#cf8f68', '#b8734f', '#c99a78']
 const AWNINGS = ['#2f6b4f', '#8e2f22', '#c98a2e', '#2f5575', '#e8dcc2', '#7b3b52']
 const GROUND = { road: '#8b8783', path: '#dccbb0', park: '#8fab66', pave: '#cbc1b4', water: '#4f8a83' }
 const GROUND_LAYER = { road: L.asphalt, path: L.paving, park: L.grass, pave: L.paving, water: L.plain }
@@ -69,6 +71,25 @@ class Batch {
   }
 }
 
+/** The middle of a flat roof, how much room there is, and which way the building faces. */
+function roofSpot(rings: Ring[]) {
+  const r = rings[0]
+  let x = 0, z = 0, area = 0, long = 0, a = 0
+  for (let i = 0; i < r.length; i += 2) {
+    const j = (i + 2) % r.length, c = r[i] * r[j + 1] - r[j] * r[i + 1], len = Math.hypot(r[j] - r[i], r[j + 1] - r[i + 1])
+    area += c; x += (r[i] + r[j]) * c; z += (r[i + 1] + r[j + 1]) * c
+    if (len > long) { long = len; a = -Math.atan2(r[j + 1] - r[i + 1], r[j] - r[i]) }
+  }
+  if (Math.abs(area) < 24) return null
+  x /= 3 * area; z /= 3 * area
+  let inside = false, room = Infinity
+  for (const q of rings) for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) {
+    if (q[i + 1] > z !== q[j + 1] > z && x < ((q[j] - q[i]) * (z - q[i + 1])) / (q[j + 1] - q[i + 1]) + q[i]) inside = !inside
+    const dx = q[j] - q[i], dz = q[j + 1] - q[i + 1], k = Math.max(0, Math.min(1, ((x - q[i]) * dx + (z - q[i + 1]) * dz) / (dx * dx + dz * dz || 1)))
+    room = Math.min(room, Math.hypot(x - q[i] - dx * k, z - q[i + 1] - dz * k))
+  }
+  return inside ? { x, z, a, room } : null
+}
 /** Is this line on the border of the map? */
 const onEdge = (city: City, ax: number, az: number, bx: number, bz: number) => {
   const [x0, z0, x1, z1] = city.bounds, same = (a: number, b: number, c: number) => Math.abs(a - c) < 0.4 && Math.abs(b - c) < 0.4
@@ -96,6 +117,7 @@ export function buildCity(city: City, reflections: THREE.Texture): Scenery {
     if (l) l.push(v)
     else m.set(key, [v])
   }
+  const tops = ROOFTOPS.map(() => new Map<string, [THREE.Matrix4, THREE.Color][]>())
   const turn = new THREE.Quaternion(), upAxis = new THREE.Vector3(0, 1, 0)
 
   for (const b of [...city.buildings, ...city.outer.buildings]) {
@@ -104,7 +126,8 @@ export function buildCity(city: City, reflections: THREE.Texture): Scenery {
     const look = stone ? 'stone' : b.h > 20 ? ['modern', 'modern', 'brick', 'small', 'office', 'bay'][seed % 6] : ['classic', 'ornate', 'classic', 'small', 'bay', 'brick', 'modern'][seed % 7]
     const set = look === 'brick' ? BRICK : look === 'modern' || look === 'office' ? MODERN : WARM
     const wall = new THREE.Color(stone ? '#e4d0a6' : set[(seed >> 2) % set.length]), layer = L[look as keyof typeof L]
-    const top = b.h + (stone ? 0 : 0.7), shop = [L.shopAwning, L.shopGlass, L.portal, L.cafe, L.shopGlass, L.garage, L.shopAwning, L.portal]
+    const pitched = stone ? null : hipRoof(b)
+    const top = b.h + (stone ? 0 : pitched ? 0.12 : 0.7), shop = [L.shopAwning, L.shopGlass, L.portal, L.cafe, L.shopGlass, L.garage, L.shopAwning, L.portal]
     let e = 0
     const code = (l: number, i: number) => l + (((seed * 7 + i * 5) % 44) + 0.5) / 100 // so neighbours do not light the same windows
     for (const r of b.r) for (let i = 0; i < r.length; i += 2) {
@@ -146,7 +169,24 @@ export function buildCity(city: City, reflections: THREE.Texture): Scenery {
         put(awnings, x, z, [new THREE.Matrix4().compose(new THREE.Vector3(x, 3.1, z), turn, new THREE.Vector3(w * 0.86, 1, 1)), new THREE.Color(AWNINGS[(seed >> 3) % AWNINGS.length])])
       }
     }
+    if (pitched) {
+      tint.set(CLAY[(seed >> 3) & 3])
+      for (const f of pitched) {
+        const n = t.count
+        for (const [x, y, z, u, v] of f.p) t.vert(x, y, z, f.n[0], f.n[1], f.n[2], tint, u, v, L.tiles)
+        for (let k = 1; k + 1 < f.p.length; k++) t.idx.push(n, n + k, n + k + 1)
+      }
+      continue
+    }
     t.flat(b.r, b.h, tint.set(ROOFS[(b.s >> 3) & 3]), L.roof)
+    if (stone || b.h < 5) continue
+    // Stairwells, air conditioners, tanks, chimneys and aerials on flat roofs.
+    const spot = roofSpot(b.r)
+    if (!spot || spot.room < 1.6) continue
+    const kind = spot.room > 3.4 ? seed % 3 : spot.room > 2.2 ? 1 + (seed % 3) : 3 + (seed % 2)
+    const key = `${Math.floor(spot.x / TILE)},${Math.floor(spot.z / TILE)}`, list = tops[kind].get(key) ?? []
+    list.push([new THREE.Matrix4().compose(new THREE.Vector3(spot.x, b.h, spot.z), turn.setFromAxisAngle(upAxis, spot.a), new THREE.Vector3(1, 1, 1)), wall.clone().lerp(new THREE.Color('#fff'), 0.35)])
+    tops[kind].set(key, list)
   }
 
   // Soft shade where walls meet the ground, and kerbs along the streets.
@@ -227,6 +267,18 @@ export function buildCity(city: City, reflections: THREE.Texture): Scenery {
   const wet = new THREE.MeshStandardMaterial({ color: '#3f8078', roughness: 0.12, metalness: 0.1, envMap: reflections, envMapIntensity: 0.8 })
   if (water.count) group.add(water.mesh(wet, false))
   group.add(roadLines(city, mat), ...buildTrees(city), ...buildLandmarks(city))
+
+  const solid = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
+  tops.forEach((cells, k) => {
+    const geo = ROOFTOPS[k]()
+    for (const list of cells.values()) {
+      const mesh = new THREE.InstancedMesh(geo, solid, list.length)
+      list.forEach(([m, c], i) => { mesh.setMatrixAt(i, m); mesh.setColorAt(i, c) })
+      mesh.castShadow = mesh.receiveShadow = true
+      mesh.computeBoundingSphere()
+      group.add(mesh)
+    }
+  })
 
   const near: Scenery['near'] = []
   const cell = (key: string, geo: THREE.BufferGeometry, m: THREE.Material, list: [THREE.Matrix4, THREE.Color?][]) => {

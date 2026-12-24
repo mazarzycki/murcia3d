@@ -49,12 +49,12 @@ export function cards(city: City, net: Navigation): Card[] {
 /** Bars at real food squares, garages at invented spots by the road. */
 export function spots(city: City, net: Navigation): Spot[] {
   const list: Spot[] = []
-  for (const [find, name] of [['Plaza de las Flores', 'Tapas, Plaza de las Flores'], ['Mercado de Verónicas', 'Bar at Verónicas'], ['Catedral de Murcia', 'Terrace by the Cathedral'], ['Plaza Mayor', 'Tapas, Plaza Mayor']]) {
+  for (const [find, name] of [['Plaza de las Flores', 'Tapas, Plaza de las Flores'], ['Mercado de Verónicas', 'Bar at Verónicas'], ['Catedral de Murcia', 'Terrace by the Cathedral'], ['Plaza de Abastos El Carmen', 'Bar at El Carmen market'], ['Plaza Mayor', 'Tapas, Plaza Mayor']]) {
     const p = city.places.find(o => o.n === find)
     if (p) { const s = find.startsWith('Catedral') ? { x: city.spawn[0] - 12, z: city.spawn[1] + 3 } : net.spot(p, false); list.push({ name, kind: 'food', x: s.x, z: s.z }) }
   }
   // Orders are loaded at the kerb closest to the real kitchens.
-  for (const find of ['Mercado de Verónicas', 'Plaza de las Flores', 'Plaza Mayor']) {
+  for (const find of ['Mercado de Verónicas', 'Plaza de las Flores', 'Plaza de Abastos El Carmen', 'Plaza Mayor']) {
     const p = city.places.find(o => o.n === find)
     if (!p) continue
     const s = net.spot(p, true), o = Math.max(0, s.w / 2 - 1.2)

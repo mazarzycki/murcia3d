@@ -11,16 +11,29 @@ function cloudsAndStars() {
   g.scale(2, 2)
   g.fillStyle = '#000'
   g.fillRect(0, 0, 1024, 512)
-  g.globalCompositeOperation = 'lighter'
-  for (let i = 0; i < 16; i++) {
-    const x = r() * 1024, y = 120 + r() * 95, w = 40 + r() * 80
-    for (let k = 0; k < 26; k++) {
-      const px = x + (r() - 0.5) * w * 2, py = y + (r() - 0.7) * 16, rad = 6 + r() * 15, f = g.createRadialGradient(px, py, 0, px, py, rad)
-      f.addColorStop(0, 'rgba(255,0,0,.16)'); f.addColorStop(1, 'rgba(255,0,0,0)')
-      g.fillStyle = f
-      g.fillRect(px - rad, py - rad, rad * 2, rad * 2)
+  // Clouds: layers of smooth noise, so they get ragged edges and thick middles.
+  const W = 1024, H = 512, sheet = new Float32Array(W * H)
+  for (let o = 0, cell = 128, power = 0.5; o < 6; o++, cell /= 2, power *= 0.52) {
+    const nx = W / cell, ny = H / cell + 2, dots = new Float32Array(nx * ny).map(() => r())
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const fx = x / cell, fy = (y * 2.2) / cell % (ny - 1), ix = Math.floor(fx), iy = Math.floor(fy), u = fx - ix, v = fy - iy, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v)
+      const p = dots[iy * nx + ix], q = dots[iy * nx + ((ix + 1) % nx)], s = dots[(iy + 1) * nx + ix], t = dots[(iy + 1) * nx + ((ix + 1) % nx)]
+      sheet[y * W + x] += power * (p + (q - p) * a + (s + (t - s) * a - p - (q - p) * a) * b)
     }
   }
+  const small = document.createElement('canvas'), s = small.getContext('2d')!, img = new ImageData(W, H)
+  small.width = W; small.height = H
+  for (let y = 0; y < H; y++) {
+    const up = 1 - y / 256, band = Math.max(0, Math.min(1, up * 9)) * Math.max(0, Math.min(1, (0.82 - up) * 3))
+    for (let x = 0; x < W; x++) {
+      const k = Math.max(0, Math.min(1, (sheet[y * W + x] - 0.535) / 0.2)), i = (y * W + x) * 4
+      img.data[i] = k * k * (3 - 2 * k) * band * 255
+      img.data[i + 3] = 255
+    }
+  }
+  s.putImageData(img, 0, 0)
+  g.drawImage(small, 0, 0)
+  g.globalCompositeOperation = 'lighter'
   for (let i = 0; i < 520; i++) { g.fillStyle = `rgba(0,255,0,${0.25 + r() * 0.75})`; g.fillRect(Math.round(r() * 2048) / 2, Math.round(r() * 470) / 2, 0.5, 0.5) }
   const t = new THREE.CanvasTexture(c)
   t.wrapS = THREE.RepeatWrapping
