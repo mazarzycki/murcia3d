@@ -2,19 +2,19 @@
 export type Ring = number[] // x, z, x, z...
 export interface Place { n: string; x: number; z: number; k: number }
 export interface City {
-  formatVersion: 2
+  formatVersion: 3
   name: string
   sample: boolean
   bounds: [number, number, number, number]
   spawn: [number, number, number] // x, z, heading
-  buildings: { h: number; s: number; r: Ring[] }[] // s = style, -1 is plain stone
+  buildings: { h: number; s: number; r: Ring[]; e: number[] }[] // s = style, -1 is plain stone. e = walls: -1 street, 0 open, else covered up to that height
   surfaces: { k: 'road' | 'path' | 'park' | 'pave' | 'water'; r: Ring[] }[]
   river: Ring[] // whole river, also below bridges
   deck: Ring[]
   rails: number[][]
   landmarks: { k: string; x: number; z: number; a: number; tower: [number, number] }[]
   places: Place[]
-  roads: { n: string; w: number; c: 0 | 1; p: number[] }[]
+  roads: { n: string; w: number; c: 0 | 1; o: -1 | 0 | 1; p: number[] }[]
   trees: number[]
   attribution: string[]
 }
@@ -23,7 +23,7 @@ export async function loadCity(): Promise<City> {
   const res = await fetch('./world/city.json')
   if (!res.ok) throw new Error(`City file missing (${res.status})`)
   const city = (await res.json()) as City
-  if (city.formatVersion !== 2) throw new Error('City file has an unknown format')
+  if (city.formatVersion !== 3) throw new Error('City file has an unknown format')
   return city
 }
 

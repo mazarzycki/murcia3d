@@ -99,3 +99,14 @@ def test_a_bridge_mapped_too_short_still_reaches_the_bank(city):
             el["geometry"][1] = {k: a[k] + (b[k] - a[k]) * f for k in ("lat", "lon")}
     (bc.RAW / "osm.json").write_text(json.dumps(data))
     assert len(bc.build(sample=True)["rails"]) >= full  # build() itself fails if a rail blocks a street
+
+
+def test_every_wall_is_described_and_shared_walls_are_hidden(city):
+    for b in city["buildings"]:
+        assert len(b["e"]) == sum(len(r) // 2 for r in b["r"])
+    walls = [e for b in city["buildings"] for e in b["e"]]
+    assert sum(e > 0 for e in walls) > 500 and sum(e == -1 for e in walls) > 500
+
+
+def test_one_way_values():
+    assert [bc.one_way(t) for t in ({}, {"oneway": "yes"}, {"oneway": "-1"}, {"junction": "roundabout"})] == [0, 1, -1, 1]

@@ -17,8 +17,10 @@ export class Vehicle {
   y = 0
   vy = 0
   wet = 0 // seconds in the river
+  lean = { pitch: 0, roll: 0 } // body movement, only for looks
+  private last = 0
   private home: [number, number, number]
-  constructor(public x: number, public z: number, public heading: number, public colour: number) {
+  constructor(public x: number, public z: number, public heading: number, public colour: number, public kind = 0) {
     this.home = [x, z, heading]
   }
 
@@ -64,6 +66,10 @@ export class Vehicle {
     this.steer += (c.steer - this.steer) * Math.min(1, dt * 9)
     const k = Math.min(1, Math.abs(along) / H.topSpeed)
     const angle = this.steer * (H.steerFast + (H.steerSlow - H.steerFast) * (1 - k) ** 2)
+    const turning = (along * along * Math.tan(angle)) / H.wheelbase, push = (along - this.last) / dt
+    this.last = along
+    this.lean.roll += (Math.max(-0.07, Math.min(0.07, turning * 0.006)) - this.lean.roll) * Math.min(1, dt * 6)
+    this.lean.pitch += (Math.max(-0.04, Math.min(0.04, push * 0.0028)) - this.lean.pitch) * Math.min(1, dt * 6)
     this.vx = fx * along - fz * side
     this.vz = fz * along + fx * side
     this.spin *= Math.exp(-4 * dt)

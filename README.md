@@ -35,10 +35,12 @@ python mapbuilder/build_city.py build
 | How the car drives | `HANDLING` in `game/src/vehicle.ts` |
 | Map area | `SOUTH, WEST, NORTH, EAST` in `mapbuilder/build_city.py` |
 | Street widths | `ROADS` in `mapbuilder/build_city.py` |
-| Building colours and windows | `game/src/cityMesh.ts` |
+| Building colours | `game/src/cityMesh.ts` |
+| Windows, shops and ground | `game/src/textures.ts` |
+| Car designs | `DESIGNS` in `game/src/carModels.ts` |
 | Cathedral model | `game/src/landmarks.ts` |
 | Start position and church heights | `START`, `TALL` in `mapbuilder/build_city.py` |
-| Number of parked cars | `CARS` in `game/src/main.ts` |
+| Parked cars, traffic, pedestrians, shadow detail | `PARKED` and `QUALITY` in `game/src/main.ts` |
 
 ## Data
 

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { City } from './city'
 
-const STONE = '#dcc08e', TRIM = '#efdcb4', SHADE = '#b8986a', DARK = '#4a3b2f', ROOF = '#b26a45', DOME = '#7f8f9c'
+const STONE = '#e0cba4', TRIM = '#f0e3c8', SHADE = '#c0a67e', DARK = '#4a3b2f', ROOF = '#bd8064', DOME = '#7f8f9c'
 
 /** Collects simple shapes and joins them into one mesh. */
 class Kit {
@@ -43,6 +43,7 @@ class Kit {
     const g = mergeGeometries(this.parts)!
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))
     m.matrixAutoUpdate = false
+    m.castShadow = m.receiveShadow = true
     return m
   }
 }

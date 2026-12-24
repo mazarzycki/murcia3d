@@ -1,0 +1,186 @@
+import * as THREE from 'three'
+import { seeded } from './city'
+
+/** Every surface of the city is one layer of a single texture, so a whole block is one draw call. */
+export const L = {
+  plain: 0, classic: 1, modern: 2, brick: 3, bay: 4, small: 5, ornate: 6, office: 7,
+  shopAwning: 8, shopGlass: 9, portal: 10, cafe: 11, garage: 12,
+  asphalt: 13, paving: 14, grass: 15, roof: 16, stone: 17, side: 18,
+}
+const SIZE = 256
+
+/** Draws colour and, separately, where the building's own colour shows through. */
+class Painter {
+  c = document.createElement('canvas')
+  m = document.createElement('canvas')
+  a: CanvasRenderingContext2D
+  b: CanvasRenderingContext2D
+  constructor() {
+    this.c.width = this.c.height = this.m.width = this.m.height = SIZE
+    this.a = this.c.getContext('2d', { willReadFrequently: true })!
+    this.b = this.m.getContext('2d', { willReadFrequently: true })!
+  }
+  wall(colour = '#fff', noise = 5, seed = 1) {
+    this.a.fillStyle = colour
+    this.a.fillRect(0, 0, SIZE, SIZE)
+    this.b.fillStyle = '#fff'
+    this.b.fillRect(0, 0, SIZE, SIZE)
+    this.grain(noise, seed)
+  }
+  grain(amount: number, seed: number, size = 2) {
+    const r = seeded(seed)
+    for (let y = 0; y < SIZE; y += size) for (let x = 0; x < SIZE; x += size) {
+      const v = r() * 2 - 1
+      this.a.fillStyle = v > 0 ? `rgba(255,255,255,${(v * amount) / 100})` : `rgba(0,0,0,${(-v * amount) / 100})`
+      this.a.fillRect(x, y, size, size)
+    }
+  }
+  /** tint = true keeps the building's colour below this shape. */
+  r(x: number, y: number, w: number, h: number, colour: string, tint = false) {
+    this.a.fillStyle = colour
+    this.a.fillRect(x, y, w, h)
+    if (colour.startsWith('rgba')) return
+    this.b.fillStyle = tint ? '#fff' : '#000'
+    this.b.fillRect(x, y, w, h)
+  }
+  /** A window with frame, reflection of the sky and shadow under the lintel. */
+  window(x: number, y: number, w: number, h: number, frame: string, panes = 2, blind = 0, blindColour = '#d9cfbd') {
+    this.r(x - 5, y - 5, w + 10, h + 9, '#f4efe6', true)
+    this.r(x, y, w, h, frame)
+    const pw = (w - 4 * (panes + 1)) / panes
+    for (let i = 0; i < panes; i++) {
+      const px = x + 4 + i * (pw + 4), g = this.a.createLinearGradient(px, y, px + pw, y + h)
+      g.addColorStop(0, '#8fb0c2'); g.addColorStop(0.45, '#4d6878'); g.addColorStop(0.5, '#6f8d9d'); g.addColorStop(1, '#2c3b46')
+      this.a.fillStyle = g
+      this.a.fillRect(px, y + 4, pw, h - 8)
+    }
+    if (blind) {
+      this.r(x, y, w, h * blind, blindColour)
+      for (let l = 4; l < h * blind; l += 5) this.r(x, y + l, w, 1, 'rgba(0,0,0,.18)')
+    }
+    this.r(x, y, w, 7, 'rgba(0,0,0,.35)')
+    this.r(x, y, 4, h, 'rgba(0,0,0,.2)')
+  }
+  shutters(x: number, y: number, w: number, h: number, colour: string) {
+    for (const sx of [x - 24, x + w + 4]) {
+      this.r(sx, y, 20, h, colour)
+      for (let l = 5; l < h - 4; l += 6) this.r(sx + 3, y + l, 14, 2, 'rgba(0,0,0,.28)')
+      this.r(sx + 20, y + 4, 3, h, 'rgba(0,0,0,.18)')
+    }
+  }
+}
+
+function paint(): Record<number, (p: Painter) => void> {
+  const slab = (p: Painter) => { p.r(0, 246, 256, 10, '#e9e3d8', true); p.r(0, 0, 256, 5, 'rgba(0,0,0,.2)') }
+  const front = (p: Painter) => { p.wall('#fff', 5, 3); p.r(0, 226, 256, 30, '#b9b0a4'); p.r(0, 224, 256, 3, 'rgba(0,0,0,.3)') }
+  return {
+    [L.plain]: p => p.wall('#fff', 5),
+    [L.side]: p => { p.wall('#fff', 6, 9); p.r(0, 250, 256, 6, 'rgba(0,0,0,.08)') },
+    [L.classic]: p => { p.wall(); slab(p); p.window(86, 44, 84, 196, '#6b4a33', 2); p.shutters(86, 44, 84, 196, '#5e7363') },
+    [L.modern]: p => {
+      p.wall('#fff', 4); slab(p)
+      p.window(22, 62, 132, 176, '#e8e8e6', 3, 0.34)
+      p.window(186, 92, 48, 88, '#e8e8e6', 1, 0.6)
+    },
+    [L.brick]: p => {
+      p.wall('#fff', 9, 5)
+      for (let y = 0; y < 256; y += 8) { p.r(0, y, 256, 1, 'rgba(255,240,220,.35)'); for (let x = (y % 16) * 1.2; x < 256; x += 20) p.r(x, y, 1, 8, 'rgba(255,240,220,.3)') }
+      p.r(0, 240, 256, 16, '#efe8da'); p.window(76, 70, 104, 130, '#f6f3ec', 2, 0.25)
+    },
+    [L.bay]: p => {
+      p.wall(); slab(p)
+      p.r(52, 14, 152, 232, '#fbf8f1')
+      for (const y of [30, 112]) for (const x of [64, 110, 156]) p.window(x, y, 36, y === 30 ? 70 : 82, '#fbf8f1', 1)
+      p.r(60, 206, 136, 30, '#ebe5d8'); p.r(204, 14, 8, 232, 'rgba(0,0,0,.25)')
+    },
+    [L.small]: p => {
+      p.wall('#fff', 7, 8); slab(p); p.window(94, 78, 68, 104, '#7b5b43', 2, 0.45, '#c9b691')
+      p.r(182, 176, 50, 34, '#dedbd4'); p.r(188, 181, 26, 24, '#8d8b87') // air conditioner
+    },
+    [L.ornate]: p => {
+      p.wall(); slab(p)
+      p.r(68, 20, 120, 14, '#fffaf0', true); p.r(74, 34, 108, 5, 'rgba(0,0,0,.25)')
+      p.r(66, 40, 12, 204, '#fffaf0', true); p.r(178, 40, 12, 204, '#fffaf0', true)
+      p.window(88, 46, 80, 196, '#4d3b30', 2)
+    },
+    [L.office]: p => {
+      p.wall('#fff', 3); p.r(0, 206, 256, 50, '#d8d4cb', true)
+      for (const x of [6, 90, 174]) p.window(x + 2, 34, 74, 168, '#3e4347', 1)
+    },
+    [L.shopAwning]: p => { front(p); p.r(18, 30, 220, 28, '#40352d'); p.window(26, 72, 132, 150, '#3a2f28', 2); p.window(176, 72, 56, 184, '#54382a', 1) },
+    [L.shopGlass]: p => {
+      front(p); p.r(6, 18, 244, 34, '#26323a')
+      for (const [x, w] of [[30, 34], [70, 18], [94, 44], [144, 26], [176, 40]]) p.r(x, 30, w, 9, '#e9e2d0') // sign without real words
+      p.window(10, 60, 150, 172, '#cfd3d5', 2); p.window(172, 60, 74, 196, '#cfd3d5', 1)
+      p.r(24, 176, 40, 46, 'rgba(230,150,90,.5)'); p.r(80, 160, 26, 62, 'rgba(120,170,190,.5)')
+    },
+    [L.portal]: p => {
+      front(p); p.window(24, 84, 60, 74, '#6d5443', 2)
+      for (let x = 26; x < 84; x += 9) p.r(x, 84, 2, 74, '#2d2926')
+      p.r(128, 40, 100, 216, '#f1e6d0', true); p.r(140, 52, 76, 204, '#5a3a26')
+      p.r(177, 52, 2, 204, '#2f1d13')
+      for (const x of [147, 184]) for (const y of [66, 130, 194]) { p.r(x, y, 25, 50, '#6d4830'); p.r(x, y, 25, 3, 'rgba(0,0,0,.35)') }
+    },
+    [L.cafe]: p => {
+      front(p); p.r(0, 22, 256, 32, '#7c2f22'); p.r(60, 32, 136, 11, '#f3dfae')
+      p.window(12, 66, 104, 190, '#5c3b28', 2); p.window(132, 66, 112, 130, '#5c3b28', 3); p.r(132, 196, 112, 32, '#6d4830')
+    },
+    [L.garage]: p => {
+      front(p); p.r(28, 52, 200, 204, '#a4a39e')
+      for (let y = 56; y < 256; y += 13) p.r(28, y, 200, 2, 'rgba(0,0,0,.22)')
+      p.r(28, 52, 200, 9, 'rgba(0,0,0,.4)')
+    },
+    [L.asphalt]: p => { p.wall('#fff', 13, 21); p.grain(6, 22, 8) },
+    [L.paving]: p => {
+      p.wall('#fff', 5, 23)
+      for (let i = 0; i < 256; i += 32) { p.r(i, 0, 1.5, 256, 'rgba(60,40,20,.22)'); p.r(0, i, 256, 1.5, 'rgba(60,40,20,.22)') }
+      const r = seeded(24)
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) p.r(x * 32 + 1, y * 32 + 1, 31, 31, `rgba(${r() > 0.5 ? '255,245,225' : '90,60,30'},${r() * 0.1})`)
+    },
+    [L.grass]: p => { p.wall('#fff', 16, 25); p.grain(12, 26, 10) },
+    [L.roof]: p => { p.wall('#fff', 8, 27); for (let y = 0; y < 256; y += 16) p.r(0, y, 256, 3, 'rgba(60,20,0,.16)') },
+    [L.stone]: p => {
+      p.wall('#fff', 7, 28)
+      for (let y = 0; y < 256; y += 32) { p.r(0, y, 256, 2, 'rgba(70,45,15,.2)'); for (let x = (y % 64) ; x < 256; x += 64) p.r(x, y, 2, 32, 'rgba(70,45,15,.2)') }
+    },
+  }
+}
+
+export function cityTexture() {
+  const painters = paint(), n = Object.keys(L).length, data = new Uint8Array(SIZE * SIZE * 4 * n), p = new Painter()
+  for (let layer = 0; layer < n; layer++) {
+    painters[layer](p)
+    const c = p.a.getImageData(0, 0, SIZE, SIZE).data, m = p.b.getImageData(0, 0, SIZE, SIZE).data
+    const at = layer * SIZE * SIZE * 4
+    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) { // upside down, as WebGL expects
+      const s = ((SIZE - 1 - y) * SIZE + x) * 4, d = at + (y * SIZE + x) * 4
+      data[d] = c[s]; data[d + 1] = c[s + 1]; data[d + 2] = c[s + 2]; data[d + 3] = m[s]
+    }
+  }
+  const t = new THREE.DataArrayTexture(data, SIZE, SIZE, n)
+  t.format = THREE.RGBAFormat
+  t.colorSpace = THREE.SRGBColorSpace
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.minFilter = THREE.LinearMipmapLinearFilter
+  t.magFilter = THREE.LinearFilter
+  t.generateMipmaps = true
+  t.anisotropy = 8
+  t.needsUpdate = true
+  return t
+}
+
+/** Lit material that picks a texture layer per surface. Alpha says how much of the tint to use. */
+export function cityMaterial() {
+  const layers = { value: cityTexture() }
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true })
+  m.onBeforeCompile = s => {
+    s.uniforms.layers = layers
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 surface;\nvarying vec3 vSurface;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = surface;')
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray layers;\nvarying vec3 vSurface;')
+      .replace('#include <color_fragment>', 'vec4 look = texture(layers, vec3(vSurface.xy, floor(vSurface.z + 0.5)));\ndiffuseColor.rgb *= look.rgb * mix(vec3(1.0), vColor.rgb, look.a);')
+  }
+  return m
+}

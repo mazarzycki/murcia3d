@@ -13,7 +13,10 @@
 | Walking, driving, parked cars | Built |
 | Solid trees, falling into the river, swimming, sinking cars | Built |
 | Cathedral | First hand-made model, simplified |
-| Full map with routes by car or on foot | Built. One-way streets are ignored |
+| Full map with routes by car or on foot | Built. Cars follow one-way streets |
+| Shadows, sky, varied facades, balconies, four kinds of trees | Built |
+| Five car models, moving traffic, pedestrians | Built. No traffic lights or priority rules yet |
+| Graphics setting: high or low | Built, in the menu |
 | Frame rate on a real phone | Not measured |
 
 ## 2. What changed from the first plan
@@ -83,12 +86,19 @@ murcia-open-world/
     │   ├── navigation.ts         Shortest route along the streets
     │   ├── landmarks.ts          Cathedral model
     │   ├── splash.ts             Water splash
-    │   ├── models.ts             Car and character shapes
+    │   ├── textures.ts           All facades and ground, painted in code
+    │   ├── sky.ts                Sky picture and sun direction
+    │   ├── trees.ts              Orange, palm, plane and cypress trees
+    │   ├── carModels.ts          Car designs, drawn in bulk
+    │   ├── traffic.ts            Drivers: lanes, corners, keeping distance
+    │   ├── people.ts             Body shapes and movement
+    │   ├── pedestrians.ts        Where people walk, getting out of the way
+    │   ├── shapes.ts             Helpers for joining and copying shapes
     │   └── style.css
     └── tests/driving.test.ts
 ```
 
-Planned later: `traffic.ts`, `pedestrians.ts`, `police.ts`, `missions.ts`, and a `landmarks/` folder.
+Planned later: `police.ts`, `missions.ts` and sound.
 
 ## 5. Where state lives
 
@@ -124,7 +134,7 @@ Saves belong to one browser. The game starts at the normal spawn point if a new 
 | 3 | Fix the map | Blocked passages, wrong widths and odd buildings are corrected |
 | 4 | Driving feels good | You want to keep driving with no missions |
 | 5 | Landmarks | Cathedral, Moneo building and Puente Viejo are recognisable |
-| 6 | Living city | Traffic, pedestrians and sound |
+| 6 | Living city | Traffic and pedestrians (**done**), then sound |
 | 7 | Game | Police, then missions |
 | 8 | Offline install | Starts in flight mode on Android |
 

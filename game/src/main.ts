@@ -5,16 +5,24 @@ import { buildCity } from './cityMesh'
 import { Collision, RIVER, STREET, WATER_Y } from './collision'
 import { Input } from './input'
 import { Minimap, streetAt } from './minimap'
-import { carModel, personModel } from './models'
+import { CarFleet, KINDS, TAXI } from './carModels'
+import { keepOut, Pedestrians } from './pedestrians'
+import { Crowd, HERO } from './people'
+import { sky, SUN } from './sky'
+import { Traffic } from './traffic'
 import { Navigation, type Route } from './navigation'
 import { Splash } from './splash'
 import { IDLE, Vehicle } from './vehicle'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-const STEP = 1 / 60, SAVE = 'murcia-open-world', CARS = 46
+const STEP = 1 / 60, SAVE = 'murcia-open-world', PARKED = 130
 /** Height of the feet when floating upright, with the head above water. */
 const AFLOAT = WATER_Y - 1.32
-const PAINT = [0xc8372d, 0xf2efe6, 0x2f5d8a, 0xe0a526, 0x3b3f45, 0x9aa3a8, 0x3f7a5a, 0xd8d2c2]
+const PAINT = [0xc8372d, 0xf4f3ef, 0x2f5d8a, 0xf4f3ef, 0x3b3f45, 0xa7adb2, 0xe0a526, 0x1f2124, 0x7f1d24, 0xd8d2c2, 0x3f6b5a]
+const QUALITY = {
+  high: { ratio: 2.5, shadow: 2048, traffic: 34, people: 90, detail: 90 },
+  low: { ratio: 1.3, shadow: 0, traffic: 16, people: 30, detail: 0 },
+}
 
 async function start() {
   const city = await loadCity()
@@ -22,24 +30,41 @@ async function start() {
   const view = $<HTMLCanvasElement>('view')
   const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' })
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color('#a9d4ec')
-  scene.fog = new THREE.Fog('#c9dfe6', 160, 620)
-  scene.add(new THREE.HemisphereLight('#dcefff', '#b08a63', 1.7))
-  const sun = new THREE.DirectionalLight('#ffe2b0', 2.3)
-  sun.position.set(-0.55, 0.9, 0.7)
-  scene.add(sun, buildCity(city))
+  renderer.toneMapping = THREE.NeutralToneMapping
+  renderer.toneMappingExposure = 0.98
+  renderer.shadowMap.type = THREE.PCFShadowMap
+  const heaven = sky(renderer)
+  scene.fog = new THREE.Fog('#d3dcd8', 170, 640)
+  scene.add(heaven.dome, new THREE.HemisphereLight('#dfeaf5', '#cdb596', 2.7))
+  const sun = new THREE.DirectionalLight('#ffecca', 2.5)
+  sun.shadow.camera.left = sun.shadow.camera.bottom = -72
+  sun.shadow.camera.right = sun.shadow.camera.top = 72
+  sun.shadow.camera.near = 20
+  sun.shadow.camera.far = 420
+  sun.shadow.bias = -0.0006
+  sun.shadow.normalBias = 0.06
+  const scenery = buildCity(city, heaven.reflections)
+  scene.add(sun, sun.target, scenery.group)
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700)
 
   // ---- state
-  const player = { x: city.spawn[0], y: 0, z: city.spawn[1], heading: city.spawn[2], pace: 0, stride: 0, vy: 0, flat: 0 }
+  const player = { x: city.spawn[0], y: 0, z: city.spawn[1], heading: city.spawn[2], pace: 0, stride: 0, vy: 0, flat: 0, down: 0, look: HERO }
   let driving: Vehicle | null = null
   let yaw = player.heading, pitch = -0.2, lookIdle = 9, running = false
   const cars = parkCars(city, world)
-  const carViews = cars.map(c => { const m = carModel(c.colour); scene.add(m.group); return m })
-  const body = personModel()
-  scene.add(body.group)
+  const fleet = new CarFleet(scene, heaven.reflections), crowd = new Crowd(scene, 100)
   const splash = new Splash(scene)
-  const roads = new Navigation(city)
+  const roads = new Navigation(city), dice = seeded(Date.now() & 0xffff)
+  const traffic = new Traffic(roads, world, cars, dice, () => {
+    const kind = dice() < 0.12 ? TAXI : Math.floor(dice() * TAXI)
+    return { kind, colour: kind === TAXI ? 0xf4f3ef : PAINT[Math.floor(dice() * PAINT.length)] }
+  })
+  const walkers = new Pedestrians(roads, world, dice, 0)
+  /** True if the player cannot see this spot, so things may appear there. */
+  const hidden = (x: number, z: number) => {
+    const dx = x - camera.position.x, dz = z - camera.position.z, ahead = dx * Math.sin(yaw) + dz * Math.cos(yaw)
+    return ahead < 0.35 * Math.hypot(dx, dz) || world.clear(camera.position, { x, z }, 2.5) < 1
+  }
   let goal: Goal | null = null, route: Route | null = null, notice = '', noticeTime = 0
   restore()
 
@@ -101,6 +126,26 @@ async function start() {
     }
   }
 
+  // ---- quality
+  let quality: keyof typeof QUALITY = 'high'
+  function setQuality(q: keyof typeof QUALITY) {
+    quality = q
+    const s = QUALITY[q]
+    ratio = Math.min(devicePixelRatio, s.ratio)
+    const shadows = s.shadow > 0
+    if (renderer.shadowMap.enabled !== shadows) scene.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) m.needsUpdate = true })
+    renderer.shadowMap.enabled = sun.castShadow = shadows
+    if (shadows) sun.shadow.mapSize.set(s.shadow, s.shadow)
+    traffic.resize(s.traffic)
+    walkers.resize(s.people)
+    $('quality').textContent = `Graphics: ${q}`
+    resize()
+  }
+  $('quality').onclick = () => {
+    setQuality(quality === 'high' ? 'low' : 'high')
+    try { localStorage.setItem(`${SAVE}-quality`, quality) } catch { /* not remembered */ }
+  }
+
   function play() {
     running = true
     $('menu').hidden = true
@@ -143,7 +188,7 @@ async function start() {
     let best: Vehicle | null = null, reach = 3.4
     for (const c of cars) {
       const d = Math.hypot(c.x - player.x, c.z - player.z)
-      if (d < reach && c.y === 0) { reach = d; best = c }
+      if (d < reach && c.y === 0 && Math.abs(c.speed) < 3) { reach = d; best = c }
     }
     return best
   }
@@ -160,7 +205,14 @@ async function start() {
       if (!p) return
       player.x = p.x; player.z = p.z; player.heading = driving.heading
       driving = null
-    } else driving = nearestCar()
+    } else {
+      driving = nearestCar()
+      if (driving && traffic.has(driving)) {
+        traffic.release(driving)
+        traffic.resize(QUALITY[quality].traffic)
+        say('Thanks for the lift!')
+      }
+    }
   }
 
   // ---- one fixed step
@@ -196,31 +248,23 @@ async function start() {
       }
       player.x += Math.sin(player.heading) * player.pace * STEP
       player.z += Math.cos(player.heading) * player.pace * STEP
-      if (player.y === 0) for (const c of cars) keepOut(c)
+      if (player.y === 0) for (const c of cars) keepOut(player, c)
       world.push(player, 0.35, player.y < -0.6 ? RIVER : STREET)
       player.stride += player.pace * STEP * 2.3 + (swims ? 0.02 : 0)
     }
-    for (const c of cars) if (c !== driving && c.moving) {
+    const me = driving ?? player
+    traffic.step(STEP, me, driving ? walkers.list : [...walkers.list, player], hidden)
+    walkers.step(STEP, me, !driving && player.y === 0, cars, hidden)
+    const led = new Set(traffic.pilots.map(p => p.car))
+    for (const c of cars) if (c !== driving && c.moving && !led.has(c)) {
       c.step(STEP, IDLE, world)
       if (c.wet > 9) c.recover()
     }
     for (let i = 0; i < cars.length; i++) {
-      if (cars[i] !== driving && !cars[i].moving) continue
+      if ((cars[i] !== driving && !cars[i].moving) || cars[i].x > 1e5) continue
       for (let j = 0; j < cars.length; j++) if (i !== j) cars[i].bump(cars[j])
     }
   }
-  function keepOut(c: Vehicle) {
-    if (c.y < 0) return
-    const dx = player.x - c.x, dz = player.z - c.z
-    if (Math.abs(dx) + Math.abs(dz) > 5) return
-    const fx = Math.sin(c.heading), fz = Math.cos(c.heading)
-    const along = dx * fx + dz * fz, side = dx * fz - dz * fx
-    const overA = 2.4 - Math.abs(along), overS = 1.25 - Math.abs(side)
-    if (overA <= 0 || overS <= 0) return
-    if (overS < overA) { const m = (Math.sign(side) || 1) * overS; player.x += fz * m; player.z -= fx * m }
-    else { const m = (Math.sign(along) || 1) * overA; player.x += fx * m; player.z += fz * m }
-  }
-
   // ---- drawing
   let now = performance.now()
   let dist = 6, ground = 0
@@ -254,32 +298,30 @@ async function start() {
     camera.fov = (camera.aspect < 1 ? 74 : 60) + fast * 12
     camera.updateProjectionMatrix()
   }
+  const figures: typeof player[] = []
   function draw(dt: number) {
-    cars.forEach((c, i) => {
-      const m = carViews[i]
-      m.group.position.set(c.x, c.y, c.z)
-      m.group.rotation.x = Math.min(0.5, -c.y * 0.12)
-      m.shade.visible = c.y === 0
-      m.group.rotation.y = c.heading
-      m.group.visible = c.y > -6 && Math.abs(c.x - camera.position.x) + Math.abs(c.z - camera.position.z) < 420
-      m.wheels.forEach((w, k) => {
-        w.children[0].rotation.x += (c.speed * dt) / 0.36
-        if (k < 2) w.rotation.y = -c.steer * 0.45
-      })
-    })
-    body.group.visible = !driving
-    const f = player.flat, sway = player.y <= AFLOAT + 0.05 ? Math.sin(now / 500) * 0.05 : 0
-    body.group.position.set(player.x - Math.sin(player.heading) * f, player.y + (WATER_Y - 0.12 - AFLOAT) * f + sway, player.z - Math.cos(player.heading) * f)
-    body.group.rotation.set(f * 1.42, player.heading, 0)
-    body.shade.visible = player.y === 0
+    const at = driving ?? player, eye = camera.position
+    heaven.dome.position.set(eye.x, 0, eye.z)
+    // The shadow area follows a point ahead of the player, in whole texels so edges do not crawl.
+    if (sun.castShadow) {
+      const texel = 144 / sun.shadow.mapSize.x, ahead = 34
+      const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize(), up = new THREE.Vector3().crossVectors(SUN, right)
+      const p = new THREE.Vector3(at.x + Math.sin(yaw) * ahead, 0, at.z + Math.cos(yaw) * ahead)
+      const u = Math.round(p.dot(right) / texel) * texel, v = Math.round(p.dot(up) / texel) * texel
+      sun.target.position.copy(right.multiplyScalar(u)).addScaledVector(up, v).addScaledVector(SUN, p.dot(SUN))
+      sun.position.copy(sun.target.position).addScaledVector(SUN, 230)
+    } else {
+      sun.target.position.set(at.x, 0, at.z)
+      sun.position.copy(sun.target.position).addScaledVector(SUN, 230)
+    }
+    const reach = QUALITY[quality].detail
+    for (const n of scenery.near) n.mesh.visible = Math.abs(n.x - eye.x) < reach + 50 && Math.abs(n.z - eye.z) < reach + 50
+    fleet.draw(cars, eye, dt)
+    const sway = player.y <= AFLOAT + 0.05 ? Math.sin(now / 500) * 0.05 : 0
+    figures.length = 0
+    if (!driving) figures.push({ ...player, y: player.y + sway })
+    crowd.draw([...figures, ...walkers.list], eye)
     splash.update(dt)
-    const swing = Math.sin(player.stride) * Math.min(0.85, player.pace * 0.17)
-    const kick = Math.sin(player.stride * 3) * 0.35, crawl = player.stride * 1.6
-    body.limbs.forEach((l, i) => {
-      const walk = i % 2 ? -swing : swing
-      const swim = i < 2 ? (i % 2 ? -kick : kick) : -(crawl + (i % 2 ? Math.PI : 0)) % (Math.PI * 2)
-      l.rotation.x = walk * (1 - f) + swim * f
-    })
     renderer.render(scene, camera)
   }
   function say(text: string) { notice = text; noticeTime = 4 }
@@ -303,7 +345,7 @@ async function start() {
     $('use').textContent = wading ? 'Climb out' : driving ? 'Get out' : 'Get in'
   }
 
-  let ratio = Math.min(devicePixelRatio, 2)
+  let ratio = 1
   function resize() {
     renderer.setPixelRatio(ratio)
     renderer.setSize(innerWidth, innerHeight, false)
@@ -311,7 +353,10 @@ async function start() {
     camera.updateProjectionMatrix()
   }
   addEventListener('resize', resize)
-  resize()
+  let kept: string | null = null
+  try { kept = localStorage.getItem(`${SAVE}-quality`) } catch { /* use the default */ }
+  const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8
+  setQuality(kept === 'low' || kept === 'high' ? kept : memory < 6 ? 'low' : 'high')
 
   let last = now, debt = 0, slow = 0, frames = 0
   function frame(time: number) {
@@ -325,7 +370,7 @@ async function start() {
       // Lower the resolution if the phone cannot hold about 40 frames per second.
       slow += dt
       if (++frames === 90) {
-        if (slow / 90 > 0.025 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.8); resize() }
+        if (slow / 90 > 0.025 && ratio > 1) { ratio = Math.max(1, ratio * 0.8); resize() }
         slow = frames = 0
       }
     } else yaw += dt * 0.05
@@ -335,7 +380,7 @@ async function start() {
   }
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { big, openMap, closeMap, plan, get route() { return route }, player, cars, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, set pitch(v: number) { pitch = v },
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); renderer.render(scene, camera) },
     show: (dt = 0.016) => { input.read(); moveCamera(dt); hudWait = 0; hud(dt); draw(dt) } } })
@@ -350,8 +395,8 @@ function parkCars(city: City, world: Collision) {
     for (let i = 0; i + 3 < r.p.length; i += 2) {
       const [ax, az, bx, bz] = r.p.slice(i, i + 4), len = Math.hypot(bx - ax, bz - az)
       for (let d = 9; d < len - 9; d += 9) {
-        const s = rnd() < 0.5 ? -1 : 1, fx = (bx - ax) / len, fz = (bz - az) / len, o = (r.w / 2 - 1.05) * s
-        spots.push([ax + fx * d - fz * o, az + fz * d + fx * o, Math.atan2(fx, fz) + (s < 0 ? Math.PI : 0)])
+        const s = rnd() < 0.5 ? -1 : 1, fx = (bx - ax) / len, fz = (bz - az) / len, o = (r.w / 2 + 0.3) * s
+        spots.push([ax + fx * d - fz * o, az + fz * d + fx * o, Math.atan2(fx, fz) + (s < 0 && !r.o || r.o < 0 ? Math.PI : 0)])
       }
     }
   }
@@ -361,11 +406,11 @@ function parkCars(city: City, world: Collision) {
   const add = ([x, z, h]: [number, number, number]) => {
     const ok = !world.onBridge(x, z) && [1.15, -1.15].every(e => world.isFree(x + Math.sin(h) * e, z + Math.cos(h) * e, 1.05)) &&
       cars.every(c => Math.hypot(c.x - x, c.z - z) > 7) && gap([x, z, h]) > 4
-    if (ok) cars.push(new Vehicle(x, z, h, PAINT[cars.length % PAINT.length]))
+    if (ok) cars.push(new Vehicle(x, z, h, PAINT[cars.length % PAINT.length], cars.length ? Math.floor(rnd() * (KINDS - 1)) : 0))
     return ok
   }
   first.some(add)
-  for (const s of spots) { if (cars.length >= CARS) break; add(s) }
+  for (const s of spots) { if (cars.length >= PARKED) break; add(s) }
   if (!cars.length) cars.push(new Vehicle(city.spawn[0], city.spawn[1], 0, PAINT[0]))
   return cars
 }

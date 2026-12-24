@@ -2,13 +2,16 @@ import type { City } from './city'
 import type { Vec } from './collision'
 
 export interface Route { points: Vec[]; metres: number }
-interface Node extends Vec { to: { n: number; d: number; car: boolean }[] }
+/** car = cars may drive this way. road = it is a car street. one = one-way street. */
+export interface Edge { n: number; d: number; car: boolean; road: boolean; one: boolean; w: number }
+interface Node extends Vec { to: Edge[] }
 
-/** Finds the shortest way along the streets. One-way signs are ignored for now. */
+/** The street network. Cars follow one-way streets, people on foot do not have to. */
 export class Navigation {
-  private nodes: Node[] = []
-  private edges: { a: number; b: number; car: boolean }[] = []
-  private main: Record<'car' | 'foot', Set<number>>
+  nodes: Node[] = []
+  edges: { a: number; b: number; there: boolean; back: boolean }[] = []
+  /** The biggest network where every point can be reached from every other. */
+  main: Record<'car' | 'foot', Set<number>>
 
   constructor(city: City) {
     const ids = new Map<string, number>()
@@ -22,37 +25,43 @@ export class Navigation {
       const a = id(r.p[i], r.p[i + 1]), b = id(r.p[i + 2], r.p[i + 3]), car = !!r.c
       if (a === b) continue
       const d = Math.hypot(this.nodes[a].x - this.nodes[b].x, this.nodes[a].z - this.nodes[b].z)
-      this.nodes[a].to.push({ n: b, d, car })
-      this.nodes[b].to.push({ n: a, d, car })
-      this.edges.push({ a, b, car })
+      const there = car && r.o !== -1, back = car && r.o !== 1, more = { d, road: car, one: !!r.o, w: r.w }
+      this.nodes[a].to.push({ n: b, car: there, ...more })
+      this.nodes[b].to.push({ n: a, car: back, ...more })
+      this.edges.push({ a, b, there, back })
     }
     this.main = { car: this.largest(true), foot: this.largest(false) }
   }
 
-  /** The biggest connected network, so a route never starts in a cut-off yard. */
   private largest(cars: boolean) {
-    const seen = new Set<number>()
+    const from: number[][] = this.nodes.map(() => [])
+    this.nodes.forEach((n, i) => n.to.forEach(e => { if (!cars || e.car) from[e.n].push(i) }))
+    const spread = (s: number, next: (n: number) => number[]) => {
+      const seen = new Set([s]), todo = [s]
+      while (todo.length) for (const n of next(todo.pop()!)) if (!seen.has(n)) { seen.add(n); todo.push(n) }
+      return seen
+    }
     let best = new Set<number>()
+    const tried = new Set<number>()
     for (let s = 0; s < this.nodes.length; s++) {
-      if (seen.has(s)) continue
-      const group = new Set([s]), todo = [s]
-      seen.add(s)
-      while (todo.length) for (const e of this.nodes[todo.pop()!].to)
-        if ((!cars || e.car) && !seen.has(e.n)) { seen.add(e.n); group.add(e.n); todo.push(e.n) }
-      if (group.size > best.size) best = group
+      if (tried.has(s) || (cars && !this.nodes[s].to.some(e => e.car))) continue
+      const ahead = spread(s, n => this.nodes[n].to.filter(e => !cars || e.car).map(e => e.n)), behind = spread(s, n => from[n])
+      const both = new Set([...ahead].filter(n => behind.has(n)))
+      both.forEach(n => tried.add(n))
+      if (both.size > best.size) best = both
     }
     return best
   }
 
   private closest(p: Vec, cars: boolean) {
     const net = this.main[cars ? 'car' : 'foot']
-    let best = Infinity, hit = { a: 0, b: 0, x: 0, z: 0 }
+    let best = Infinity, hit = { a: 0, b: 0, x: 0, z: 0, there: true, back: true }
     for (const e of this.edges) {
-      if ((cars && !e.car) || !net.has(e.a)) continue
+      if ((cars && !e.there && !e.back) || !net.has(e.a) || !net.has(e.b)) continue
       const a = this.nodes[e.a], b = this.nodes[e.b], dx = b.x - a.x, dz = b.z - a.z
       const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)))
       const x = a.x + dx * t, z = a.z + dz * t, d = Math.hypot(x - p.x, z - p.z)
-      if (d < best) { best = d; hit = { a: e.a, b: e.b, x, z } }
+      if (d < best) { best = d; hit = { a: e.a, b: e.b, x, z, there: !cars || e.there, back: !cars || e.back } }
     }
     return best < Infinity ? hit : null
   }
@@ -62,9 +71,13 @@ export class Navigation {
     if (!s || !g) return null
     const N = this.nodes, len = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.z - b.z)
     let points: Vec[] = [s, g].map(({ x, z }) => ({ x, z }))
-    const same = (s.a === g.a && s.b === g.b) || (s.a === g.b && s.b === g.a)
+    const onward = len(N[s.a], g) >= len(N[s.a], s)
+    const same = s.a === g.a && s.b === g.b && (onward ? s.there : s.back)
     if (!same) {
-      const cost = new Map([[s.a, len(s, N[s.a])], [s.b, len(s, N[s.b])]]), back = new Map<number, number>(), done = new Set<number>()
+      const cost = new Map<number, number>()
+      if (s.back) cost.set(s.a, len(s, N[s.a]))
+      if (s.there) cost.set(s.b, len(s, N[s.b]))
+      const back = new Map<number, number>(), done = new Set<number>()
       const heap: [number, number][] = []
       const put = (f: number, n: number) => {
         let i = heap.push([f, n]) - 1
@@ -92,7 +105,7 @@ export class Navigation {
         if (done.has(n)) continue
         done.add(n)
         const c = cost.get(n)!
-        if (n === g.a || n === g.b) { const total = c + len(N[n], g); if (total < best) { best = total; end = n } }
+        if ((n === g.a && g.there) || (n === g.b && g.back)) { const total = c + len(N[n], g); if (total < best) { best = total; end = n } }
         for (const e of N[n].to) {
           if ((cars && !e.car) || c + e.d >= (cost.get(e.n) ?? Infinity)) continue
           cost.set(e.n, c + e.d)

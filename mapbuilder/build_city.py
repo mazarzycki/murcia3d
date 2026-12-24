@@ -22,7 +22,7 @@ from pathlib import Path
 import httpx
 from lxml import etree
 from pyproj import Transformer
-from shapely import STRtree, make_valid
+from shapely import STRtree, make_valid, set_precision
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import polygonize, unary_union
@@ -182,6 +182,29 @@ def clean(poly) -> list[Polygon]:
     return polygons(poly if poly.is_valid else make_valid(poly))
 
 
+def simple_pieces(geom) -> list[Polygon]:
+    """Splits shapes at their holes. Phones triangulate pieces without holes reliably, others not always."""
+    done, todo = [], polygons(set_precision(geom, 0.01))
+    while todo:
+        poly = todo.pop()
+        x0, y0, x1, y1 = poly.bounds
+        if poly.interiors:
+            x, y = poly.interiors[0].centroid.coords[0]
+        elif len(poly.exterior.coords) > 60 and poly.area > 40:
+            x, y = (x0 + x1) / 2, (y0 + y1) / 2
+        else:
+            done.append(poly)
+            continue
+        x, y = round(x, 2), round(y, 2)
+        halves = (box(x0, y0, x, y1), box(x, y0, x1, y1)) if x1 - x0 > y1 - y0 else (box(x0, y0, x1, y), box(x0, y, x1, y1))
+        parts = [q for half in halves for q in polygons(set_precision(poly.intersection(half), 0.01))]
+        if len(parts) == 1 and parts[0].equals(poly):
+            done.append(poly)
+        else:
+            todo += parts
+    return done
+
+
 def rings(poly: Polygon) -> list[list[float]]:
     """Flat [x, z, x, z...] rings: outline first, then holes."""
     p = orient(poly, 1.0)
@@ -302,6 +325,7 @@ def build(sample: bool = False) -> dict:
                 if isinstance(part, LineString) and part.length > 1:
                     roads.append({
                         "n": tags.get("name", ""), "w": round(width, 1), "c": int(cars),
+                        "o": one_way(tags),
                         "p": [round(v, 1) for x, y in part.coords for v in (x, -y)],
                     })
             continue
@@ -341,13 +365,16 @@ def build(sample: bool = False) -> dict:
     for file in sorted(RAW.glob("catastro_*.gml")):
         parts.update(parse_catastro(file.read_bytes()))
     footprints: list[tuple[Polygon, float]] = []
+    owners: list[str] = []  # parts of one property share colours and window style
     source = "catastro" if parts else "osm"
     if parts:
-        for shape, floors in parts.values():
+        for key, (shape, floors) in parts.items():
             if floors > 0:  # zero floors = courtyard or basement
+                owners.append(key.split("_part")[0])
                 footprints.append((shape, floors * 3.1 + 1))
     else:
-        for shape, tags in osm_buildings:
+        for n, (shape, tags) in enumerate(osm_buildings):
+            owners.append(f"osm-{n}")
             floors = number(tags.get("building:levels"), 4)
             footprints.append((shape, number(tags.get("height"), floors * 3.1 + 1)))
 
@@ -378,7 +405,7 @@ def build(sample: bool = False) -> dict:
             buildings.append({"h": TALL["cathedral"], "s": -1, "r": rings(poly)})
             solid.append(poly)
     tall_index = STRtree([a for a, _ in tall])
-    for shape, height in footprints:
+    for owner, (shape, height) in zip(owners, footprints):
         if shape.intersection(deck).area > 0.4 * shape.area:
             continue  # the registry lists some bridges as buildings
         if not model_area.is_empty:
@@ -389,7 +416,7 @@ def build(sample: bool = False) -> dict:
             c = poly.representative_point()
             if poly.area < 4 or not bounds.contains(c):
                 continue
-            style = hashlib.md5(f"{c.x:.0f},{c.y:.0f}".encode()).digest()[0]
+            style = hashlib.md5(owner.encode()).digest()[0]
             h = height
             for i in tall_index.query(c, predicate="within"):
                 style = -1  # plain stone, no flats and shops
@@ -397,6 +424,8 @@ def build(sample: bool = False) -> dict:
                     h = tall[i][1]
             buildings.append({"h": round(min(h, 100), 1), "s": style, "r": rings(poly)})
             solid.append(poly)
+
+    describe_walls(buildings, solid, lines)
 
     # Ground: cut into pieces that never overlap, otherwise surfaces flicker on phones.
     # Water continues below the bridges, so it is a layer of its own.
@@ -414,7 +443,7 @@ def build(sample: bool = False) -> dict:
             cell = box(i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE)
             for name, geom in (("road", road), ("path", path), ("park", park),
                                ("pave", pave), ("water", river)):
-                for poly in polygons(geom.intersection(cell)):
+                for poly in simple_pieces(geom.intersection(cell)):
                     if poly.area > 0.3:
                         surfaces.append({"k": name, "r": rings(poly)})
 
@@ -437,7 +466,7 @@ def build(sample: bool = False) -> dict:
             tree_xy += [round(t.x, 1), round(-t.y, 1)]
 
     city = {
-        "formatVersion": 2, "name": "Sample city" if sample else "Murcia", "sample": sample,
+        "formatVersion": 3, "name": "Sample city" if sample else "Murcia", "sample": sample,
         "buildingSource": source,
         "bounds": [round(bx0, 1), round(-by1, 1), round(bx1, 1), round(-by0, 1)],
         "spawn": spawn(road, solid, None if sample else START),
@@ -455,6 +484,41 @@ def build(sample: bool = False) -> dict:
     print(f"{city['name']}: {len(buildings)} building parts ({source}), {len(roads)} streets, "
           f"{len(tree_xy) // 2} trees, {OUT.stat().st_size / 1e6:.2f} MB")
     return city
+
+
+def one_way(tags: dict) -> int:
+    """1 = only in the drawn direction, -1 = only against it, 0 = both ways."""
+    value = tags.get("oneway")
+    if value == "-1":
+        return -1
+    return int(value in ("yes", "true", "1") or tags.get("junction") == "roundabout")
+
+
+def describe_walls(buildings: list[dict], solid: list[Polygon], lines) -> None:
+    """Adds "e": per wall, -1 = faces a street, 0 = open, otherwise the height a neighbour covers."""
+    owner, points, facing = [], [], []
+    for b, building in enumerate(buildings):
+        for ring in building["r"]:
+            for i in range(0, len(ring), 2):
+                ax, az = ring[i], ring[i + 1]
+                bx, bz = ring[(i + 2) % len(ring)], ring[(i + 3) % len(ring)]
+                dx, dz = bx - ax, bz - az
+                size = math.hypot(dx, dz) or 1
+                nx, nz = -dz / size, dx / size
+                owner.append(b)
+                for f in (0.12, 0.5, 0.88):
+                    points.append(Point(ax + dx * f + nx * 0.25, -(az + dz * f + nz * 0.25)))
+                facing.append(Point((ax + bx) / 2 + nx * 2, -((az + bz) / 2 + nz * 2)))
+    covered = [0.0] * len(points)
+    for p, s in zip(*STRtree(solid).query(points, predicate="within")):
+        covered[p] = max(covered[p], buildings[s]["h"])
+    hidden = set(STRtree(solid).query(facing, predicate="within")[0].tolist())
+    street = set(STRtree([line for line, _, _ in lines]).query(facing, predicate="dwithin", distance=11)[0].tolist())
+    for building in buildings:
+        building["e"] = []
+    for i, b in enumerate(owner):
+        height = min(covered[i * 3:i * 3 + 3])
+        buildings[b]["e"].append(round(height, 1) if height else -1 if i in street and i not in hidden else 0)
 
 
 def longer(line: LineString, by: float = 5) -> LineString:
