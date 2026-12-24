@@ -15,6 +15,9 @@
   <p id="street"></p>
   <p id="speed" hidden><b>0</b> km/h</p>
   <p id="goal"></p>
+  <p id="purse"><b id="money"></b> <span id="stars"></span></p>
+  <div id="toast" hidden><b></b><span></span></div>
+  <button id="act" hidden></button>
   <button id="pause" aria-label="Pause">II</button>
   <button id="openmap">Map</button>
   <div id="stick"><i></i></div>
@@ -33,17 +36,25 @@
   <button id="cleargoal" hidden>Remove route</button>
   <div id="zoom"><button id="zoomin" aria-label="Zoom in">+</button><button id="zoomout" aria-label="Zoom out">−</button></div>
 </section>
+<section id="panel" hidden>
+  <div>
+    <header><h2></h2><b id="cash"></b><button id="closepanel">Close</button></header>
+    <ul id="rows"></ul>
+  </div>
+</section>
 <section id="menu">
   <h1>Murcia Open World</h1>
   <p id="note">Loading the city…</p>
   <button id="play" disabled>Play</button>
   <button id="quality">Graphics: high</button>
   <button id="sound">Sound: on</button>
+  <button id="album">Album</button>
   <button id="reset" hidden>Back to start</button>
   <dl>
     <div><dt>Touch</dt><dd>Left side moves or steers. Drag on the right to look around. Tap the small map to open the full one.</dd></div>
-    <div><dt>Keyboard</dt><dd>WASD or arrows, E to get in or out, H for the horn, M for the map, Shift to run, Space for handbrake, Esc to pause.</dd></div>
+    <div><dt>Keyboard</dt><dd>WASD or arrows, E to get in or out, F for work, garage and food, H for the horn, M for the map, Shift to run, Space for handbrake, Esc to pause.</dd></div>
   </dl>
+  <p id="how">Take a taxi and tap Start work to earn money. Spend it in a garage or on tapas, and look for green lights to collect postcards of Murcia.</p>
   <small id="credits"></small>
 </section>
 <script type="module" src="/src/main.ts"></script>

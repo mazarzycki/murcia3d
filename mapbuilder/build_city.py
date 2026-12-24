@@ -296,6 +296,8 @@ def build(sample: bool = False) -> dict:
     drive, walk, water, parks, plazas = [], [], [], [], []
     bridges, passages, osm_buildings, trees, roads, river_lines = [], [], [], [], [], []
     lines, places, tall, landmarks, models = [], [], [], [], []
+    street: dict[str, list] = {"signals": [], "taxis": [], "stops": [], "benches": [], "fountains": []}
+    police: list = []
 
     # Points shared by several streets are junctions. Routes need them, so they are never simplified away.
     used = Counter((p["lat"], p["lon"]) for el in osm if el.get("tags", {}).get("highway") in ROADS
@@ -304,7 +306,16 @@ def build(sample: bool = False) -> dict:
     for el in osm:
         tags = el.get("tags", {})
         add_place(places, el, tags, bounds)
+        if tags.get("amenity") == "police" and "jefatura" in tags.get("name", "").lower():
+            area = osm_area(el) if el["type"] != "node" else None
+            p = area.representative_point() if area is not None else Point(to_local(el["lon"], el["lat"]))
+            police = [round(p.x, 1), round(-p.y, 1)]
         if el["type"] == "node":
+            for name, key, value in (("signals", "highway", "traffic_signals"), ("stops", "highway", "bus_stop"),
+                                     ("taxis", "amenity", "taxi"), ("benches", "amenity", "bench"), ("fountains", "amenity", "fountain")):
+                p = Point(to_local(el["lon"], el["lat"]))
+                if tags.get(key) == value and bounds.contains(p):
+                    street[name].append([round(p.x, 1), round(-p.y, 1)])
             if tags.get("natural") == "tree":
                 trees.append(Point(to_local(el["lon"], el["lat"])))
             continue
@@ -340,7 +351,7 @@ def build(sample: bool = False) -> dict:
                 if isinstance(part, LineString) and part.length > 1:
                     roads.append({
                         "n": tags.get("name", ""), "w": round(width, 1), "c": int(cars),
-                        "o": one_way(tags),
+                        "o": one_way(tags), "j": int(tags.get("junction") == "roundabout"),
                         "p": [round(v, 1) for x, y in part.coords for v in (x, -y)],
                     })
             continue
@@ -482,7 +493,7 @@ def build(sample: bool = False) -> dict:
             tree_xy += [round(t.x, 1), round(-t.y, 1)]
 
     city = {
-        "formatVersion": 3, "name": "Sample city" if sample else "Murcia", "sample": sample,
+        "formatVersion": 4, "name": "Sample city" if sample else "Murcia", "sample": sample,
         "buildingSource": source,
         "bounds": [round(bx0, 1), round(-by1, 1), round(bx1, 1), round(-by0, 1)],
         "spawn": spawn(road, solid, None if sample else START),
@@ -491,6 +502,7 @@ def build(sample: bool = False) -> dict:
         "deck": [r for p in polygons(deck) for r in rings(p)],
         "rails": bridge_rails(river, deck),
         "roads": roads, "trees": tree_xy, "landmarks": landmarks, "places": pick_places(places),
+        "street": street, "police": police,
         "attribution": [] if sample else (["© OpenStreetMap contributors"] + (
             ["Building data: Dirección General del Catastro"] if source == "catastro" else [])),
     }
@@ -571,7 +583,7 @@ def add_place(places: list, el: dict, tags: dict, bounds) -> None:
     if tags.get("building") == "cathedral":
         rank = 0
     elif tags.get("tourism") in ("attraction", "museum") or tags.get("amenity") in (
-            "theatre", "townhall", "marketplace"):
+            "theatre", "townhall", "marketplace", "arts_centre"):
         rank = 1
     elif tags.get("amenity") == "place_of_worship" or tags.get("place") == "square":
         rank = 2
@@ -698,6 +710,9 @@ def write_sample() -> None:
     for a in range(-650, 650, 14):
         lon_lat = geom([(a, -176)])[0]
         elements.append({"type": "node", "id": 10**6 + a, "tags": {"natural": "tree"}, **lon_lat})
+    for x, y, tags in ((-190, 20, {"highway": "traffic_signals"}), (-175, 60, {"amenity": "taxi"}), (10, 205, {"highway": "bus_stop"}),
+                       (60, 30, {"amenity": "bench"}), (235, 110, {"amenity": "police", "name": "Jefatura"})):
+        elements.append({"type": "node", "id": 2 * 10**6 + x * 1000 + y, "tags": tags, **geom([(x, y)])[0]})
     (RAW / "osm.json").write_text(json.dumps({"elements": elements}))
 
     members = []

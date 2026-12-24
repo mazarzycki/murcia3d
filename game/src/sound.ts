@@ -11,6 +11,7 @@ export interface Scene {
   people: number // walking within earshot
   river: number // metres to the water
   green: number // 0 to 1, trees around
+  siren?: Vec | null
 }
 interface Voice { id: object | null; osc: OscillatorNode; sub: OscillatorNode; tone: BiquadFilterNode; hiss: GainNode; gain: GainNode; pan: StereoPannerNode; turn: number }
 const GEARS = [0, 7, 14, 22, 30, 60], VOICES = 5
@@ -21,6 +22,7 @@ export class Sound {
   private noise: AudioBuffer
   private engine: { a: OscillatorNode; b: OscillatorNode; tone: BiquadFilterNode; gain: GainNode; air: GainNode }
   private skid: GainNode
+  private siren: { gain: GainNode; pan: StereoPannerNode }
   private wind: GainNode
   private hum: GainNode
   private murmur: GainNode
@@ -53,6 +55,11 @@ export class Sound {
     a.connect(tone); b.connect(low).connect(tone); tone.connect(gain).connect(this.out)
     a.start(); b.start()
     this.engine = { a, b, tone, gain, air: this.loop('bandpass', 420, 0.8) }
+    const wail = ctx.createOscillator(), swap = ctx.createOscillator(), deep = ctx.createGain(), sg = ctx.createGain(), sp = ctx.createStereoPanner(), sf = ctx.createBiquadFilter()
+    wail.type = 'square'; wail.frequency.value = 505; swap.type = 'square'; swap.frequency.value = 0.9; deep.gain.value = 72; sg.gain.value = 0; sf.type = 'lowpass'; sf.frequency.value = 1500
+    swap.connect(deep).connect(wail.frequency); wail.connect(sf).connect(sg).connect(sp).connect(this.out) // two tones, as in most of Europe
+    wail.start(); swap.start()
+    this.siren = { gain: sg, pan: sp }
     this.skid = this.loop('bandpass', 1150, 2.2)
     this.wind = this.loop('highpass', 1400, 0.5)
     this.hum = this.loop('lowpass', 210, 0.4)
@@ -181,6 +188,8 @@ export class Sound {
       o.connect(f); o.start(t); o.stop(t + length + 0.08)
     }
   }
+  coins() { const out = this.exit(null, 0, 1)!; [1320, 1760, 2210].forEach((f, i) => this.tone(out, 'sine', f, f, 0.13, 0.28, i * 0.07)) }
+  no() { const out = this.exit(null, 0, 1)!; this.tone(out, 'triangle', 230, 170, 0.2, 0.22) }
   arrive() { const out = this.exit(null, 0, 1)!; [523, 659, 784].forEach((f, i) => this.tone(out, 'triangle', f, f, 0.16, 0.5, i * 0.13, 0.01)) }
   private chirp() {
     const out = this.ctx.createStereoPanner()
@@ -237,6 +246,10 @@ export class Sound {
       to(v.gain.gain, p.gain * (0.1 + speed * 0.008) * (s.car ? 0.7 : 1))
       to(v.pan.pan, p.pan)
     }
+
+    const far = s.siren ? this.place(s.siren, 170) : null
+    to(this.siren.gain.gain, far ? 0.015 + far.gain * 0.13 : 0, 0.15)
+    if (far) to(this.siren.pan.pan, far.pan)
 
     const inside = s.car ? 0.55 : 1 // the car body keeps street noise out
     to(this.hum.gain, 0.16 * inside, 0.5)

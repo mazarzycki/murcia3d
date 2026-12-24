@@ -5,13 +5,18 @@ import { seeded, type City } from '../src/city'
 import { Collision, RIVER, WATER_Y } from '../src/collision'
 import { Navigation } from '../src/navigation'
 import { Pedestrians } from '../src/pedestrians'
+import { cards, spots } from '../src/murcia'
+import { Police } from '../src/police'
+import { Signals } from '../src/signals'
 import { surfaceAt, surroundings } from '../src/sound'
-import { Traffic } from '../src/traffic'
+import { bill, Taxi } from '../src/taxi'
+import { steerTo, Traffic } from '../src/traffic'
 import { Vehicle } from '../src/vehicle'
+import { Wallet } from '../src/wallet'
 
 const square = (x: number, z: number, s: number) => [x, z, x + s, z, x + s, z + s, x, z + s]
 const city = (buildings: City['buildings'] = []): City => ({
-  formatVersion: 3, name: '', sample: true, bounds: [-500, -500, 500, 500], spawn: [0, 0, 0], deck: [], rails: [], landmarks: [], places: [],
+  formatVersion: 4, name: '', sample: true, bounds: [-500, -500, 500, 500], spawn: [0, 0, 0], deck: [], rails: [], landmarks: [], places: [], street: { signals: [], taxis: [], stops: [], benches: [], fountains: [] }, police: [],
   buildings, surfaces: [], river: [], roads: [], trees: [], attribution: [],
 })
 const gas = { throttle: 1, steer: 0, handbrake: false }
@@ -76,8 +81,8 @@ test('a swimmer is held by the bank and can climb out onto it', () => {
 })
 test('routes follow streets, and cars avoid footpaths', () => {
   const roads: City['roads'] = [
-    { n: '', w: 6, c: 1, o: 0, p: [0, 0, 0, 100, 100, 100] }, { n: '', w: 6, c: 1, o: 0, p: [100, 100, 100, 0] },
-    { n: '', w: 2, c: 0, o: 0, p: [0, 0, 100, 0] }, { n: '', w: 6, c: 1, o: 0, p: [300, 300, 310, 300] },
+    { n: '', w: 6, c: 1, o: 0, j: 0, p: [0, 0, 0, 100, 100, 100] }, { n: '', w: 6, c: 1, o: 0, j: 0, p: [100, 100, 100, 0] },
+    { n: '', w: 2, c: 0, o: 0, j: 0, p: [0, 0, 100, 0] }, { n: '', w: 6, c: 1, o: 0, j: 0, p: [300, 300, 310, 300] },
   ]
   const n = new Navigation({ ...city(), roads })
   expect(n.route({ x: 0, z: 0 }, { x: 100, z: 0 }, false)!.metres).toBeCloseTo(100)
@@ -86,7 +91,7 @@ test('routes follow streets, and cars avoid footpaths', () => {
 })
 test('cars obey one-way streets, people on foot do not', () => {
   const roads: City['roads'] = [ // a one-way square: 0,0 > 100,0 > 100,100 > 0,100 > 0,0
-    { n: '', w: 6, c: 1, o: 1, p: [0, 0, 100, 0, 100, 100, 0, 100, 0, 0] }, { n: '', w: 6, c: 1, o: 1, p: [0, 0, -80, 0] },
+    { n: '', w: 6, c: 1, o: 1, j: 0, p: [0, 0, 100, 0, 100, 100, 0, 100, 0, 0] }, { n: '', w: 6, c: 1, o: 1, j: 0, p: [0, 0, -80, 0] },
   ]
   const n = new Navigation({ ...city(), roads })
   expect(n.route({ x: 0, z: 0 }, { x: 0, z: 90 }, false)!.metres).toBeCloseTo(90)
@@ -141,6 +146,69 @@ test('a knock is remembered for the crash sound, and footsteps know the ground',
   const c: City = { ...city(), surfaces: [{ k: 'park', r: [square(0, 0, 10)] }], ...{ river: [square(0, 100, 50)], trees: [5, 5] } }
   expect([surfaceAt(c, 5, 5), surfaceAt(c, 20, 5)]).toEqual(['grass', 'hard'])
   expect(surroundings(c, 10, 80).river).toBeCloseTo(20)
+})
+const life = (seed = 3) => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  const w = new Collision(c), cars: Vehicle[] = [], rnd = seeded(seed), net = new Navigation(c), sig = new Signals(net, c)
+  const t = new Traffic(net, w, cars, rnd, () => ({ colour: 0, kind: 0 }), sig)
+  return { c, w, cars, rnd, net, sig, t }
+}
+test('fares grow with distance, tips shrink with time and rough driving', () => {
+  expect(bill(1000, 50, 100, 1, false).fare).toBeGreaterThan(bill(300, 50, 100, 1, false).fare)
+  expect(bill(500, 90, 100, 1, false).tip).toBeGreaterThan(bill(500, 10, 100, 1, false).tip)
+  expect(bill(500, 90, 100, 0.3, false).tip).toBeLessThan(bill(500, 90, 100, 1, false).tip)
+  expect(bill(500, -1, 100, 1, false).tip).toBe(0)
+})
+test('an autopilot can work a taxi shift: passengers are reachable and the time is fair', () => {
+  const { c, w, net, rnd } = life(), wallet = new Wallet('test'), taxi = new Taxi(net, w, c, wallet, rnd)
+  const s = net.spot({ x: c.spawn[0], z: c.spawn[1] }, true), car = new Vehicle(s.x, s.z, s.heading, 0, 4), late: boolean[] = []
+  let path: { x: number; z: number }[] = [], i = 0, tick = 0, still = 0, back = 0
+  taxi.onTarget = t => { path = t ? net.route(car, t, true)!.points : []; i = 0 }
+  taxi.onPaid = b => late.push(b.tip === 0)
+  taxi.start(car)
+  for (; tick < 60 * 1200 && taxi.rides < 5; tick++) {
+    taxi.step(1 / 60, car, car)
+    const t = taxi.target
+    if (tick % 300 === 0 && t && taxi.state !== 'boarding') { path = net.route(car, t, true)!.points; i = 0 }
+    while (i < path.length - 1 && Math.hypot(path[i].x - car.x, path[i].z - car.z) < 6) i++
+    const d = t ? Math.hypot(t.x - car.x, t.z - car.z) : 0
+    still = d > 12 && Math.abs(car.speed) < 0.3 ? still + 1 : 0
+    if (still > 90) { still = 0; back = 80 }
+    if (back-- > 0) { car.step(1 / 60, { throttle: -1, steer: back % 160 < 80 ? 0.7 : -0.7, handbrake: false }, w); continue }
+    steerTo(car, path[i] ?? car, !t || taxi.state === 'boarding' || d < 7 ? 0 : Math.min(9, 2 + d * 0.5, i < path.length - 1 ? 9 : 5), 1 / 60, w)
+  }
+  expect(taxi.rides).toBeGreaterThanOrEqual(3)
+  expect(late.filter(Boolean).length).toBeLessThanOrEqual(taxi.rides / 2) // careful driving at 32 km/h is mostly in time
+  expect(wallet.p.money).toBeGreaterThan(50)
+}, 60000)
+test('police find and arrest someone who stands still, and lose someone they cannot see', () => {
+  const { c, w, cars, net, t } = life(), p = new Police(net, w, cars, t), s = net.spot({ x: c.spawn[0], z: c.spawn[1] }, true)
+  let level = 0
+  p.onArrest = l => { level = l; p.clear() }
+  const car = new Vehicle(s.x, s.z, s.heading, 0)
+  cars.push(car)
+  p.crime(24)
+  expect(p.stars).toBe(1)
+  for (let i = 0; i < 60 * 150 && !level; i++) p.step(1 / 60, car, car, () => true)
+  expect(level).toBe(1)
+  expect(p.stars).toBe(0)
+  p.crime(50)
+  expect(p.units.length).toBeLessThanOrEqual(1)
+  expect(p.stars).toBe(2)
+  for (let i = 0; i < 60 * 70; i++) p.step(1 / 60, { x: 1e5, y: 0, z: 1e5 }, null, () => true)
+  expect(p.heat).toBe(0)
+  expect(p.units.length).toBe(0)
+}, 60000)
+test('lights never show green to crossing streets at the same time', () => {
+  const { sig } = life(), all = [...sig.approaches.values()]
+  expect(sig.junctions.length).toBeGreaterThan(0)
+  for (sig.time = 0; sig.time < 60; sig.time += 0.25) for (const a of all) for (const b of all)
+    if (a.shift === b.shift && a.group !== b.group && Math.hypot(a.x - b.x, a.z - b.z) < 60 && sig.light(a) !== 'red') expect(sig.light(b)).toBe('red')
+})
+test('every postcard, bar and garage can be reached on foot', () => {
+  const { c, w, net } = life(), all = [...cards(c, net), ...spots(c, net)]
+  for (const p of all) expect([p, w.isFree(p.x, p.z, 0.4)]).toEqual([p, true])
+  if (!c.sample) { expect(cards(c, net).length).toBe(14); expect(spots(c, net).length).toBe(5) }
 })
 test('random driving never enters a building in the built city', () => {
   const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City

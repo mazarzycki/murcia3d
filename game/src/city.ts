@@ -1,8 +1,8 @@
 /** Shape of world/city.json, written by mapbuilder/build_city.py. */
 export type Ring = number[] // x, z, x, z...
-export interface Place { n: string; x: number; z: number; k: number }
+export interface Place { n: string; x: number; z: number; k: number; shop?: boolean }
 export interface City {
-  formatVersion: 3
+  formatVersion: 4
   name: string
   sample: boolean
   bounds: [number, number, number, number]
@@ -14,7 +14,9 @@ export interface City {
   rails: number[][]
   landmarks: { k: string; x: number; z: number; a: number; tower: [number, number] }[]
   places: Place[]
-  roads: { n: string; w: number; c: 0 | 1; o: -1 | 0 | 1; p: number[] }[]
+  street: Record<'signals' | 'taxis' | 'stops' | 'benches' | 'fountains', [number, number][]>
+  police: [number, number] | []
+  roads: { n: string; w: number; c: 0 | 1; o: -1 | 0 | 1; j: 0 | 1; p: number[] }[]
   trees: number[]
   attribution: string[]
 }
@@ -23,7 +25,7 @@ export async function loadCity(): Promise<City> {
   const res = await fetch('./world/city.json')
   if (!res.ok) throw new Error(`City file missing (${res.status})`)
   const city = (await res.json()) as City
-  if (city.formatVersion !== 3) throw new Error('City file has an unknown format')
+  if (city.formatVersion !== 4) throw new Error('City file has an unknown format')
   return city
 }
 

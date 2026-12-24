@@ -15,7 +15,11 @@
 | Cathedral | First hand-made model, simplified |
 | Full map with routes by car or on foot | Built. Cars follow one-way streets |
 | Shadows, sky, varied facades, balconies, four kinds of trees | Built |
-| Five car models, moving traffic, pedestrians | Built. No traffic lights or priority rules yet |
+| Eight car models, moving traffic, pedestrians | Built |
+| Traffic lights and right of way | Built. Mapped lights plus lights at other big junctions |
+| Taxi job, police, garage, own cars, food | Built |
+| Murcia album: 14 postcards with facts, 5 dishes | Built |
+| Puente Viejo, Puente Nuevo, Teatro Romea, bus stops, taxi ranks, Christmas lights | Built, simplified |
 | Graphics setting: high or low | Built, in the menu |
 | Sound: engine, traffic, steps, crashes, horn, river, birds, Cathedral bells | Built, made in code without audio files |
 | Frame rate on a real phone | Not measured |
@@ -93,6 +97,12 @@ murcia-open-world/
     │   ├── trees.ts              Orange, palm, plane and cypress trees
     │   ├── carModels.ts          Car designs, drawn in bulk
     │   ├── traffic.ts            Drivers: lanes, corners, keeping distance
+    │   ├── signals.ts            Traffic lights
+    │   ├── taxi.ts               Passengers, fares and tips
+    │   ├── police.ts             Wanted level, chases and arrests
+    │   ├── wallet.ts             Money, own cars and album, saved
+    │   ├── murcia.ts             Postcards, dishes, bars and garages
+    │   ├── street.ts             Bus stops, benches, festive lights, light columns
     │   ├── people.ts             Body shapes and movement
     │   ├── pedestrians.ts        Where people walk, getting out of the way
     │   ├── shapes.ts             Helpers for joining and copying shapes
@@ -100,7 +110,7 @@ murcia-open-world/
     └── tests/driving.test.ts
 ```
 
-Planned later: `police.ts` and `missions.ts`.
+Rules of the game live in `taxi.ts`, `police.ts`, `signals.ts` and `murcia.ts`. `main.ts` connects them to the screen.
 
 ## 5. Where state lives
 
@@ -108,6 +118,8 @@ Planned later: `police.ts` and `missions.ts`.
 |---|---|---|
 | Player position and direction | `player` in `main.ts` | Yes |
 | Current car | `driving` in `main.ts` | Position and direction |
+| Money, own cars, upgrades, album | `Wallet`, in browser storage | Yes |
+| Wanted level and taxi shift | `Police`, `Taxi` | No |
 | Parked cars | `cars` in `main.ts` | No, always start in the same places |
 | Controls | `Input` | No |
 | Camera | `main.ts` | No |
@@ -135,9 +147,9 @@ Saves belong to one browser. The game starts at the normal spawn point if a new 
 | 2 | Real Murcia online (**done**) | The public link shows the real streets and you can drive along Gran Vía |
 | 3 | Fix the map | Blocked passages, wrong widths and odd buildings are corrected |
 | 4 | Driving feels good | You want to keep driving with no missions |
-| 5 | Landmarks | Cathedral, Moneo building and Puente Viejo are recognisable |
+| 5 | Landmarks | **Mostly done:** Cathedral, Puente Viejo, Puente Nuevo, Teatro Romea |
 | 6 | Living city | **Done:** traffic, pedestrians and sound |
-| 7 | Game | Police, then missions |
+| 7 | Game | **Done:** taxi job, police, money and album |
 | 8 | Offline install | Starts in flight mode on Android |
 
 ## 8. Risks

@@ -12,6 +12,7 @@ export class Input {
   onPause = () => {}
   onMap = () => {}
   onHorn = () => {}
+  onAct = () => {}
   private keys = new Set<string>()
   private stickId = -1
   private lookId = -1
@@ -71,6 +72,7 @@ export class Input {
     addEventListener('keydown', e => {
       if (e.repeat) return
       if (e.code === 'KeyE') this.onUse()
+      if (e.code === 'KeyF') this.onAct()
       if (e.code === 'KeyH') this.onHorn()
       if (e.code === 'KeyM') this.onMap()
       if (e.code === 'Escape') this.onPause()

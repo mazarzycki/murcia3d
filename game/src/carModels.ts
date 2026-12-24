@@ -7,7 +7,7 @@ interface Design {
   nose: number; hood: number; belt: number; roof: number
   /** Cabin corners along the car: windscreen foot and top, rear window top and foot. */
   screen: [number, number]; back: [number, number]
-  width: number; doors: number[]; paint?: string; taxi?: boolean
+  width: number; doors: number[]; paint?: string; taxi?: boolean; police?: boolean; low?: number
 }
 const DESIGNS: Design[] = [
   { nose: 2.02, hood: 0.86, belt: 0.98, roof: 1.5, screen: [1.0, 0.28], back: [-1.45, -1.9], width: 1.78, doors: [0.62, -0.42] },                 // hatchback
@@ -15,8 +15,11 @@ const DESIGNS: Design[] = [
   { nose: 2.15, hood: 1.02, belt: 1.12, roof: 1.7, screen: [1.05, 0.4], back: [-1.7, -2.02], width: 1.88, doors: [0.66, -0.42] },                 // SUV
   { nose: 2.25, hood: 1.05, belt: 1.18, roof: 1.98, screen: [1.55, 0.95], back: [-2.12, -2.2], width: 1.92, doors: [1.05, 0.05], paint: 'van' },  // van
   { nose: 2.25, hood: 0.86, belt: 0.96, roof: 1.46, screen: [1.0, 0.3], back: [-1.1, -1.75], width: 1.8, doors: [0.62, -0.42], taxi: true },      // taxi
+  { nose: 2.2, hood: 0.92, belt: 1.02, roof: 1.56, screen: [1.0, 0.32], back: [-1.6, -2.0], width: 1.84, doors: [0.62, -0.42], police: true },   // police
+  { nose: 2.2, hood: 0.74, belt: 0.86, roof: 1.2, screen: [0.75, -0.1], back: [-0.85, -1.9], width: 1.9, doors: [0.5, -0.65] },                    // sports car
+  { nose: 1.78, hood: 0.84, belt: 0.92, roof: 1.42, screen: [0.72, 0.25], back: [-0.95, -1.5], width: 1.5, doors: [0.5, -0.45] },                  // small classic
 ]
-export const KINDS = DESIGNS.length, TAXI = 4
+export const KINDS = DESIGNS.length, TAXI = 4, STREET_KINDS = 4
 const AXLE = 1.3, WHEEL = 0.335
 
 function body(d: Design) {
@@ -76,6 +79,10 @@ function details(d: Design) {
     for (const z of d.doors) parts.push(box(0.03, 0.035, 0.17, s * (w + 0.008), d.belt - 0.14, z - 0.8, '#c9c9c4'))
   }
   if (d.taxi) parts.push(box(0.55, 0.16, 0.2, 0, d.roof + 0.09, -0.2, '#6fdc6a'), ...[-1, 1].map(s => box(0.012, 0.2, 0.62, s * (w + 0.004), 0.68, 0.1, '#c9302c')))
+  if (d.police) {
+    parts.push(box(1.1, 0.1, 0.24, 0, d.roof + 0.05, -0.15, '#1c2b4a'))
+    for (const s of [-1, 1]) parts.push(box(0.012, 0.26, n * 2 - 0.9, s * (w + 0.003), 0.74, 0, '#1f4fa8'), box(0.014, 0.05, n * 2 - 0.9, s * (w + 0.004), 0.9, 0, '#e8e23a'))
+  }
   return join(parts)
 }
 function wheel() {
@@ -90,6 +97,7 @@ function wheel() {
 export class CarFleet {
   private kinds: { paint: Copies; glass: Copies; parts: Copies }[]
   private wheels: Copies
+  private flash: Copies
   private roll = new WeakMap<Vehicle, number>()
   constructor(scene: THREE.Scene, reflections: THREE.Texture) {
     const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.25, envMap: reflections, envMapIntensity: 0.9 })
@@ -103,10 +111,11 @@ export class CarFleet {
         parts: new Copies(scene, details(d), parts, 80, false),
       }
     })
+    this.flash = new Copies(scene, tinted(new THREE.SphereGeometry(0.16, 8, 6).scale(1.5, 0.75, 0.8)), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), 40, false)
     this.wheels = new Copies(scene, wheel(), parts, 400)
   }
-  draw(cars: Vehicle[], eye: THREE.Vector3, dt: number) {
-    const all = [...this.kinds.flatMap(k => [k.paint, k.glass, k.parts]), this.wheels]
+  draw(cars: Vehicle[], eye: THREE.Vector3, dt: number, alarm: (c: Vehicle) => boolean = () => false) {
+    const all = [...this.kinds.flatMap(k => [k.paint, k.glass, k.parts]), this.wheels, this.flash]
     all.forEach(c => c.begin())
     const m = new THREE.Matrix4(), w = new THREE.Matrix4(), e = new THREE.Euler(0, 0, 0, 'YXZ'), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), colour = new THREE.Color()
     for (const c of cars) {
@@ -115,6 +124,10 @@ export class CarFleet {
       m.compose(new THREE.Vector3(c.x, c.y, c.z), q.setFromEuler(e.set(Math.min(0.5, -c.y * 0.12) - c.lean.pitch, c.heading, c.lean.roll)), one)
       const k = this.kinds[c.kind]
       k.paint.add(m, colour.set(c.colour)); k.glass.add(m); k.parts.add(m)
+      if (DESIGNS[c.kind].police && alarm(c)) {
+        const beat = Math.floor(performance.now() / 130) % 4
+        for (const x of [-0.38, 0.38]) this.flash.add(w.makeTranslation(x, DESIGNS[c.kind].roof + 0.14, -0.15).premultiply(m), colour.set((x < 0) === beat < 2 && beat % 2 === 0 ? '#5fa8ff' : '#0b2a66'))
+      }
       if (away > 130) continue
       const r = ((this.roll.get(c) ?? 0) + (c.speed * dt) / WHEEL) % (Math.PI * 2), half = DESIGNS[c.kind].width / 2 - 0.13
       this.roll.set(c, r)

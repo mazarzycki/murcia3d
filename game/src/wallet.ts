@@ -1,0 +1,24 @@
+import type { Tune } from './vehicle'
+
+export interface OwnCar { kind: number; colour: number; tune: Tune; damage: number }
+/** Everything that lasts between games, apart from where you stand. */
+export interface Progress { v: 1; money: number; cars: OwnCar[]; cards: string[]; dishes: string[]; rides: number; best: number; done: boolean }
+const fresh = (): Progress => ({ v: 1, money: 20, cars: [], cards: [], dishes: [], rides: 0, best: 0, done: false })
+
+export class Wallet {
+  p: Progress = fresh()
+  constructor(private key: string) {
+    try {
+      const s = JSON.parse(localStorage.getItem(key) ?? 'null')
+      if (s?.v === 1 && Number.isFinite(s.money)) this.p = { ...fresh(), ...s }
+    } catch { /* start with a new wallet */ }
+  }
+  save() { try { localStorage.setItem(this.key, JSON.stringify(this.p)) } catch { /* play without saving */ } }
+  earn(n: number) { this.p.money = Math.max(0, Math.round((this.p.money + n) * 100) / 100); this.save() }
+  pay(n: number) {
+    if (this.p.money < n) return false
+    this.earn(-n)
+    return true
+  }
+}
+export const euro = (n: number) => `€${n.toFixed(n % 1 ? 2 : 0)}`

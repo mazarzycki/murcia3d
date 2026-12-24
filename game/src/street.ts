@@ -1,0 +1,93 @@
+import * as THREE from 'three'
+import { seeded, type City } from './city'
+import type { Collision } from './collision'
+import type { Navigation } from './navigation'
+import { box, join, tinted } from './shapes'
+
+/** Bus shelters, benches, fountains and taxi signs at their mapped places, and Christmas lights in season. */
+export function furniture(city: City, net: Navigation, world: Collision, christmas: boolean) {
+  const group = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
+  const many = (geo: THREE.BufferGeometry, at: THREE.Matrix4[], m: THREE.Material = mat) => {
+    if (!at.length) return
+    const mesh = new THREE.InstancedMesh(geo, m, at.length)
+    at.forEach((q, i) => mesh.setMatrixAt(i, q))
+    mesh.castShadow = mesh.receiveShadow = m === mat
+    group.add(mesh)
+  }
+  /** Beside the kerb, turned towards the street. */
+  const kerb = ([x, z]: [number, number], gap: number) => {
+    const s = net.spot({ x, z }, true), side = -(x - s.x) * Math.cos(s.heading) + (z - s.z) * Math.sin(s.heading) >= 0 ? 1 : -1, o = (s.w / 2 + gap) * side
+    const p = { x: s.x - Math.cos(s.heading) * o, z: s.z + Math.sin(s.heading) * o }
+    return { p, m: new THREE.Matrix4().makeRotationY(s.heading + (side > 0 ? Math.PI / 2 : -Math.PI / 2)).setPosition(p.x, 0, p.z) }
+  }
+  const glass = '#9fc0c9', steel = '#50565b', red = '#b3262e'
+  const shelter = join([box(3.4, 0.09, 1.5, 0, 2.45, -0.1, steel), box(3.2, 1.7, 0.04, 0, 1.35, -0.75, glass), box(0.05, 1.7, 1.1, -1.6, 1.35, -0.2, glass),
+    ...[-1.6, 1.6].map(x => box(0.08, 2.45, 0.08, x, 1.22, -0.75, steel)), box(2.2, 0.07, 0.4, 0, 0.5, -0.45, '#8a6a48'), box(0.07, 2.7, 0.07, 2.1, 1.35, 0.4, steel), box(0.5, 0.5, 0.05, 2.1, 2.6, 0.4, red)])
+  const bench = join([box(1.7, 0.06, 0.42, 0, 0.45, 0, '#8a6a48'), box(1.7, 0.36, 0.05, 0, 0.75, -0.22, '#8a6a48'), ...[-0.7, 0.7].map(x => box(0.07, 0.45, 0.4, x, 0.22, 0, '#2d3133'))])
+  const sign = join([box(0.08, 2.7, 0.08, 0, 1.35, 0, steel), box(0.75, 0.55, 0.07, 0, 2.6, 0, '#1d4fa0'), box(0.5, 0.12, 0.09, 0, 2.6, 0, '#ffffff'), box(0.12, 0.36, 0.09, 0, 2.5, 0, '#ffffff')])
+  const cyl = (a: number, b: number, h: number, y: number, c: string) => tinted(new THREE.CylinderGeometry(a, b, h, 20).translate(0, y, 0), c)
+  const fountain = join([cyl(3, 3.1, 0.6, 0.3, '#d8c6a2'), cyl(2.7, 2.7, 0.06, 0.6, '#7fc1c9'), cyl(0.35, 0.5, 1.8, 1.2, '#d8c6a2'), cyl(1.1, 0.4, 0.3, 2, '#d8c6a2'), cyl(0.95, 0.95, 0.05, 2.16, '#7fc1c9')])
+  const clear = (l: { p: { x: number; z: number }; m: THREE.Matrix4 }[], r: number) => l.filter(o => world.isFree(o.p.x, o.p.z, r)).map(o => o.m)
+  many(shelter, clear(city.street.stops.map(s => kerb(s, 1.9)), 1))
+  many(sign, clear(city.street.taxis.map(s => kerb(s, 0.8)), 0.4))
+  const flat = (l: [number, number][]) => l.map(([x, z]) => ({ p: { x, z }, m: new THREE.Matrix4().makeTranslation(x, 0, z) }))
+  many(bench, clear(flat(city.street.benches), 0.5))
+  many(fountain, clear(flat(city.street.fountains), 2))
+
+  if (christmas) {
+    const arches: THREE.Matrix4[] = [], bulbs: THREE.BufferGeometry[] = [], r = seeded(24), colours = ['#ffd66b', '#ffd66b', '#ff6b5e', '#7fd6ff']
+    for (let i = 0; i <= 26; i++) {
+      const t = (i / 26) * Math.PI
+      for (const k of [1, 0.86]) bulbs.push(tinted(new THREE.OctahedronGeometry(0.13).translate(-Math.cos(t) * 6.4 * k, 7.2 + Math.sin(t) * 2.4 * k, 0), colours[Math.floor(r() * 4)]))
+    }
+    for (let i = 0; i < 8; i++) for (const d of [0.35, 0.7, 1.05]) bulbs.push(tinted(new THREE.OctahedronGeometry(0.12).translate(Math.cos((i * Math.PI) / 4) * d, 8 + Math.sin((i * Math.PI) / 4) * d, 0), '#fff4d0'))
+    for (const o of city.roads) {
+      if (!/^(Gran Vía|Gran Avenida)/.test(o.n)) continue
+      for (let i = 0; i + 3 < o.p.length; i += 2) {
+        const [ax, az, bx, bz] = o.p.slice(i, i + 4), len = Math.hypot(bx - ax, bz - az)
+        for (let d = 14; d < len - 4; d += 34) {
+          const x = ax + ((bx - ax) * d) / len, z = az + ((bz - az) * d) / len
+          if (!arches.some(q => Math.hypot(q.elements[12] - x, q.elements[14] - z) < 24)) arches.push(new THREE.Matrix4().makeRotationY(Math.atan2(bx - ax, bz - az)).setPosition(x, 0, z))
+        }
+      }
+    }
+    many(join(bulbs), arches, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }))
+    // A tree of lights in the Cathedral square, out of the way of the view.
+    const tree: THREE.BufferGeometry[] = [cyl(0.05, 2.6, 9, 4.6, '#1f5a35'), cyl(0.2, 0.2, 0.6, 0.2, '#5b4331')]
+    for (let i = 0; i < 130; i++) { const h = r(), a = i * 2.4; tree.push(tinted(new THREE.OctahedronGeometry(0.11).translate(Math.cos(a) * 2.6 * (1 - h) * 1.03, 0.2 + h * 8.8, Math.sin(a) * 2.6 * (1 - h) * 1.03), colours[i % 4])) }
+    tree.push(tinted(new THREE.OctahedronGeometry(0.45).translate(0, 9.5, 0), '#ffe28a'))
+    const [sx, sz] = city.spawn
+    many(join(tree), [new THREE.Matrix4().makeTranslation(sx - 14, 0, sz - 9)].filter(m => world.isFree(m.elements[12], m.elements[14], 2)), new THREE.MeshBasicMaterial({ vertexColors: true }))
+  }
+  return group
+}
+
+/** Soft columns of light that show where to go. */
+export class Beacons {
+  private pool: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>[] = []
+  constructor(private scene: THREE.Scene) {}
+  draw(list: { x: number; z: number; colour: string; size: number }[], eye: THREE.Vector3, time: number) {
+    const near = list.filter(b => Math.hypot(b.x - eye.x, b.z - eye.z) < 230)
+    while (this.pool.length < near.length) {
+      const fade = document.createElement('canvas')
+      fade.width = 1; fade.height = 64
+      const g = fade.getContext('2d')!, v = g.createLinearGradient(0, 0, 0, 64)
+      v.addColorStop(0, '#000'); v.addColorStop(1, '#fff')
+      g.fillStyle = v; g.fillRect(0, 0, 1, 64)
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 28, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, alphaMap: new THREE.CanvasTexture(fade), fog: false, toneMapped: false }))
+      m.renderOrder = 2
+      this.pool.push(m)
+      this.scene.add(m)
+    }
+    this.pool.forEach((m, i) => {
+      const b = near[i]
+      m.visible = !!b
+      if (!b) return
+      m.position.set(b.x, 0.03, b.z)
+      const s = b.size * (1 + Math.sin(time * 2.5) * 0.06)
+      m.scale.set(s, 1.6 + b.size * 1.1, s)
+      m.material.color.set(b.colour)
+      m.material.opacity = 0.42
+    })
+  }
+}

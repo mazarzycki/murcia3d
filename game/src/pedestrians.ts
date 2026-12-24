@@ -6,7 +6,7 @@ import type { Vehicle } from './vehicle'
 const AREA = 135
 
 export class Person implements Figure {
-  x = 0; y = 0; z = 0; heading = 0; pace = 0; stride = 0; flat = 0; down = 0
+  x = 0; y = 0; z = 0; heading = 0; pace = 0; stride = 0; flat = 0; down = 0; wave = 0
   a = 0; b = 0; side = 1; off = 0; wish = 1.3; rest = 0; lying = 0; vx = 0; vz = 0; stuck = 0; scared = 0
   constructor(public look: Look) {}
 }
@@ -14,7 +14,7 @@ export class Person implements Figure {
 /** People walk along pavements, squares and footpaths near the player. */
 export class Pedestrians {
   list: Person[] = []
-  onFall = (_: Person) => {}
+  onFall = (_: Person, __: Vehicle) => {}
   constructor(private net: Navigation, private world: Collision, private rnd: () => number, count: number) { this.resize(count) }
   resize(n: number) {
     while (this.list.length < n) { const p = new Person(randomLook(this.rnd)); p.x = 1e6; this.list.push(p) }
@@ -89,7 +89,7 @@ export class Pedestrians {
             p.vx = c.vx * 0.75 + (side > 0 ? cos : -cos) * 1.5; p.vz = c.vz * 0.75 - (side > 0 ? sin : -sin) * 1.5
             p.lying = 3 + this.rnd() * 1.5
             p.heading = c.heading + Math.PI
-            this.onFall(p)
+            this.onFall(p, c)
           }
         } else if (along > 0 && along < 3 + v * 0.9 && Math.abs(side) < 1.9 && v > 3) { // jump out of the way
           want = Math.atan2(side > 0 ? cos : -cos, side > 0 ? -sin : sin)

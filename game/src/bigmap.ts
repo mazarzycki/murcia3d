@@ -139,9 +139,9 @@ export class BigMap {
       const text = p.n.length > 30 ? p.n.slice(0, 28) + '…' : p.n
       if (!fits(x, y + 7, g.measureText(text).width / 2 + 5, 17)) continue
       this.shown.push(p)
-      g.fillStyle = '#b8452b'
+      g.fillStyle = p.shop ? '#1d62a8' : '#b8452b'
       g.beginPath(); g.arc(x, y - 3, p.k < 1 ? 6 : 4.5, 0, 7); g.fill()
-      label(g, text, x, y + 13, '#6d2415')
+      label(g, text, x, y + 13, p.shop ? '#123f6e' : '#6d2415')
     }
     if (s > 1.5) for (const t of this.streets) {
       g.font = '600 13px "Trebuchet MS",system-ui,sans-serif'

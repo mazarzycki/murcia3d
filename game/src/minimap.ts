@@ -43,7 +43,7 @@ export class Minimap {
     g.fillStyle = '#2f5d8a'
     for (const c of cars) {
       const dx = (c.x - x) * k, dz = (c.z - z) * k
-      if ((dx || dz) && dx * dx + dz * dz < (s * s) / 4) { g.beginPath(); g.arc(dx, dz, 3, 0, 7); g.fill() }
+      if ((dx || dz) && dx * dx + dz * dz < (s * s) / 4) { g.fillStyle = c.kind === 5 ? '#1d4fff' : c.kind === 4 ? '#e0a526' : '#5f7f9c'; g.beginPath(); g.arc(dx, dz, c.kind === 5 ? 5 : 3, 0, 7); g.fill() }
     }
     if (goal) { // keep the destination visible at the rim
       const dx = (goal.x - x) * k, dz = (goal.z - z) * k, f = Math.min(1, (s / 2 - 12) / (Math.hypot(dx, dz) || 1))

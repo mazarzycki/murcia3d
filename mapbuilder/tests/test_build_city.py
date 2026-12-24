@@ -110,3 +110,7 @@ def test_every_wall_is_described_and_shared_walls_are_hidden(city):
 
 def test_one_way_values():
     assert [bc.one_way(t) for t in ({}, {"oneway": "yes"}, {"oneway": "-1"}, {"junction": "roundabout"})] == [0, 1, -1, 1]
+
+
+def test_street_details_are_exported(city):
+    assert len(city["street"]["signals"]) == 1 and len(city["street"]["taxis"]) == 1 and len(city["police"]) == 2

@@ -5,6 +5,18 @@ export const HANDLING = {
   accel: 13, brake: 24, topSpeed: 36, reverse: 9, drag: 0.35,
   grip: 8, slideGrip: 1.6, steerSlow: 0.62, steerFast: 0.1, wheelbase: 2.6,
 }
+/** What each kind of car can do, compared to the normal one. Prices are for the garage. */
+export const STATS = [
+  { name: 'Hatchback', accel: 1, top: 1, grip: 1, price: 250 },
+  { name: 'Saloon', accel: 1.05, top: 1.05, grip: 1, price: 350 },
+  { name: 'SUV', accel: 0.95, top: 0.96, grip: 0.95, price: 450 },
+  { name: 'Van', accel: 0.78, top: 0.85, grip: 0.88, price: 300 },
+  { name: 'Taxi', accel: 1.02, top: 1, grip: 1.02, price: 400 },
+  { name: 'Police car', accel: 1.2, top: 1.12, grip: 1.12, price: 0 },
+  { name: 'Sports car', accel: 1.5, top: 1.28, grip: 1.3, price: 1200 },
+  { name: 'Small classic', accel: 0.72, top: 0.74, grip: 0.95, price: 120 },
+]
+export interface Tune { engine: number; brakes: number; tyres: number }
 export interface Controls { throttle: number; steer: number; handbrake: boolean }
 export const IDLE: Controls = { throttle: 0, steer: 0, handbrake: true }
 const RADIUS = 0.95, AXLE = 1.15
@@ -17,10 +29,14 @@ export class Vehicle {
   y = 0
   vy = 0
   wet = 0 // seconds in the river
+  damage = 0 // 0 = perfect, 1 = barely moves
+  tune: Tune = { engine: 0, brakes: 0, tyres: 0 }
+  owned = -1 // number in the player's garage
+  jolt = 0 // same, read by the game rules
   impact = 0 // hardest knock since it was last read, for the crash sound
   lean = { pitch: 0, roll: 0 } // body movement, only for looks
   private last = 0
-  private home: [number, number, number]
+  home: [number, number, number]
   constructor(public x: number, public z: number, public heading: number, public colour: number, public kind = 0) {
     this.home = [x, z, heading]
   }
@@ -28,7 +44,7 @@ export class Vehicle {
   /** Back to its parking place, used after it sank. */
   recover() {
     [this.x, this.z, this.heading] = this.home
-    this.y = this.vy = this.vx = this.vz = this.spin = this.steer = this.wet = 0
+    this.y = this.vy = this.vx = this.vz = this.spin = this.steer = this.wet = this.damage = 0
   }
 
   private fall(dt: number, world: Collision) {
@@ -46,13 +62,21 @@ export class Vehicle {
 
   /** Speed along the nose in m/s, negative when reversing. */
   get speed() { return this.vx * Math.sin(this.heading) + this.vz * Math.cos(this.heading) }
+  private knock(v: number) {
+    this.impact = Math.max(this.impact, v)
+    this.jolt = Math.max(this.jolt, v)
+    if (v > 4) this.damage = Math.min(1, this.damage + (v - 3) * 0.011)
+  }
+
   /** Sideways sliding in m/s. */
   get slip() { return Math.abs(-this.vx * Math.cos(this.heading) + this.vz * Math.sin(this.heading)) }
   get moving() { return this.y < 0 || Math.abs(this.vx) + Math.abs(this.vz) + Math.abs(this.spin) > 0.05 }
 
   step(dt: number, c: Controls, world: Collision) {
     if (this.y < 0 || world.overWater(this.x, this.z)) return this.fall(dt, world)
-    const H = HANDLING
+    const s = STATS[this.kind], t = this.tune, tired = 1 - this.damage * 0.55
+    const H = { ...HANDLING, accel: HANDLING.accel * s.accel * (1 + t.engine * 0.14) * tired, topSpeed: Math.min(48, HANDLING.topSpeed * s.top * (1 + t.engine * 0.05)) * tired,
+      brake: HANDLING.brake * (1 + t.brakes * 0.16), grip: HANDLING.grip * s.grip * (1 + t.tyres * 0.18) }
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading)
     let along = this.vx * fx + this.vz * fz
     let side = -this.vx * fz + this.vz * fx // positive to the right
@@ -94,7 +118,7 @@ export class Vehicle {
       this.heading += ((d.x * fz - d.z * fx) / end) * 0.4
       const nx = d.x / len, nz = d.z / len
       const into = this.vx * nx + this.vz * nz
-      this.impact = Math.max(this.impact, -into)
+      this.knock(-into)
       if (into < 0) { this.vx -= nx * into * 1.2; this.vz -= nz * into * 1.2 }
     }
   }
@@ -113,7 +137,8 @@ export class Vehicle {
       o.x += nx * gap; o.z += nz * gap
       const hit = (this.vx - o.vx) * nx + (this.vz - o.vz) * nz
       if (hit <= 0) continue
-      this.impact = Math.max(this.impact, hit)
+      this.knock(hit)
+      o.knock(hit * 0.8)
       this.vx -= nx * hit * 0.6; this.vz -= nz * hit * 0.6
       o.vx += nx * hit * 0.6; o.vz += nz * hit * 0.6
       o.spin += (nx * Math.cos(o.heading) - nz * Math.sin(o.heading)) * Math.sign(b) * hit * 0.12

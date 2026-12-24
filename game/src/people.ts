@@ -4,7 +4,7 @@ import { WATER_Y } from './collision'
 
 export interface Look { shirt: number; trousers: number; skin: number; hair: number; long: boolean; size: number }
 /** What is needed to draw someone. flat: 0 upright, 1 swimming. down: 0 standing, 1 lying on the ground. */
-export interface Figure { x: number; y: number; z: number; heading: number; pace: number; stride: number; flat: number; down: number; look: Look }
+export interface Figure { x: number; y: number; z: number; heading: number; pace: number; stride: number; flat: number; down: number; look: Look; wave?: number }
 
 const SKIN = [0xf0c8a4, 0xe0ac84, 0xc98d64, 0x9a6544, 0x6b4430], HAIR = [0x1d1512, 0x3a2618, 0x6b4526, 0x9c7440, 0x8d8a86]
 const SHIRT = [0xf3efe4, 0xc44536, 0x2f5d8a, 0xe2a63b, 0x3f7a5a, 0x7a4f79, 0x2b2d33, 0xd98c8c, 0x8fb7c9, 0xb8bf6a], TROUSERS = [0x2f4a66, 0x24262b, 0x8a7458, 0x5b5f66, 0xc9bca0, 0x44523f]
@@ -59,8 +59,9 @@ export class Crowd {
         b.makeRotationX(knee).setPosition(0, KNEE - HIP + 0.015, 0).premultiply(a)
         this.shin.add(b, trousers)
         const swim = -((p.stride * 1.6 + side * Math.PI) % (Math.PI * 2))
-        const arm = s(ph) * amp * 0.85 * (1 - f) + swim * f
-        a.makeRotationFromEuler(e.set(arm, 0, x * (0.09 + back * 1.1), 'XYZ')).setPosition(0.2 * x, NECK - 0.06, 0).premultiply(root)
+        const hail = p.wave && side ? p.wave : 0
+        const arm = s(ph) * amp * 0.85 * (1 - f) + swim * f - hail * 2.75
+        a.makeRotationFromEuler(e.set(arm, 0, x * (0.09 + back * 1.1) + hail * s(performance.now() / 130) * 0.3, 'XYZ')).setPosition(0.2 * x, NECK - 0.06, 0).premultiply(root)
         e.order = 'YXZ'
         this.upper.add(a, shirt)
         t.makeRotationX((-0.18 - run * 1.25 - amp * 0.25) * (1 - f)).setPosition(0, -0.25, 0).premultiply(a)

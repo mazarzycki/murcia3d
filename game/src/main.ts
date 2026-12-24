@@ -5,7 +5,14 @@ import { buildCity } from './cityMesh'
 import { Collision, RIVER, STREET, WATER_Y } from './collision'
 import { Input } from './input'
 import { Minimap, streetAt } from './minimap'
-import { CarFleet, KINDS, TAXI } from './carModels'
+import { CarFleet, STREET_KINDS, TAXI } from './carModels'
+import { asPlaces, cards, DISHES, isChristmas, spots } from './murcia'
+import { POLICE, Police } from './police'
+import { Copies, tinted } from './shapes'
+import { Signals } from './signals'
+import { Beacons, furniture } from './street'
+import { Taxi } from './taxi'
+import { euro, Wallet } from './wallet'
 import { keepOut, Pedestrians } from './pedestrians'
 import { Crowd, HERO } from './people'
 import { sky, SUN } from './sky'
@@ -13,7 +20,7 @@ import { Traffic } from './traffic'
 import { Navigation, type Route } from './navigation'
 import { Sound, surfaceAt, surroundings } from './sound'
 import { Splash } from './splash'
-import { IDLE, Vehicle } from './vehicle'
+import { IDLE, STATS, Vehicle } from './vehicle'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const STEP = 1 / 60, SAVE = 'murcia-open-world', PARKED = 130
@@ -45,27 +52,34 @@ async function start() {
   sun.shadow.bias = -0.0006
   sun.shadow.normalBias = 0.06
   const scenery = buildCity(city, heaven.reflections)
-  scene.add(sun, sun.target, scenery.group)
+  const roads = new Navigation(city), dice = seeded(Date.now() & 0xffff)
+  scene.add(sun, sun.target, scenery.group, furniture(city, roads, world, isChristmas(new Date())))
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700)
 
   // ---- state
   const player = { x: city.spawn[0], y: 0, z: city.spawn[1], heading: city.spawn[2], pace: 0, stride: 0, vy: 0, flat: 0, down: 0, look: HERO }
   let driving: Vehicle | null = null
   let yaw = player.heading, pitch = -0.2, lookIdle = 9, running = false
-  const cars = parkCars(city, world)
+  const cars = parkCars(city, world, roads)
   const fleet = new CarFleet(scene, heaven.reflections), crowd = new Crowd(scene, 100)
   const splash = new Splash(scene)
-  const roads = new Navigation(city), dice = seeded(Date.now() & 0xffff)
+  const signals = new Signals(roads, city)
   const traffic = new Traffic(roads, world, cars, dice, () => {
-    const kind = dice() < 0.12 ? TAXI : Math.floor(dice() * TAXI)
-    return { kind, colour: kind === TAXI ? 0xf4f3ef : PAINT[Math.floor(dice() * PAINT.length)] }
-  })
+    const d = dice(), kind = d < 0.06 ? POLICE : d < 0.18 ? TAXI : d < 0.21 ? 6 : d < 0.25 ? 7 : Math.floor(dice() * STREET_KINDS)
+    return { kind, colour: kind === TAXI || kind === POLICE ? 0xf4f3ef : PAINT[Math.floor(dice() * PAINT.length)] }
+  }, signals)
   const walkers = new Pedestrians(roads, world, dice, 0)
   /** True if the player cannot see this spot, so things may appear there. */
   const hidden = (x: number, z: number) => {
     const dx = x - camera.position.x, dz = z - camera.position.z, ahead = dx * Math.sin(yaw) + dz * Math.cos(yaw)
     return ahead < 0.35 * Math.hypot(dx, dz) || world.clear(camera.position, { x, z }, 2.5) < 1
   }
+  const wallet = new Wallet(`${SAVE}-progress`), police = new Police(roads, world, cars, traffic), taxi = new Taxi(roads, world, city, wallet, dice)
+  const postcards = cards(city, roads), places = spots(city, roads), beacons = new Beacons(scene)
+  city.places.push(...asPlaces(places))
+  const smoke = new Copies(scene, tinted(new THREE.IcosahedronGeometry(0.3, 1), '#77736e'), new THREE.MeshBasicMaterial({ color: '#8b8680', transparent: true, opacity: 0.45, depthWrite: false }), 40, false)
+  const puffs: { x: number; y: number; z: number; age: number }[] = []
+  let energy = 0, toastTime = 0
   let goal: Goal | null = null, route: Route | null = null, notice = '', noticeTime = 0
   restore()
 
@@ -86,6 +100,7 @@ async function start() {
   $('pause').onclick = pause
   $('reset').onclick = () => {
     driving = null
+    police.clear(true)
     ;[player.x, player.z, player.heading] = city.spawn
     yaw = player.heading
     player.y = player.vy = player.pace = 0
@@ -94,7 +109,7 @@ async function start() {
   $('credits').textContent = city.attribution.join(' · ')
   $('note').textContent = city.sample
     ? 'Test city with invented streets. The real centre of Murcia replaces it when the map data is built.'
-    : 'The real streets of central Murcia. Walk around, take a car and drive.'
+    : 'The real streets of central Murcia. Drive a taxi, dodge the police and get to know the city.'
   $<HTMLButtonElement>('play').disabled = false
 
   function openMap() {
@@ -119,13 +134,192 @@ async function start() {
   }
   function plan() {
     if (!goal) return
+    const job = goal === taxi.target
     const at = driving ?? player
     route = roads.route(at, goal, !!driving) ?? roads.route(at, goal, false)
+    if (job) return
     if (Math.hypot(at.x - goal.x, at.z - goal.z) < 15 || (route && route.metres < 15)) {
       notice = `You have arrived: ${goal.name}`
       sound?.arrive()
       noticeTime = 5
       goal = route = null
+    }
+  }
+
+  // ---- work, police and money
+  function toast(title: string, text: string, time = 7) {
+    const [b, t] = $('toast').children
+    b.textContent = title
+    t.textContent = text
+    $('toast').hidden = false
+    toastTime = time
+  }
+  taxi.say = say
+  taxi.onTarget = t => { goal = t; route = null; planWait = 0 }
+  taxi.onPaid = b => {
+    sound?.coins()
+    toast(`+${euro(b.fare + b.tip)}`, b.tip ? `Fare ${euro(b.fare)}, tip ${euro(b.tip)}. ${b.tip > b.fare * 0.7 ? '“Great ride!”' : '“Thank you, bye!”'}` : `Fare ${euro(b.fare)}, no tip this time.`, 4)
+  }
+  taxi.onShiftEnd = (earned, rides) => { if (rides) toast('Shift finished', `${rides} ${rides === 1 ? 'ride' : 'rides'}, ${euro(earned)} earned. Best shift: ${euro(wallet.p.best)}.`) }
+  signals.onRed = () => {
+    taxi.complain('“Hey, that was red!”', 0.15)
+    if (driving && driving.kind !== POLICE && police.witness(driving)) { police.crime(12); say('The police saw you run a red light') }
+  }
+  police.onStars = (now, before) => {
+    if (now > before) say(now === 1 ? 'The police are looking for you' : now === 2 ? 'More police are coming' : 'Every patrol is after you')
+    else if (!now) say('You lost the police')
+  }
+  police.onArrest = level => {
+    const fine = Math.min(wallet.p.money, 30 * level * level + 20)
+    wallet.earn(-fine)
+    taxi.stop()
+    police.clear(true)
+    noticeTime = 0
+    if (driving) driving.vx = driving.vz = 0
+    if (driving && driving.owned < 0 && driving !== cars[0]) driving.recover()
+    driving = null
+    const s = roads.spot(city.police.length ? { x: city.police[0], z: city.police[1] } : { x: city.spawn[0], z: city.spawn[1] }, false)
+    Object.assign(player, { x: s.x, z: s.z, y: 0, vy: 0, pace: 0 })
+    world.push(player, 0.35)
+    sound?.no()
+    toast('Arrested', `You paid a fine of ${euro(fine)} and walk out of the police headquarters.`)
+  }
+  function lawAndOrder() {
+    if (!driving) return
+    if (driving.jolt > 5) {
+      taxi.complain('“Careful!”', Math.min(0.4, driving.jolt * 0.025))
+      const other = cars.find(c => c !== driving && Math.hypot(c.x - driving!.x, c.z - driving!.z) < 5.5)
+      if (other && (other.kind === POLICE || traffic.has(other))) police.crime(other.kind === POLICE ? 14 : 5)
+    }
+    driving.jolt = 0
+  }
+
+  // ---- garage, food and album
+  type Row = { title: string; text: string; button?: string; off?: boolean; act?: () => void; colours?: number[]; pick?: (c: number) => void }
+  let refresh = () => {}
+  function openPanel(title: string, rows: () => Row[]) {
+    running = false
+    hear(false)
+    $('hud').hidden = true
+    $('panel').hidden = false
+    $('panel').querySelector('h2')!.textContent = title
+    refresh = () => {
+      $('cash').textContent = euro(wallet.p.money)
+      $('rows').replaceChildren(...rows().map(o => {
+        const li = document.createElement('li'), p = document.createElement('p'), b = document.createElement('b')
+        b.textContent = o.title
+        p.append(b, o.text)
+        li.append(p)
+        if (o.button) {
+          const k = document.createElement('button')
+          k.textContent = o.button
+          k.disabled = !!o.off
+          k.onclick = () => { o.act?.(); refresh() }
+          li.append(k)
+        }
+        if (o.colours) {
+          const box = document.createElement('div')
+          box.id = 'swatches'
+          for (const c of o.colours) {
+            const k = document.createElement('button')
+            k.style.background = `#${c.toString(16).padStart(6, '0')}`
+            k.ariaLabel = 'Colour'
+            k.disabled = !!o.off
+            k.onclick = () => { o.pick?.(c); refresh() }
+            box.append(k)
+          }
+          li.append(box)
+        }
+        return li
+      }))
+    }
+    refresh()
+  }
+  let backToMenu = false
+  function closePanel() {
+    $('panel').hidden = true
+    if (backToMenu) { backToMenu = false; $('menu').hidden = false } else play()
+  }
+  $('closepanel').onclick = closePanel
+
+  /** Brings one of the player's own cars to this spot. */
+  function deliver(i: number, at: { x: number; z: number }) {
+    const o = wallet.p.cars[i], s = roads.spot(at, true)
+    let c = cars.find(q => q.owned === i)
+    if (!c) { c = new Vehicle(0, 0, 0, o.colour, o.kind); c.owned = i; c.tune = o.tune; cars.push(c) }
+    Object.assign(c, { x: s.x, z: s.z, heading: s.heading, y: 0, vx: 0, vz: 0, wet: 0, damage: o.damage })
+    c.home = [s.x, s.z, s.heading]
+    return c
+  }
+  function garage(at: { x: number; z: number; name: string }) {
+    const buy = (price: number, then: () => void) => () => { if (wallet.pay(price)) { sound?.coins(); then(); wallet.save() } }
+    openPanel(at.name, () => {
+      const c = driving, rows: Row[] = [], mine = c && c.owned >= 0 ? wallet.p.cars[c.owned] : null
+      if (c) {
+        const cost = Math.ceil(c.damage * 60)
+        rows.push({ title: 'Repair', text: cost ? `${STATS[c.kind].name}, ${Math.round(c.damage * 100)}% damaged` : 'Nothing to repair', button: euro(cost), off: !cost || wallet.p.money < cost, act: buy(cost, () => { c.damage = 0; if (mine) mine.damage = 0 }) })
+        rows.push({ title: `New paint, ${euro(20)}`, text: 'The police will not recognise you, unless they are watching.', off: wallet.p.money < 20, colours: [0xc8372d, 0x2f5d8a, 0xe0a526, 0x3f6b5a, 0x1f2124, 0xf4f3ef],
+          pick: k => buy(20, () => { c.colour = k; if (mine) mine.colour = k; if (police.stars && !police.witness(c, 80)) police.clear() })() })
+        if (mine) for (const [key, name, base] of [['engine', 'Engine', 80], ['brakes', 'Brakes', 50], ['tyres', 'Tyres', 60]] as const) {
+          const level = mine.tune[key], price = base * (level + 1)
+          rows.push({ title: `${name}, level ${level} of 3`, text: { engine: 'Faster acceleration, higher top speed', brakes: 'Shorter braking distance', tyres: 'More grip in corners' }[key], button: level < 3 ? euro(price) : 'Full', off: level >= 3 || wallet.p.money < price, act: buy(price, () => { mine.tune[key]++ }) })
+        } else rows.push({ title: 'Upgrades', text: 'Only for your own cars.' })
+      } else rows.push({ title: 'Repairs and paint', text: 'Drive a car into the light to use them.' })
+      wallet.p.cars.forEach((o, i) => rows.push({ title: `Your ${STATS[o.kind].name.toLowerCase()}`, text: driving?.owned === i ? 'You are driving it' : 'Have it brought here', button: 'Bring', off: driving?.owned === i, act: () => { deliver(i, at); closePanel(); say('Your car is outside') } }))
+      for (const k of [7, 0, 3, 1, 2, TAXI, 6]) {
+        if (wallet.p.cars.some(o => o.kind === k)) continue
+        const t = STATS[k]
+        rows.push({ title: `Buy: ${t.name}`, text: k === TAXI ? 'Passengers tip 20% more in your own taxi' : k === 6 ? 'The fastest car in Murcia' : k === 7 ? 'Slow, cheap and charming' : 'Yours to upgrade', button: euro(t.price), off: wallet.p.money < t.price,
+          act: buy(t.price, () => { wallet.p.cars.push({ kind: k, colour: k === TAXI ? 0xf4f3ef : 0x2f5d8a, tune: { engine: 0, brakes: 0, tyres: 0 }, damage: 0 }); deliver(wallet.p.cars.length - 1, at) }) })
+      }
+      return rows
+    })
+  }
+  function eat(at: { name: string }) {
+    openPanel(at.name, () => DISHES.map(d => ({
+      title: `${d.name}${wallet.p.dishes.includes(d.id) ? ' ✓' : ''}`, text: d.about, button: euro(d.price), off: wallet.p.money < d.price,
+      act: () => { if (!wallet.pay(d.price)) return; energy = 120; if (!wallet.p.dishes.includes(d.id)) wallet.p.dishes.push(d.id); wallet.save(); closePanel(); finish() || toast(`¡Qué rico!`, 'Full of energy: you run faster for two minutes.', 4) },
+    })))
+  }
+  function finish() {
+    if (wallet.p.done || wallet.p.cards.length < postcards.length || wallet.p.dishes.length < DISHES.length) return false
+    wallet.p.done = true
+    wallet.earn(300)
+    toast('Album complete!', `You know Murcia like a local. Here is ${euro(300)}.`, 10)
+    return true
+  }
+  $('album').onclick = () => {
+    backToMenu = true
+    $('menu').hidden = true
+    openPanel('Album', () => [
+      { title: `${wallet.p.cards.length} of ${postcards.length} postcards, ${wallet.p.dishes.length} of ${DISHES.length} dishes`, text: `${wallet.p.rides} taxi rides, best shift ${euro(wallet.p.best)}` },
+      ...postcards.map(c => (wallet.p.cards.includes(c.id) ? { title: c.id, text: c.fact } : { title: 'Not found yet', text: `Look for a green light near ${streetAt(city, c.x, c.z) || 'a sight'}` })),
+      ...DISHES.map(d => (wallet.p.dishes.includes(d.id) ? { title: d.name, text: d.about } : { title: 'Not tasted yet', text: 'Try the bars on the map' })),
+    ])
+  }
+  /** What the extra button does here, if anything. */
+  function chance(): { label: string; go: () => void } | null {
+    const at = driving ?? player
+    if (at.y < 0) return null
+    for (const p of places) {
+      const d = Math.hypot(p.x - at.x, p.z - at.z)
+      if (p.kind === 'food' && !driving && d < 4) return { label: 'Eat something', go: () => eat(p) }
+      if (p.kind === 'garage' && d < (driving ? 7 : 5) && (!driving || Math.abs(driving.speed) < 2)) return { label: 'Open garage', go: () => garage(p) }
+    }
+    if (driving?.kind === TAXI && taxi.state === 'off') return { label: 'Start work', go: () => { taxi.start(driving!); say('Pick up your passenger') } }
+    if (driving && (taxi.state === 'pickup' || taxi.state === 'leaving')) return { label: 'Stop work', go: () => taxi.stop() }
+    return null
+  }
+  const act = () => { if (running) chance()?.go() }
+  $('act').onclick = input.onAct = act
+  function collect() {
+    const at = driving ?? player
+    for (const c of postcards) {
+      if (wallet.p.cards.includes(c.id) || Math.hypot(c.x - at.x, c.z - at.z) > (driving ? 6 : 3)) continue
+      wallet.p.cards.push(c.id)
+      wallet.earn(15)
+      sound?.arrive()
+      finish() || toast(`${c.id} (${wallet.p.cards.length} of ${postcards.length}), +${euro(15)}`, c.fact, 10)
     }
   }
 
@@ -156,7 +350,12 @@ async function start() {
     try { localStorage.setItem(`${SAVE}-sound`, soundOn ? 'on' : 'off') } catch { /* not remembered */ }
   }
   traffic.onHonk = c => sound?.horn(c, 0.3 + dice() * 0.3, 0.86 + ((c.colour * 7) % 9) * 0.035)
-  walkers.onFall = p => sound?.thud(p)
+  walkers.onFall = (p, c) => {
+    sound?.thud(p)
+    if (c !== driving) return
+    police.crime(24)
+    taxi.complain('“¡Madre mía! Let me out!”', 0.5)
+  }
   input.onHorn = () => {
     if (!running || !driving) return
     sound?.horn(null)
@@ -170,8 +369,9 @@ async function start() {
     sound.update({
       x: at.x, z: at.z, yaw, ...place,
       car: driving && driving.y > -1 ? { speed: driving.speed, throttle: input.gas ? 1 : 0, slip: driving.slip } : null,
-      traffic: cars.filter(c => c !== driving && Math.abs(c.speed) > 0.3 || traffic.has(c)).map(c => ({ id: c, x: c.x, z: c.z, speed: c.speed })),
+      traffic: cars.filter(c => c !== driving && (Math.abs(c.speed) > 0.3 || traffic.has(c))).map(c => ({ id: c, x: c.x, z: c.z, speed: c.speed })),
       people: walkers.list.filter(p => Math.abs(p.x - at.x) < 28 && Math.abs(p.z - at.z) < 28).length,
+      siren: police.chasing.map(u => u.car).sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0] ?? null,
     }, dt)
   }
 
@@ -218,7 +418,9 @@ async function start() {
     try {
       if (player.y < 0 || (driving && driving.y < 0)) return // keep the last save on dry land
       const at = driving ?? player
-      localStorage.setItem(SAVE, JSON.stringify({ v: 1, sample: city.sample, x: at.x, z: at.z, heading: at.heading, driving: !!driving }))
+      localStorage.setItem(SAVE, JSON.stringify({ v: 1, sample: city.sample, x: at.x, z: at.z, heading: at.heading, driving: !!driving, kind: driving?.kind, colour: driving?.colour, owned: driving?.owned }))
+      for (const c of cars) if (c.owned >= 0 && wallet.p.cars[c.owned]) wallet.p.cars[c.owned].damage = c.damage
+      wallet.save()
     } catch { /* private browsing: play without saving */ }
   }
   function restore() {
@@ -228,7 +430,9 @@ async function start() {
       if (!world.isFree(s.x, s.z, 0.4)) return
       player.x = s.x; player.z = s.z; player.heading = yaw = s.heading
       if (s.driving) {
-        const c = cars[0]
+        const o = wallet.p.cars[s.owned]
+        const c = o ? new Vehicle(0, 0, 0, o.colour, o.kind) : cars[0]
+        if (o) { c.owned = s.owned; c.tune = o.tune; c.damage = o.damage; cars.push(c) } else if (STATS[s.kind] && s.kind !== POLICE) { c.kind = s.kind; c.colour = s.colour ?? c.colour }
         c.x = s.x; c.z = s.z; c.heading = s.heading
         driving = c
       }
@@ -260,10 +464,16 @@ async function start() {
     } else {
       driving = nearestCar()
       if (driving) sound?.door()
-      if (driving && traffic.has(driving)) {
+      if (!driving) return
+      const cop = driving.kind === POLICE
+      if (traffic.has(driving) || police.has(driving)) { // someone was in it
         traffic.release(driving)
+        police.release(driving)
         traffic.resize(QUALITY[quality].traffic)
-        say('Thanks for the lift!')
+        police.crime(cop ? 45 : 25)
+      } else if (driving.owned < 0 && driving.kind !== TAXI && police.witness(driving)) {
+        police.crime(15)
+        say('The police saw you take that car')
       }
     }
   }
@@ -284,7 +494,7 @@ async function start() {
     } else {
       const size = Math.min(1, Math.hypot(input.moveX, input.moveY))
       const inRiver = player.y < 0 || world.overWater(player.x, player.z), swims = player.y <= AFLOAT + 0.05
-      const target = size > 0.12 ? size * (swims ? (input.run ? 3.4 : 2) : input.run ? 7.2 : 3) : 0
+      const target = size > 0.12 ? size * (swims ? (input.run ? 3.4 : 2) : input.run ? (energy > 0 ? 9 : 7.2) : 3) : 0
       player.pace += (target - player.pace) * (swims ? 0.05 : inRiver ? 0.01 : 0.18)
       if (inRiver && !swims) {
         const before = player.y
@@ -309,9 +519,16 @@ async function start() {
         sound?.step(swims ? 'water' : surfaceAt(city, player.x, player.z), player.pace)
     }
     const me = driving ?? player
-    traffic.step(STEP, me, driving ? walkers.list : [...walkers.list, player], hidden)
+    energy -= STEP
+    signals.step(STEP, driving)
+    traffic.guest = driving
+    const people = [...walkers.list, ...police.units.flatMap(u => u.officer ?? []), ...(taxi.visible ? [taxi.visible] : [])]
+    traffic.step(STEP, me, driving ? people : [...people, player], hidden)
+    lawAndOrder()
+    police.step(STEP, me, driving, hidden)
+    taxi.step(STEP, driving?.kind === TAXI ? driving : null, me)
     walkers.step(STEP, me, !driving && player.y === 0, cars, hidden)
-    const led = new Set(traffic.pilots.map(p => p.car))
+    const led = new Set([...traffic.pilots, ...police.units].map(p => p.car))
     for (const c of cars) if (c !== driving && c.moving && !led.has(c)) {
       c.step(STEP, IDLE, world)
       if (c.wet > 9) c.recover()
@@ -372,11 +589,24 @@ async function start() {
     }
     const reach = QUALITY[quality].detail
     for (const n of scenery.near) n.mesh.visible = Math.abs(n.x - eye.x) < reach + 50 && Math.abs(n.z - eye.z) < reach + 50
-    fleet.draw(cars, eye, dt)
+    fleet.draw(cars, eye, dt, c => police.has(c) && !!police.stars)
+    signals.draw(scene, eye)
+    if (driving && driving.damage > 0.45 && Math.random() < dt * 14 * driving.damage) puffs.push({ x: driving.x + Math.sin(driving.heading) * 1.6, y: 0.9 + driving.y, z: driving.z + Math.cos(driving.heading) * 1.6, age: 0 })
+    smoke.begin()
+    const pm = new THREE.Matrix4()
+    for (const p of puffs) { p.age += dt; p.y += dt * 1.3; const k = 0.5 + p.age * 1.7; smoke.add(pm.makeScale(k, k, k).setPosition(p.x, p.y, p.z)) }
+    while (puffs.length && puffs[0].age > 1.8) puffs.shift()
+    smoke.end()
+    const marks = [
+      ...postcards.filter(c => !wallet.p.cards.includes(c.id)).map(c => ({ x: c.x, z: c.z, colour: '#39d07a', size: 1.3 })),
+      ...places.map(p => ({ x: p.x, z: p.z, colour: p.kind === 'garage' ? '#3aa0ff' : '#ff9d3a', size: p.kind === 'garage' ? 2.6 : 1.6 })),
+    ]
+    if (taxi.target) marks.push({ x: taxi.target.x, z: taxi.target.z, colour: taxi.state === 'ride' ? '#b05cff' : '#ffd94d', size: 3 })
+    beacons.draw(marks, eye, now / 1000)
     const sway = player.y <= AFLOAT + 0.05 ? Math.sin(now / 500) * 0.05 : 0
     figures.length = 0
     if (!driving) figures.push({ ...player, y: player.y + sway })
-    crowd.draw([...figures, ...walkers.list], eye)
+    crowd.draw([...figures, ...(taxi.visible ? [taxi.visible] : []), ...police.units.flatMap(u => u.officer ?? []), ...walkers.list], eye)
     splash.update(dt)
     renderer.render(scene, camera)
   }
@@ -385,13 +615,21 @@ async function start() {
   let hudWait = 0, planWait = 0
   function hud(dt: number) {
     noticeTime -= dt
+    if ((toastTime -= dt) < 0) $('toast').hidden = true
     if ((planWait -= dt) < 0) { planWait = 1; plan() }
     if ((hudWait -= dt) > 0) return
     hudWait = 0.08
+    collect()
     const at = driving ?? player
     map.draw(at.x, at.z, yaw, at.heading, cars, goal, route)
     $('street').textContent = at.y < 0 ? 'Río Segura' : streetAt(city, at.x, at.z)
-    $('goal').textContent = noticeTime > 0 ? notice : goal && route ? `${goal.name}, ${metres(route.metres)}` : ''
+    $('goal').textContent = noticeTime > 0 ? notice : goal && route ? `${goal.name}, ${metres(route.metres)}${taxi.state === 'ride' ? `, ${taxi.left > 0 ? `${Math.floor(taxi.left / 60)}:${String(Math.floor(taxi.left % 60)).padStart(2, '0')}` : 'late'}` : ''}` : ''
+    $('money').textContent = euro(wallet.p.money)
+    $('stars').textContent = police.stars ? '★'.repeat(police.stars) + '☆'.repeat(3 - police.stars) : ''
+    $('stars').classList.toggle('alarm', police.stars > 0 && Math.floor(now / 350) % 2 === 0)
+    const offer = chance()
+    $('act').hidden = !offer
+    if (offer) $('act').textContent = offer.label
     $('speed').hidden = $('gas').hidden = $('brake').hidden = $('horn').hidden = !driving
     $('run').hidden = !!driving
     if (driving) $('speed').firstElementChild!.textContent = String(Math.round(Math.abs(driving.speed) * 3.6))
@@ -437,15 +675,16 @@ async function start() {
   }
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, set pitch(v: number) { pitch = v },
+    sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); renderer.render(scene, camera) },
     show: (dt = 0.016) => { input.read(); moveCamera(dt); hudWait = 0; hud(dt); draw(dt) } } })
   requestAnimationFrame(frame)
 }
 
 /** Parks cars along the kerb, the same way every time. The first is close to the start. */
-function parkCars(city: City, world: Collision) {
+function parkCars(city: City, world: Collision, roads: Navigation) {
   const rnd = seeded(11), cars: Vehicle[] = [], spots: [number, number, number][] = []
   for (const r of city.roads) {
     if (!r.c || r.w < 5) continue
@@ -463,10 +702,17 @@ function parkCars(city: City, world: Collision) {
   const add = ([x, z, h]: [number, number, number]) => {
     const ok = !world.onBridge(x, z) && [1.15, -1.15].every(e => world.isFree(x + Math.sin(h) * e, z + Math.cos(h) * e, 1.05)) &&
       cars.every(c => Math.hypot(c.x - x, c.z - z) > 7) && gap([x, z, h]) > 4
-    if (ok) cars.push(new Vehicle(x, z, h, PAINT[cars.length % PAINT.length], cars.length ? Math.floor(rnd() * (KINDS - 1)) : 0))
+    if (ok) cars.push(new Vehicle(x, z, h, PAINT[cars.length % PAINT.length], cars.length ? (rnd() < 0.05 ? 6 : rnd() < 0.08 ? 7 : Math.floor(rnd() * STREET_KINDS)) : TAXI))
     return ok
   }
   first.some(add)
+  cars.forEach(c => { c.colour = 0xf4f3ef }) // the first car is a taxi, so work is close by
+  for (const [x, z] of city.street.taxis) { // taxis wait at the real ranks
+    const s = roads.spot({ x, z }, true), o = s.w / 2 + 0.3, before = cars.length
+    for (const d of [-4, 4]) if (add([s.x + Math.sin(s.heading) * d - Math.cos(s.heading) * o, s.z + Math.cos(s.heading) * d + Math.sin(s.heading) * o, s.heading]))
+      cars[cars.length - 1].kind = TAXI
+    cars.slice(before).forEach(c => { c.colour = 0xf4f3ef })
+  }
   for (const s of spots) { if (cars.length >= PARKED) break; add(s) }
   if (!cars.length) cars.push(new Vehicle(city.spawn[0], city.spawn[1], 0, PAINT[0]))
   return cars

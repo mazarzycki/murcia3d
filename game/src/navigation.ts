@@ -3,7 +3,7 @@ import type { Vec } from './collision'
 
 export interface Route { points: Vec[]; metres: number }
 /** car = cars may drive this way. road = it is a car street. one = one-way street. */
-export interface Edge { n: number; d: number; car: boolean; road: boolean; one: boolean; w: number }
+export interface Edge { n: number; d: number; car: boolean; road: boolean; one: boolean; w: number; ring: boolean }
 interface Node extends Vec { to: Edge[] }
 
 /** The street network. Cars follow one-way streets, people on foot do not have to. */
@@ -25,7 +25,7 @@ export class Navigation {
       const a = id(r.p[i], r.p[i + 1]), b = id(r.p[i + 2], r.p[i + 3]), car = !!r.c
       if (a === b) continue
       const d = Math.hypot(this.nodes[a].x - this.nodes[b].x, this.nodes[a].z - this.nodes[b].z)
-      const there = car && r.o !== -1, back = car && r.o !== 1, more = { d, road: car, one: !!r.o, w: r.w }
+      const there = car && r.o !== -1, back = car && r.o !== 1, more = { d, road: car, one: !!r.o, w: r.w, ring: !!r.j }
       this.nodes[a].to.push({ n: b, car: there, ...more })
       this.nodes[b].to.push({ n: a, car: back, ...more })
       this.edges.push({ a, b, there, back })
@@ -51,6 +51,17 @@ export class Navigation {
       if (both.size > best.size) best = both
     }
     return best
+  }
+
+  /** Junctions: how many different car streets meet at a point. */
+  arms(n: number) { return this.nodes[n].to.filter(e => e.road).length }
+
+  /** The nearest spot on the network, for cars or people. */
+  spot(p: Vec, cars: boolean): Vec & { heading: number; w: number } {
+    const c = this.closest(p, cars)
+    if (!c) return { ...p, heading: 0, w: 5 }
+    const [a, b] = c.there ? [this.nodes[c.a], this.nodes[c.b]] : [this.nodes[c.b], this.nodes[c.a]]
+    return { x: c.x, z: c.z, heading: Math.atan2(b.x - a.x, b.z - a.z), w: this.nodes[c.a].to.find(e => e.n === c.b)?.w ?? 5 }
   }
 
   private closest(p: Vec, cars: boolean) {
