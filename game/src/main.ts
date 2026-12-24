@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { BigMap, type Goal } from './bigmap'
 import { count } from './count'
-import { Interiors, type Room } from './interiors'
+import { doorSign, Interiors, type Room } from './interiors'
 import { follow } from './follow'
 import { loadMaterials } from './materials'
 import { loadCity, seeded, type City } from './city'
@@ -109,6 +109,12 @@ async function start() {
   const story = new Story(roads, world, cars, wallet)
   city.places.push({ n: 'Lola', x: Math.round(story.home.x), z: Math.round(story.home.z), k: 1, shop: true })
   const interiors = new Interiors(scene, city, world, roads, story.home)
+  const signs = interiors.rooms.map(q => {
+    const s = doorSign(tr(q.id), tr('Go inside'))
+    s.position.set(q.door.x - Math.sin(q.door.heading) * 1.7, 3.3, q.door.z - Math.cos(q.door.heading) * 1.7)
+    scene.add(s)
+    return s
+  })
   const indoorSun = new THREE.DirectionalLight('#ffe9c8', 0) // always there, so entering a house needs no new shaders
   indoorSun.position.set(0.5, 1, 0.65)
   scene.add(indoorSun)
@@ -536,7 +542,7 @@ async function start() {
       { title: 'Races and deliveries', text: `${wallet.p.deliveries} orders delivered` },
       ...(ground ? [{ title: 'Penalties at La Condomina', text: wallet.p.penalties ? `Best: ${wallet.p.penalties} of ${SHOTS}` : 'Not tried yet' }] : []),
       ...courses.map(t => ({ title: `Race: ${t.id}`, text: wallet.p.races[t.id] ? `${medalName[medal(t, wallet.p.races[t.id])]}, ${secs(wallet.p.races[t.id])} s` : 'Not raced yet' })),
-      { title: `${wallet.p.rooms.length} of ${interiors.rooms.length} buildings visited`, text: 'Look for the small light in front of the door.' },
+      { title: `${wallet.p.rooms.length} of ${interiors.rooms.length} buildings visited`, text: 'Look for the blue sign above the door.' },
       ...interiors.rooms.filter(q => wallet.p.rooms.includes(q.id)).map(q => ({ title: q.id, text: q.fact })),
       ...postcards.map(c => (wallet.p.cards.includes(c.id) ? { title: c.id, text: c.fact } : { title: 'Not found yet', text: `Look for a green light near ${streetAt(city, c.x, c.z) || 'a sight'}` })),
       ...DISHES.map(d => (wallet.p.dishes.includes(d.id) ? { title: d.name, text: d.about } : { title: 'Not tasted yet', text: 'Try the bars on the map' })),
@@ -939,7 +945,13 @@ async function start() {
     if (race.track) race.track.gates.slice(race.gate, race.gate + 3).forEach((g, i) => marks.push({ x: g.p.x, z: g.p.z, colour: i ? '#ffb3cc' : '#ff4f8b', size: i ? g.w * 0.35 : g.w * 0.55 + 1 }))
     if (ground && !penalties.on && match.phase !== 'play') { const p = toWorld(SPOT + 1.6, 0); marks.push({ x: p.x, z: p.z, colour: '#ff5a3c', size: 1.4 }) }
     ground?.draw({ eye, time: now / 1000, full: match.full, cheer: match.cheer, ball: penalties.on ? penalties.ball : match.phase === 'play' ? match.ball : null, aim: penalties.on && penalties.stage !== 'fly' && penalties.stage !== 'rest' ? penalties.aim : null, board: match.board })
-    if (!race.running && !penalties.on) for (const q of interiors.rooms) marks.push({ x: q.door.x, z: q.door.z, colour: '#ffe2a0', size: 0.8 })
+    for (const s of signs) { // larger from afar, so they can be read across a square
+      const d = Math.hypot(s.position.x - eye.x, s.position.z - eye.z), k = Math.max(1, Math.min(2.4, d / 12))
+      s.visible = d < 110 && world.clear(at, s.position, 2.5) === 1
+      s.scale.set(2.9 * k, k, 1)
+      s.position.y = 2.8 + k * 0.5
+    }
+    if (!race.running && !penalties.on) for (const q of interiors.rooms) marks.push({ x: q.door.x, z: q.door.z, colour: '#ffe2a0', size: 1.1 })
     beacons.draw(begun ? marks : [], eye, now / 1000)
     const sway = player.y <= AFLOAT + 0.05 ? Math.sin(now / 500) * 0.05 : 0
     figures.length = 0

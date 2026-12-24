@@ -273,10 +273,29 @@ const PLANS: Plan[] = [
   { id: 'Mercado de Verónicas', fact: 'Fruit and vegetables from the huerta and fish from the coast. The stalls and their names are invented.', build: market, people: [[-11.6, -11, 1.57, { shirt: 0xf1ece2 }], [-11.6, -4, 1.57, { shirt: 0x2f6b4f }], [-11.6, 3.4, 1.57, { shirt: 0xf1ece2 }], [-11.6, 10.4, 1.57, { shirt: 0x8e2f2a }], [11.6, -11, -1.57, { shirt: 0xf1ece2 }], [11.6, -4, -1.57, { shirt: 0x5a3f6e }], [11.6, 3.4, -1.57, { shirt: 0xf1ece2 }], [11.6, 10.4, -1.57, { shirt: 0x4a6b3a }], [-7.4, -9.6, -1.5], [-7.2, 4.2, -1.7], [7.2, -3, 1.5], [7.4, 9.4, 1.6], [0.9, -6.6, -1.9], [-0.9, -7.6, 1], [2.6, 5, 2.4]] },
   { id: 'Real Casino', fact: 'The Arab patio was inspired by the Alhambra. The real one is far richer: more than 20,000 sheets of gold leaf.', build: casino, people: [[-1.2, -2.6, 0.6], [0.9, 0.3, -2.2], [4.9, -6.2, -0.5], [-5.4, 5, 2]] },
 ]
-const DOORS: Record<string, { place: string; at?: [number, number]; to?: [number, number] }> = {
-  Cathedral: { place: 'Catedral de Murcia', at: [-78, -8], to: [-40, -16] },
+/** out: metres the light stands in front of the wall, for houses with columns or a deep front. */
+const DOORS: Record<string, { place: string; at?: [number, number]; to?: [number, number]; out?: number }> = {
+  Cathedral: { place: 'Catedral de Murcia', at: [-77.4, -3.4], to: [-28.6, -18.3], out: 5 },
   'Mercado de Verónicas': { place: 'Mercado de Verónicas' },
   'Real Casino': { place: 'Real Casino de Murcia' },
+}
+
+/** A blue tile plate above the door, like the street signs of the city. */
+export function doorSign(name: string, hint: string) {
+  const c = document.createElement('canvas')
+  c.width = 512; c.height = 176
+  const g = c.getContext('2d')!
+  g.fillStyle = '#fff'; g.beginPath(); g.roundRect(0, 0, 512, 176, 18); g.fill()
+  g.fillStyle = '#1c4694'; g.beginPath(); g.roundRect(8, 8, 496, 160, 12); g.fill()
+  g.textAlign = 'center'; g.textBaseline = 'middle'
+  g.fillStyle = '#fff'; g.font = '56px "Yeseva One", Georgia, serif'; g.fillText(name, 256, 66, 464)
+  g.fillStyle = '#ffd23a'; g.font = '600 36px Rubik, sans-serif'; g.fillText(hint, 256, 130, 464)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, toneMapped: false, transparent: true, depthTest: false }))
+  s.scale.set(2.9, 1, 1)
+  s.renderOrder = 5
+  return s
 }
 
 /** Buildings you can walk into. */
@@ -309,8 +328,15 @@ export class Interiors {
   private find(id: string, city: City, world: Collision, net: Navigation) {
     const o = DOORS[id], p = city.places.find(q => q.n === o.place)
     if (!p) return null
-    if (o.at) return this.approach(world, { x: o.at[0], z: o.at[1] }, { x: o.to![0], z: o.to![1] })
-    return this.approach(world, net.spot(p, false), p)
+    if (o.at) { const d = this.approach(world, { x: o.at[0], z: o.at[1] }, { x: o.to![0], z: o.to![1] }), k = o.out ?? 0; return d && { ...d, x: d.x - Math.sin(d.heading) * k, z: d.z - Math.cos(d.heading) * k } }
+    // Beside the postcard and the bar, whose lights stand right in front of the building.
+    const s = net.spot(p, false), l = Math.hypot(p.x - s.x, p.z - s.z) || 1, sx = -(p.z - s.z) / l, sz = (p.x - s.x) / l
+    for (const k of [4, -4, 3, -3, 2.4, -2.4, 0]) {
+      if (world.clear(s, { x: s.x + sx * k, z: s.z + sz * k }, 0.5) < 1) continue // not through a wall
+      const d = this.approach(world, { x: s.x + sx * k, z: s.z + sz * k }, { x: p.x + sx * k, z: p.z + sz * k })
+      if (d && Math.hypot(d.x - s.x, d.z - s.z) < 14) return d
+    }
+    return null
   }
   /** The bar is the house behind Lola, a few steps down the street. */
   private beside(world: Collision, net: Navigation, lola: { x: number; z: number; road: Vec }) {
@@ -321,7 +347,7 @@ export class Interiors {
     }
     return null
   }
-  nearDoor(p: Vec) { return this.inside ? null : this.rooms.find(q => Math.hypot(q.door.x - p.x, q.door.z - p.z) < 2.2) ?? null }
+  nearDoor(p: Vec) { return this.inside ? null : this.rooms.find(q => Math.hypot(q.door.x - p.x, q.door.z - p.z) < 2.6) ?? null }
   atExit(p: Vec) { return !!this.inside && Math.hypot(this.inside.start.x - p.x, this.inside.start.z - p.z) < 2.4 }
   atCounter(p: Vec) { return !!this.inside?.counter && Math.hypot(this.inside.counter.x - p.x, this.inside.counter.z - p.z) < 1.9 }
   /** People look at you when you come close, and shift their weight. */

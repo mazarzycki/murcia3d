@@ -446,6 +446,9 @@ test('every open building has a door on the street, room to walk and a way out',
   for (const q of inside.rooms) {
     expect([q.id, w.isFree(q.door.x, q.door.z, 0.4), w.isFree(q.start.x, q.start.z, 0.4)]).toEqual([q.id, true, true])
     expect([q.id, inside.nearDoor(q.door)?.id]).toEqual([q.id, q.id])
+    // The door is really outside: the street can be reached from it in a straight line.
+    const near = net.spot(q.door, false)
+    expect([q.id, Math.hypot(near.x - q.door.x, near.z - q.door.z) < 30 && w.clear(near, q.door, 0.5)]).toEqual([q.id, 1])
     inside.inside = q
     expect(inside.atExit(q.start)).toBe(true)
     // From the entrance you can reach the bar, or at least ten steps, without passing through anything.
