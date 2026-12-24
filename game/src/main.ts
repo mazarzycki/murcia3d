@@ -138,7 +138,6 @@ async function start() {
   $('note').textContent = tr(city.sample
     ? 'Test city with invented streets. The real centre of Murcia replaces it when the map data is built.'
     : 'Drive a taxi, dodge the police and get to know the real streets of Murcia.')
-  $<HTMLButtonElement>('play').disabled = false
   if (wallet.p.rides || wallet.p.cards.length) $('note').textContent = tr(`You have ${euro(wallet.p.money)} and ${wallet.p.cards.length} of ${postcards.length} postcards.`)
 
   function openMap() {
@@ -926,6 +925,11 @@ async function start() {
     draw(running || !begun ? dt : 0)
     if (!manual) requestAnimationFrame(frame)
   }
+  // Prepare all graphics code first, so the first street does not stutter. Never wait longer than 5 seconds.
+  daylight.set(now24())
+  await Promise.race([renderer.compileAsync(scene, camera).catch(() => {}), new Promise(done => setTimeout(done, 5000))])
+  $<HTMLButtonElement>('play').disabled = false
+  last = now = performance.now()
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
   if (manual) Object.assign(window, { game: { story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
@@ -933,6 +937,14 @@ async function start() {
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); renderer.render(scene, camera) },
     show: (dt = 0.016) => { input.read(); moveCamera(dt); hudWait = 0; hud(dt); draw(dt) } } })
+  // Phones sometimes take the 3D view away, for example after a long time in the background.
+  view.addEventListener('webglcontextlost', e => {
+    e.preventDefault()
+    if (running) pause()
+    $('note').textContent = tr('The phone stopped the 3D view. Your progress is saved, one moment…')
+    $<HTMLButtonElement>('play').disabled = true
+  })
+  view.addEventListener('webglcontextrestored', () => location.reload())
   requestAnimationFrame(frame)
 }
 

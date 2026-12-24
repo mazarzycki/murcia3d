@@ -226,6 +226,8 @@ export function cityMaterial() {
       .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray layers, lamps;\nuniform float night, awake, relief;\nuniform vec3 skyHigh, skyLow;\nvarying vec3 vSurface;\nvarying float vHigh;\nvarying vec2 vPlan;\nfloat dice(vec3 p){ p = fract(p * vec3(0.1031, 0.1137, 0.1379)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }')
       .replace('#include <color_fragment>', `
         float sheet = floor(vSurface.z + 0.5), glass = 0.0, reveal = 0.0;
+        vec3 room = vec3(1.0);
+        vec2 lean = vec2(0.0); // how far the view shifts sideways per metre behind the wall
         vec2 uv = vSurface.xy, ux = dFdx(uv), uy = dFdy(uv);
         vec3 facing = normalize(vNormal), toEye = normalize(vViewPosition);
         bool front = sheet > 0.5 && sheet < 12.5;
@@ -237,20 +239,22 @@ export function cityMaterial() {
             float det = dot(px, r1);
             if (abs(det) > 1e-9) {
               vec2 along = vec2(dot((ux.x * r1 + uy.x * r2) / det, toEye), dot((ux.y * r1 + uy.y * r2) / det, toEye)) / max(0.22, dot(facing, toEye));
+              lean = along;
               float deep = 0.0;
               vec2 at = uv;
-              for (int i = 1; i <= 6; i++) {
-                float d = float(i) / 6.0 * 0.2 * near;
+              for (int i = 1; i <= 8; i++) {
+                float d = float(i) / 8.0 * 0.2 * near;
                 vec2 q = uv - along * d;
                 float floor_ = (0.5 - textureGrad(lamps, vec3(q, sheet), ux, uy).b) * 0.5 * near;
                 if (floor_ < d - 0.012) {
                   float far = d;
-                  for (int j = 0; j < 4; j++) { // close in on the corner, so the edge stays straight
+                  for (int j = 0; j < 5; j++) { // close in on the corner, so the edge stays straight
                     float half_ = (deep + far) * 0.5;
                     vec2 h = uv - along * half_;
                     if ((0.5 - textureGrad(lamps, vec3(h, sheet), ux, uy).b) * 0.5 * near < half_ - 0.012) far = half_; else { deep = half_; at = h; }
                   }
-                  if (deep > 0.03 && (0.5 - textureGrad(lamps, vec3(uv - along * far, sheet), ux, uy).b) * 0.5 * near < 0.1) { reveal = 1.0; at = uv - along * far; }
+                  vec2 past = uv - along * far - along / max(length(along), 0.001) * 0.007; // just behind the corner: is that the wall?
+                  if (deep > 0.02 && (0.5 - textureGrad(lamps, vec3(past, sheet), ux, uy).b) * 0.5 * near < 0.05) { reveal = 1.0; at = past; }
                   break;
                 }
                 deep = d; at = q;
@@ -259,6 +263,31 @@ export function cityMaterial() {
             }
           }
           glass = smoothstep(0.4, 0.6, textureGrad(lamps, vec3(uv, sheet), ux, uy).g) * (1.0 - reveal);
+          if (glass > 0.01 && near > 0.0) {
+            // A simple room behind each window: follow the view to the first wall, floor, ceiling or the back.
+            bool shop_ = sheet > 7.5;
+            vec2 cell = floor(uv), in_ = fract(uv), go = -lean;
+            float back = shop_ ? 4.6 : 3.4, tx = go.x > 0.0 ? (1.0 - in_.x) / max(go.x, 1e-4) : in_.x / max(-go.x, 1e-4);
+            float top_ = shop_ ? 0.86 : 0.97, ty = go.y > 0.0 ? max(0.0, top_ - in_.y) / max(go.y, 1e-4) : in_.y / max(-go.y, 1e-4);
+            float reach = min(back, min(tx, ty));
+            vec2 hit = in_ + go * reach;
+            float which = dice(vec3(cell + 11.0, floor(fract(vSurface.z + 0.5) * 100.0) + sheet)), more = fract(which * 17.3);
+            vec3 paint_ = mix(vec3(0.78, 0.66, 0.5), mix(vec3(0.62, 0.7, 0.68), vec3(0.8, 0.52, 0.42), more), step(0.45, which));
+            if (reach >= back - 0.001) { // back wall: shelves with goods in a shop, a picture and a cupboard in a flat
+              room = paint_;
+              if (shop_) {
+                vec2 s = vec2(hit.x * 14.0, hit.y * 9.0);
+                float good = dice(vec3(floor(s) + 3.0, which * 90.0));
+                if (hit.y > 0.12 && hit.y < 0.72) room = fract(s.y) < 0.14 ? vec3(0.32, 0.22, 0.15) : fract(s.x) < 0.12 + good * 0.3 || fract(s.y) > 0.45 + good * 0.45 ? paint_ * 0.45 : mix(vec3(0.75, 0.35, 0.22), vec3(0.4, 0.55, 0.42), good) * (0.7 + 0.6 * fract(good * 7.0));
+              } else {
+                vec2 f = abs(hit - vec2(0.35 + more * 0.3, 0.62));
+                if (f.x < 0.09 && f.y < 0.08) room = f.x < 0.08 && f.y < 0.066 ? vec3(0.35, 0.45, 0.5) : vec3(0.2, 0.14, 0.1);
+                if (hit.y < 0.3 && abs(hit.x - more) < 0.2) room = vec3(0.34, 0.22, 0.15);
+              }
+            } else if (reach == tx) room = paint_ * 0.78;
+            else room = go.y > 0.0 ? vec3(0.95) * (0.75 + 0.5 * exp(-8.0 * pow(length(vec2(hit.x - 0.5, (reach / back - 0.5) * 1.2)), 2.0))) : vec3(0.42, 0.31, 0.22) * (0.85 + 0.3 * step(0.5, fract(hit.x * 6.0)));
+            room *= 1.15 - 0.6 * reach / back;
+          }
         }
         vec4 look = textureGrad(layers, vec3(uv, sheet), ux, uy);
         diffuseColor.rgb *= look.rgb * mix(vec3(1.0), vColor.rgb, look.a);
@@ -266,7 +295,8 @@ export function cityMaterial() {
         // Large soft stains, so walls, asphalt and paving do not repeat.
         vec2 wide = sheet > 12.5 && sheet < 16.5 ? vPlan * 0.021 : vec2(vPlan.x + vPlan.y, vHigh * 0.7) * 0.03;
         float stain = texture(layers, vec3(wide, 13.0), 5.0).g + texture(layers, vec3(wide * 3.7, 13.0), 5.0).g;
-        diffuseColor.rgb *= 1.0 + (stain - 1.86) * 1.5 * (1.0 - glass);`)
+        diffuseColor.rgb *= 1.0 + (stain - 1.86) * 1.5 * (1.0 - glass);
+        diffuseColor.rgb = mix(diffuseColor.rgb, room * 0.3, room == vec3(1.0) ? 0.0 : glass);`)
       .replace('#include <opaque_fragment>', `
         if (glass > 0.01) { // the sky above and the street below, mirrored in the glass
           vec2 cell = floor(uv * vec2(3.0, 2.0));
@@ -284,7 +314,7 @@ export function cityMaterial() {
           vec3 flat_ = vec3(floor(vSurface.xy) + 7.0, seed + layer * 3.0 + 1.0);
           float chance = dice(flat_), on = step(chance, layer >= 8.0 ? min(0.85, awake * 1.5) : awake);
           vec3 warm = mix(vec3(1.0, 0.62, 0.28), vec3(1.0, 0.86, 0.62), dice(flat_ + 5.0));
-          totalEmissiveRadiance += warm * shine * on * night * (layer >= 8.0 ? 0.62 : 0.72);
+          totalEmissiveRadiance += warm * mix(vec3(1.0), room * 1.45, glass) * shine * on * night * (layer >= 8.0 ? 0.62 : 0.72);
           // Light of the street lamps, strongest near the ground.
           totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * night * 0.28 * exp(-max(vHigh, 0.0) * 0.24) * step(-0.5, vHigh);
         }`)
