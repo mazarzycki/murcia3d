@@ -2,6 +2,8 @@
 
 A small open-world driving game set in the centre of Murcia. It runs in the browser on a phone or computer.
 
+A project by [NubeCode](https://www.nubecode.eu/), developed with [Claude](https://claude.com) by Anthropic.
+
 ## Put it online
 
 1. Create a GitHub repository and push this folder to the `main` branch. On GitHub's free plan the repository must be public for Pages.
