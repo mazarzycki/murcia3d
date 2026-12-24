@@ -1,1 +1,43 @@
 # murcia3d
+
+A small open-world driving game set in the centre of Murcia. It runs in the browser on a phone or computer.
+
+## Put it online
+
+1. Create a GitHub repository and push this folder to the `main` branch. On GitHub's free plan the repository must be public for Pages.
+2. In the repository, open **Settings > Pages** and set **Source** to **GitHub Actions**.
+3. Open **Actions**, choose **Build Murcia and publish**, then **Run workflow**.
+
+The workflow downloads the real map, builds the city, runs the tests and publishes the game. The address appears in the finished run. If you pushed before step 2, that first run fails at the publishing step. Run it again.
+
+To download newer map data later, run the workflow with **Download fresh map data** ticked.
+
+## Run it on your computer
+
+```bash
+cd game && npm install && npm run dev      # test city, already included
+```
+
+With the real map (Python 3.11 or newer):
+
+```bash
+pip install -r mapbuilder/requirements.txt
+python mapbuilder/build_city.py fetch
+python mapbuilder/build_city.py build
+```
+
+`npm run dev` also prints a network address you can open on a phone on the same Wi-Fi.
+
+## Where to change things
+
+| What | Where |
+|---|---|
+| How the car drives | `HANDLING` in `game/src/vehicle.ts` |
+| Map area | `SOUTH, WEST, NORTH, EAST` in `mapbuilder/build_city.py` |
+| Street widths | `ROADS` in `mapbuilder/build_city.py` |
+| Building colours and windows | `game/src/cityMesh.ts` |
+| Number of parked cars | `CARS` in `game/src/main.ts` |
+
+## Data
+
+Map data © OpenStreetMap contributors (ODbL). Building data from the Dirección General del Catastro. The game shows these credits in its menu. Check both sets of terms before publishing changes to the data.

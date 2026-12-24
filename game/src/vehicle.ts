@@ -1,0 +1,90 @@
+import type { Collision, Vec } from './collision'
+
+/** Change these numbers to tune how driving feels. */
+export const HANDLING = {
+  accel: 13, brake: 24, topSpeed: 36, reverse: 9, drag: 0.35,
+  grip: 8, slideGrip: 1.6, steerSlow: 0.62, steerFast: 0.1, wheelbase: 2.6,
+}
+export interface Controls { throttle: number; steer: number; handbrake: boolean }
+export const IDLE: Controls = { throttle: 0, steer: 0, handbrake: true }
+const RADIUS = 0.95, AXLE = 1.15
+
+export class Vehicle {
+  vx = 0
+  vz = 0
+  steer = 0
+  spin = 0 // from being hit
+  constructor(public x: number, public z: number, public heading: number, public colour: number) {}
+
+  /** Speed along the nose in m/s, negative when reversing. */
+  get speed() { return this.vx * Math.sin(this.heading) + this.vz * Math.cos(this.heading) }
+  get moving() { return Math.abs(this.vx) + Math.abs(this.vz) + Math.abs(this.spin) > 0.05 }
+
+  step(dt: number, c: Controls, world: Collision) {
+    const H = HANDLING
+    let fx = Math.sin(this.heading), fz = Math.cos(this.heading)
+    let along = this.vx * fx + this.vz * fz
+    let side = -this.vx * fz + this.vz * fx // positive to the right
+
+    if (c.throttle > 0) along += (along < 0 ? H.brake : H.accel * (1 - along / H.topSpeed)) * c.throttle * dt
+    else if (c.throttle < 0) {
+      if (along > 0.5) along = Math.max(0, along + H.brake * c.throttle * dt)
+      else along = Math.max(-H.reverse, along + H.accel * 0.6 * c.throttle * dt)
+    } else along *= Math.exp(-H.drag * dt)
+    if (c.handbrake) along -= Math.sign(along) * Math.min(Math.abs(along), 9 * dt)
+    side *= Math.exp(-(c.handbrake ? H.slideGrip : H.grip) * dt)
+    if (c.handbrake && Math.abs(along) < 1) side *= Math.exp(-6 * dt)
+
+    this.steer += (c.steer - this.steer) * Math.min(1, dt * 9)
+    const k = Math.min(1, Math.abs(along) / H.topSpeed)
+    const angle = this.steer * (H.steerFast + (H.steerSlow - H.steerFast) * (1 - k) ** 2)
+    this.vx = fx * along - fz * side
+    this.vz = fz * along + fx * side
+    this.spin *= Math.exp(-4 * dt)
+    const turn = (along / H.wheelbase) * Math.tan(angle) * (c.handbrake ? 1.5 : 1)
+    this.heading += (-turn + this.spin) * dt
+    this.x += this.vx * dt
+    this.z += this.vz * dt
+
+    for (const end of [AXLE, -AXLE]) {
+      fx = Math.sin(this.heading); fz = Math.cos(this.heading)
+      const d = world.push({ x: this.x + fx * end, z: this.z + fz * end }, RADIUS)
+      const len = Math.hypot(d.x, d.z)
+      if (len < 1e-6) continue
+      this.x += d.x
+      this.z += d.z
+      this.heading += ((d.x * fz - d.z * fx) / end) * 0.4
+      const nx = d.x / len, nz = d.z / len
+      const into = this.vx * nx + this.vz * nz
+      if (into < 0) { this.vx -= nx * into * 1.2; this.vz -= nz * into * 1.2 }
+    }
+  }
+
+  /** Cars push each other as pairs of circles. */
+  bump(o: Vehicle) {
+    if (Math.abs(o.x - this.x) + Math.abs(o.z - this.z) > 8) return
+    for (const a of [AXLE, -AXLE]) for (const b of [AXLE, -AXLE]) {
+      const dx = o.x + Math.sin(o.heading) * b - this.x - Math.sin(this.heading) * a
+      const dz = o.z + Math.cos(o.heading) * b - this.z - Math.cos(this.heading) * a
+      const d = Math.hypot(dx, dz)
+      if (d >= RADIUS * 2 || d < 1e-6) continue
+      const nx = dx / d, nz = dz / d, gap = (RADIUS * 2 - d) / 2
+      this.x -= nx * gap; this.z -= nz * gap
+      o.x += nx * gap; o.z += nz * gap
+      const hit = (this.vx - o.vx) * nx + (this.vz - o.vz) * nz
+      if (hit <= 0) continue
+      this.vx -= nx * hit * 0.6; this.vz -= nz * hit * 0.6
+      o.vx += nx * hit * 0.6; o.vz += nz * hit * 0.6
+      o.spin += (nx * Math.cos(o.heading) - nz * Math.sin(o.heading)) * Math.sign(b) * hit * 0.12
+    }
+  }
+
+  /** A clear place to stand beside the car, or null if both sides are blocked. */
+  exitSpot(world: Collision): Vec | null {
+    for (const s of [-1, 1]) {
+      const p = { x: this.x - Math.cos(this.heading) * 1.7 * s, z: this.z + Math.sin(this.heading) * 1.7 * s }
+      if (world.isFree(p.x, p.z, 0.4) && world.clear(this, p, 0) === 1) return p
+    }
+    return null
+  }
+}

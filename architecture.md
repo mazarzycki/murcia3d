@@ -1,0 +1,140 @@
+# Murcia Open World: architecture and development plan
+
+**Goal now:** a web app that anyone can open from a link
+**Later:** offline install on Android
+**Updated:** 24 December 2026
+
+## 1. Status
+
+| Part | State |
+|---|---|
+| Walking, driving, parked cars, camera, touch and keyboard | Built and tested in the test city |
+| Minimap, street names, saved position | Built |
+| Map builder | Built, tested with an invented city in the same file formats |
+| Real map of Murcia | Not yet run: happens in the first publishing run |
+| Publishing workflow | Written, not yet run on GitHub |
+| Frame rate on a real phone | Not measured |
+
+## 2. What changed from the first plan
+
+| First plan | Now | Why |
+|---|---|---|
+| Offline install in version 1 | After the public web version | You want it online first |
+| Rapier physics engine | Small collision system of our own | Central Murcia is nearly flat, so walls can be lines on the ground. Smaller download, less to tune |
+| 3D files for every map tile | One compact `city.json`, turned into 3D on the phone | Much simpler. 3D tiles come back if the map grows |
+| You run a download script | GitHub downloads the map while publishing | No manual data work |
+| Separate config files | Settings at the top of each source file | Few settings so far |
+
+The physics choice has a limit: ramps, jumps, hills and flyovers would need a real physics engine. `vehicle.ts` and `collision.ts` are the only files that would have to be replaced.
+
+## 3. How it connects
+
+```mermaid
+flowchart LR
+  OSM[OpenStreetMap] --> F[fetch]
+  CAT[Catastro] --> F
+  F --> RAW[(data/raw)]
+  RAW --> B[build]
+  B --> CITY[(city.json)]
+  CITY --> V[Vite build]
+  SRC[Game code] --> V
+  V --> P[GitHub Pages]
+  P --> PLAYER[Player's browser]
+  PLAYER <--> LS[(localStorage)]
+```
+
+Everything up to GitHub Pages runs inside one GitHub Actions workflow. There is no server or database of our own, so hosting is only static files.
+
+| From | To | Through | When |
+|---|---|---|---|
+| Workflow | OpenStreetMap | HTTPS, Overpass query | First run or manual refresh |
+| Workflow | Catastro | HTTP, WFS request in four parts | First run or manual refresh |
+| Map builder | Game | `game/public/world/city.json` | Every publish |
+| Player | GitHub Pages | HTTPS | Opening the game |
+| Game | Browser storage | `localStorage` | Every 15 seconds and on pause |
+
+If Catastro doesn't answer, the build uses OpenStreetMap buildings and shows a warning in the run. If OpenStreetMap doesn't answer, publishing stops and the previous version stays online.
+
+## 4. Files
+
+```text
+murcia-open-world/
+├── README.md                     How to publish and run
+├── architecture.md               This document
+├── .github/workflows/deploy.yml  Test, download map, build, publish
+├── mapbuilder/
+│   ├── build_city.py             fetch, build and sample commands
+│   ├── requirements.txt
+│   └── tests/
+├── data/raw/                     Downloads, not in Git
+└── game/
+    ├── index.html                Menu and on-screen controls
+    ├── public/world/city.json    The city. Test city until the real one is built
+    ├── src/
+    │   ├── main.ts               Game loop, state, camera, saving
+    │   ├── city.ts               Format of city.json, loading
+    │   ├── cityMesh.ts           Buildings, streets, river and trees in 3D
+    │   ├── collision.ts          Walls, river edge, camera line of sight
+    │   ├── vehicle.ts            Driving and crashes
+    │   ├── input.ts              Touch, mouse and keyboard
+    │   ├── minimap.ts            Minimap and street names
+    │   ├── models.ts             Car and character shapes
+    │   └── style.css
+    └── tests/driving.test.ts
+```
+
+Planned later: `traffic.ts`, `pedestrians.ts`, `police.ts`, `missions.ts`, and a `landmarks/` folder.
+
+## 5. Where state lives
+
+| State | Lives in | Survives closing the tab? |
+|---|---|---|
+| Player position and direction | `player` in `main.ts` | Yes |
+| Current car | `driving` in `main.ts` | Position and direction |
+| Parked cars | `cars` in `main.ts` | No, always start in the same places |
+| Controls | `Input` | No |
+| Camera | `main.ts` | No |
+| City | Read once from `city.json` | Browser cache |
+| Map downloads | GitHub Actions cache | GitHub may remove it, then it downloads again |
+
+Saves belong to one browser. The game starts at the normal spawn point if a new map puts the saved position inside a wall.
+
+## 6. How the map is built
+
+1. Convert both sources to metres around a point near the Cathedral (`EPSG:25830`). East is `x`, south is `z`.
+2. Take building shapes from Catastro. Height is floors × 3.1 m + 1 m. Parts with zero floors stay open as courtyards.
+3. Turn streets into shapes using their mapped width, lanes or type.
+4. Cut road, footpath, park, pavement and water so they never overlap.
+5. Lower the river into a channel. Bridges stay at street level.
+6. Open the passages that run under buildings.
+7. Stop the build if there are too few buildings or streets.
+
+## 7. Milestones
+
+| # | Milestone | Done when |
+|---|---|---|
+| 1 | Playable test city | **Done** |
+| 2 | Real Murcia online | The public link shows the real streets and you can drive along Gran Vía |
+| 3 | Fix the map | Blocked passages, wrong widths and odd buildings are corrected |
+| 4 | Driving feels good | You want to keep driving with no missions |
+| 5 | Landmarks | Cathedral, Moneo building and Puente Viejo are recognisable |
+| 6 | Living city | Traffic, pedestrians and sound |
+| 7 | Game | Police, then missions |
+| 8 | Offline install | Starts in flight mode on Android |
+
+## 8. Risks
+
+| Risk | What we do |
+|---|---|
+| Catastro refuses requests from GitHub | OpenStreetMap buildings, or you run `fetch` at home once |
+| Real data has shapes the test city lacks | Milestone 3 |
+| Old town too narrow for cars | Extend the area along the wider avenues |
+| Slow on older phones | Resolution drops by itself, then shorten the view distance |
+
+## 9. Before sharing it widely
+
+- Keep the OpenStreetMap and Catastro credits visible.
+- `city.json` is derived from OpenStreetMap, so its ODbL terms may apply to that file too.
+- Use an original name, characters and shop signs. No GTA branding or real logos.
+
+This is not legal advice.

@@ -1,0 +1,62 @@
+import sys
+from pathlib import Path
+
+import pytest
+from shapely.geometry import Point, Polygon
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import build_city as bc
+
+
+@pytest.fixture()
+def city(tmp_path, monkeypatch):
+    monkeypatch.setattr(bc, "RAW", tmp_path / "raw")
+    monkeypatch.setattr(bc, "OUT", tmp_path / "city.json")
+    bc.write_sample()
+    return bc.build(sample=True)
+
+
+def poly(rings):
+    loops = [list(zip(r[::2], r[1::2])) for r in rings]
+    return Polygon(loops[0], loops[1:])
+
+
+def test_axes_are_metres_with_z_pointing_south():
+    x, north = bc.to_local(bc.ORIGIN_LON, bc.ORIGIN_LAT + 0.001)
+    assert abs(x) < 3 and 109 < north < 112
+    east, _ = bc.to_local(bc.ORIGIN_LON + 0.001, bc.ORIGIN_LAT)
+    assert 86 < east < 89
+
+
+def test_surfaces_do_not_overlap_and_fill_the_map(city):
+    a, b, c, d = city["bounds"]
+    total = sum(poly(s["r"]).area for s in city["surfaces"])
+    assert total == pytest.approx((c - a) * (d - b), rel=0.002)
+
+
+def test_courtyards_stay_open(city):
+    gml = bc.parse_catastro((bc.RAW / "catastro_0.gml").read_bytes())
+    zero = sum(1 for _, floors in gml.values() if floors == 0)
+    assert zero > 10 and len(city["buildings"]) <= len(gml) - zero
+
+
+def test_spawn_is_on_a_road_and_outside_buildings(city):
+    p = Point(city["spawn"])
+    assert any(poly(s["r"]).contains(p) for s in city["surfaces"] if s["k"] == "road")
+    assert not any(poly(b["r"]).buffer(1).contains(p) for b in city["buildings"])
+
+
+def test_falls_back_to_osm_buildings(tmp_path, monkeypatch, city):
+    import json
+    (bc.RAW / "catastro_0.gml").unlink()
+    data = json.loads((bc.RAW / "osm.json").read_text())
+    for i in range(60):
+        lat, lon = bc.ORIGIN_LAT + (i // 10) * 3e-4, bc.ORIGIN_LON + (i % 10) * 3e-4
+        pts = [(0, 0), (0, 1e-4), (1e-4, 1e-4), (1e-4, 0), (0, 0)]
+        data["elements"].append({
+            "type": "way", "id": 9 * 10**6 + i, "tags": {"building": "yes", "building:levels": "6"},
+            "geometry": [{"lat": lat + a, "lon": lon + b} for a, b in pts]})
+    (bc.RAW / "osm.json").write_text(json.dumps(data))
+    result = bc.build()
+    assert result["buildingSource"] == "osm"
+    assert result["buildings"][0]["h"] == pytest.approx(19.6)

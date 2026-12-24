@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Murcia Open World</title>
+<meta name="claude:search" content="A small 3D open-world driving game in the browser. The player walks around a low-poly Spanish-style city, gets into parked cars and drives through the streets, with a minimap and touch or keyboard controls. Bright stylised look with ochre and salmon buildings.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#8fc7e8">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Game view"></canvas>
+<div id="hud" hidden>
+  <canvas id="map" width="160" height="160" aria-label="Minimap"></canvas>
+  <p id="street"></p>
+  <p id="speed" hidden><b>0</b> km/h</p>
+  <button id="pause" aria-label="Pause">II</button>
+  <div id="stick"><i></i></div>
+  <div id="pedals">
+    <button id="use" hidden>Get in</button>
+    <button id="brake" hidden>Brake</button>
+    <button id="gas" hidden>Gas</button>
+    <button id="run">Run</button>
+  </div>
+</div>
+<section id="menu">
+  <h1>Murcia Open World</h1>
+  <p id="note">Loading the city…</p>
+  <button id="play" disabled>Play</button>
+  <button id="reset" hidden>Back to start</button>
+  <dl>
+    <div><dt>Touch</dt><dd>Left side moves or steers. Drag on the right to look around.</dd></div>
+    <div><dt>Keyboard</dt><dd>WASD or arrows, E to get in or out, Shift to run, Space for handbrake, Esc to pause.</dd></div>
+  </dl>
+  <small id="credits"></small>
+</section>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

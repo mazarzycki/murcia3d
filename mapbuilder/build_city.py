@@ -1,0 +1,528 @@
+"""Turn open map data into game/public/world/city.json.
+
+  python mapbuilder/build_city.py fetch    download OpenStreetMap + Catastro into data/raw
+  python mapbuilder/build_city.py build    data/raw -> city.json (no network)
+  python mapbuilder/build_city.py sample   invented test city -> city.json (no network)
+
+Game axes: x = east, z = south, one unit = one metre, origin near the Cathedral.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import re
+import sys
+import time
+from pathlib import Path
+
+import httpx
+from lxml import etree
+from pyproj import Transformer
+from shapely import STRtree, make_valid
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
+from shapely.geometry.polygon import orient
+from shapely.ops import polygonize, unary_union
+
+ROOT = Path(__file__).resolve().parents[1]
+RAW = ROOT / "data" / "raw"
+OUT = ROOT / "game" / "public" / "world" / "city.json"
+
+SOUTH, WEST, NORTH, EAST = 37.9793, -1.1345, 37.9883, -1.1225
+ORIGIN_LAT, ORIGIN_LON = 37.9838, -1.1285
+TILE = 200
+TO_UTM = Transformer.from_crs("EPSG:4326", "EPSG:25830", always_xy=True)
+OX, OY = TO_UTM.transform(ORIGIN_LON, ORIGIN_LAT)
+
+OVERPASS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+]
+CATASTRO = "http://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx"
+HEADERS = {"User-Agent": "murcia-open-world/0.1 (hobby game map builder)"}
+
+# road type -> (width in metres when not tagged, cars allowed)
+ROADS = {
+    "motorway": (11, True), "trunk": (11, True), "primary": (11, True),
+    "secondary": (10, True), "tertiary": (8, True), "unclassified": (6, True),
+    "residential": (5.5, True), "living_street": (4.5, True), "service": (3.5, True),
+    "pedestrian": (5, False), "footway": (2.5, False), "path": (2, False),
+    "cycleway": (2.5, False), "steps": (2.5, False),
+}
+
+
+# ---------------------------------------------------------------- download
+
+def overpass_query() -> str:
+    parts = [
+        'way["building"]', 'relation["building"]', 'way["highway"]',
+        'relation["highway"="pedestrian"]', 'way["place"="square"]', 'relation["place"="square"]',
+        'way["natural"="water"]', 'relation["natural"="water"]',
+        'way["waterway"~"^(river|riverbank)$"]',
+        'way["leisure"~"^(park|garden)$"]', 'relation["leisure"~"^(park|garden)$"]',
+        'way["landuse"="grass"]', 'node["natural"="tree"]',
+    ]
+    bounds = f"({SOUTH},{WEST},{NORTH},{EAST})"
+    return "[out:json][timeout:120];(" + "".join(p + bounds + ";" for p in parts) + ");out geom;"
+
+
+def fetch_osm(client: httpx.Client) -> None:
+    error = "no attempt made"
+    for attempt in range(3):
+        for url in OVERPASS:
+            try:
+                r = client.post(url, data={"data": overpass_query()}, timeout=180)
+                r.raise_for_status()
+                data = r.json()
+                if len(data.get("elements", [])) > 100:
+                    (RAW / "osm.json").write_text(json.dumps(data))
+                    print(f"OpenStreetMap: {len(data['elements'])} objects")
+                    return
+                error = f"{url}: too few objects ({data.get('remark', 'no remark')})"
+            except (httpx.HTTPError, ValueError) as exc:
+                error = f"{url}: {exc}"
+            print("  retrying,", error, file=sys.stderr)
+        time.sleep(20 * (attempt + 1))
+    raise SystemExit(f"OpenStreetMap download failed: {error}")
+
+
+def fetch_catastro(client: httpx.Client) -> None:
+    """Service limit is 4 km2 and 5,000 features per request, so ask in quarters."""
+    x0, y0, x1, y1 = game_bounds_utm()
+    xm, ym = (x0 + x1) / 2, (y0 + y1) / 2
+    quarters = [(x0, y0, xm, ym), (xm, y0, x1, ym), (x0, ym, xm, y1), (xm, ym, x1, y1)]
+    for i, q in enumerate(quarters):
+        params = {
+            "service": "wfs", "version": "2", "request": "getfeature",
+            "typenames": "BU.BUILDINGPART", "srsname": "EPSG::25830",
+            "bbox": ",".join(str(round(v)) for v in q),
+        }
+        r = client.get(CATASTRO, params=params, timeout=180)
+        r.raise_for_status()
+        count = len(parse_catastro(r.content))
+        if count == 0:
+            raise ValueError(f"Catastro returned no buildings for part {i}: {r.text[:200]}")
+        (RAW / f"catastro_{i}.gml").write_bytes(r.content)
+        print(f"Catastro part {i + 1}/4: {count} building parts")
+
+
+def fetch() -> None:
+    RAW.mkdir(parents=True, exist_ok=True)
+    for old in RAW.glob("*"):
+        old.unlink()
+    with httpx.Client(headers=HEADERS, follow_redirects=True) as client:
+        fetch_osm(client)
+        try:
+            fetch_catastro(client)
+        except (httpx.HTTPError, ValueError, etree.XMLSyntaxError) as exc:
+            for partial in RAW.glob("catastro_*.gml"):
+                partial.unlink()  # half a city from each source would overlap
+            print(f"WARNING: Catastro failed, using OpenStreetMap buildings instead. {exc}",
+                  file=sys.stderr)
+
+
+# ---------------------------------------------------------------- geometry helpers
+
+def to_local(lon: float, lat: float) -> tuple[float, float]:
+    """Longitude/latitude to metres east and NORTH of the origin (z is flipped on export)."""
+    x, y = TO_UTM.transform(lon, lat)
+    return x - OX, y - OY
+
+
+def game_bounds_utm() -> tuple[float, float, float, float]:
+    pts = [TO_UTM.transform(lon, lat) for lon in (WEST, EAST) for lat in (SOUTH, NORTH)]
+    xs, ys = zip(*pts)
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def polygons(geom) -> list[Polygon]:
+    if geom is None or geom.is_empty:
+        return []
+    if isinstance(geom, Polygon):
+        return [geom]
+    if hasattr(geom, "geoms"):
+        return [p for g in geom.geoms for p in polygons(g)]
+    return []
+
+
+def clean(poly) -> list[Polygon]:
+    return polygons(poly if poly.is_valid else make_valid(poly))
+
+
+def rings(poly: Polygon) -> list[list[float]]:
+    """Flat [x, z, x, z...] rings: outline first, then holes."""
+    p = orient(poly, 1.0)
+    result = []
+    for ring in (p.exterior, *p.interiors):
+        flat: list[float] = []
+        for x, y in list(ring.coords)[:-1]:
+            flat += [round(x, 2), round(-y, 2)]
+        if len(flat) >= 6:
+            result.append(flat)
+    return result
+
+
+def number(text, default: float) -> float:
+    m = re.search(r"\d+(\.\d+)?", str(text or ""))
+    return float(m.group()) if m else default
+
+
+# ---------------------------------------------------------------- readers
+
+def parse_catastro(content: bytes) -> dict[str, tuple[Polygon, int]]:
+    parser = etree.XMLParser(huge_tree=True, resolve_entities=False, no_network=True)
+    root = etree.fromstring(content, parser)
+    found = {}
+    for n, part in enumerate(root.iterfind(".//{*}BuildingPart")):
+        key = part.get("{http://www.opengis.net/gml/3.2}id") or f"part-{n}"
+        floors = int(number(part.findtext(".//{*}numberOfFloorsAboveGround"), 0))
+        shapes = []
+        for tag in ("PolygonPatch", "Polygon"):
+            for patch in part.iterfind(f".//{{*}}{tag}"):
+                loops = []
+                for pos in patch.iterfind(".//{*}posList"):
+                    v = [float(t) for t in (pos.text or "").split()]
+                    pts = list(zip(v[::2], v[1::2]))
+                    if pts and pts[0][0] > 1_000_000:  # northing came first
+                        pts = [(b, a) for a, b in pts]
+                    loops.append([(x - OX, y - OY) for x, y in pts])
+                if loops and len(loops[0]) >= 4:
+                    shapes += clean(Polygon(loops[0], [h for h in loops[1:] if len(h) >= 4]))
+            if shapes:
+                break
+        if shapes:
+            found[key] = (unary_union(shapes), floors)
+    return found
+
+
+def osm_area(el: dict):
+    """Polygon for a closed way or a multipolygon relation."""
+    if el["type"] == "way":
+        pts = [to_local(p["lon"], p["lat"]) for p in el.get("geometry", []) if p]
+        if len(pts) < 4 or pts[0] != pts[-1]:
+            return None
+        return unary_union(clean(Polygon(pts)))
+    outer, inner = [], []
+    for m in el.get("members", []):
+        pts = [to_local(p["lon"], p["lat"]) for p in m.get("geometry") or [] if p]
+        if len(pts) >= 2:
+            (inner if m.get("role") == "inner" else outer).append(LineString(pts))
+    if not outer:
+        return None
+    area = unary_union(list(polygonize(unary_union(outer))))
+    if inner:
+        area = area.difference(unary_union(list(polygonize(unary_union(inner)))))
+    return area
+
+
+# ---------------------------------------------------------------- build
+
+def build(sample: bool = False) -> dict:
+    osm = json.loads((RAW / "osm.json").read_text())["elements"]
+    x0, y0, x1, y1 = game_bounds_utm()
+    bounds = box(x0 - OX, y0 - OY, x1 - OX, y1 - OY)
+
+    drive, walk, water, parks, plazas = [], [], [], [], []
+    bridges, passages, osm_buildings, trees, roads, river_lines = [], [], [], [], [], []
+
+    for el in osm:
+        tags = el.get("tags", {})
+        if el["type"] == "node":
+            if tags.get("natural") == "tree":
+                trees.append(Point(to_local(el["lon"], el["lat"])))
+            continue
+        kind = tags.get("highway")
+        is_area = tags.get("area") == "yes" or el["type"] == "relation"
+        if kind in ROADS and not is_area:
+            pts = [to_local(p["lon"], p["lat"]) for p in el.get("geometry", []) if p]
+            if len(pts) < 2:
+                continue
+            passage = tags.get("tunnel") == "building_passage"
+            if tags.get("tunnel") not in (None, "no", "building_passage") or tags.get(
+                    "layer", "").startswith("-"):
+                continue  # underground
+            width, cars = ROADS[kind]
+            if "lanes" in tags and cars:
+                width = max(width, number(tags["lanes"], 1) * 3.1)
+            width = min(max(number(tags.get("width"), width), 1.5), 24)
+            line = LineString(pts)
+            shape = line.buffer(width / 2, cap_style="round", join_style="round", quad_segs=3)
+            (drive if cars else walk).append(shape)
+            if tags.get("bridge") not in (None, "no"):
+                bridges.append(line.buffer(width / 2 + (1.8 if cars else 0.4), cap_style="flat"))
+            if passage:
+                passages.append(line.buffer(max(width, 3) / 2, cap_style="square"))
+            clipped = line.intersection(bounds)
+            for part in getattr(clipped, "geoms", [clipped]):
+                if isinstance(part, LineString) and part.length > 1:
+                    roads.append({
+                        "n": tags.get("name", ""), "w": round(width, 1), "c": int(cars),
+                        "p": [round(v, 1) for x, y in part.simplify(0.3).coords for v in (x, -y)],
+                    })
+            continue
+        if tags.get("waterway") == "river":
+            pts = [to_local(p["lon"], p["lat"]) for p in el.get("geometry", []) if p]
+            if len(pts) > 1:
+                river_lines.append(LineString(pts))
+            continue
+        area = osm_area(el)
+        if area is None or area.is_empty:
+            continue
+        if "building" in tags:
+            osm_buildings.append((area, tags))
+        elif tags.get("natural") == "water" or tags.get("waterway") == "riverbank":
+            if area.area > 400:  # smaller ones are fountains, not something to fall into
+                water.append(area)
+        elif tags.get("leisure") in ("park", "garden") or tags.get("landuse") == "grass":
+            parks.append(area)
+        elif kind == "pedestrian" or tags.get("place") == "square":
+            plazas.append(area)
+
+    river = unary_union(water).intersection(bounds)
+    for line in river_lines:  # river mapped only as a line: give it a typical width
+        missing = line.intersection(bounds).difference(river.buffer(5))
+        if missing.length > 30:
+            river = river.union(missing.buffer(18, cap_style="flat")).intersection(bounds)
+
+    # Buildings: one source only, mixing two would create overlapping walls.
+    parts: dict[str, tuple[Polygon, int]] = {}
+    for file in sorted(RAW.glob("catastro_*.gml")):
+        parts.update(parse_catastro(file.read_bytes()))
+    footprints: list[tuple[Polygon, float]] = []
+    source = "catastro" if parts else "osm"
+    if parts:
+        for shape, floors in parts.values():
+            if floors > 0:  # zero floors = courtyard or basement
+                footprints.append((shape, floors * 3.1 + 1))
+    else:
+        for shape, tags in osm_buildings:
+            floors = number(tags.get("building:levels"), 4)
+            footprints.append((shape, number(tags.get("height"), floors * 3.1 + 1)))
+
+    openings = unary_union(passages)
+    buildings, solid = [], []
+    for shape, height in footprints:
+        if not openings.is_empty and shape.intersects(openings):
+            shape = shape.difference(openings)
+        for poly in polygons(shape.simplify(0.15)):
+            c = poly.representative_point()
+            if poly.area < 4 or not bounds.contains(c):
+                continue
+            seed = hashlib.md5(f"{c.x:.0f},{c.y:.0f}".encode()).digest()[0]
+            buildings.append({"h": round(min(height, 100), 1), "s": seed, "r": rings(poly)})
+            solid.append(poly)
+
+    # Ground: cut into pieces that never overlap, otherwise surfaces flicker on phones.
+    deck = unary_union(bridges)
+    river = river.difference(deck)
+    road = unary_union(drive).intersection(bounds).difference(river)
+    path = unary_union(walk + plazas).intersection(bounds).difference(road).difference(river)
+    park = unary_union(parks).intersection(bounds).difference(road).difference(path).difference(river)
+    taken = unary_union([river, road, path, park])
+    pave = bounds.difference(taken)
+
+    surfaces = []
+    bx0, by0, bx1, by1 = bounds.bounds
+    for i in range(math.floor(bx0 / TILE), math.ceil(bx1 / TILE)):
+        for j in range(math.floor(by0 / TILE), math.ceil(by1 / TILE)):
+            cell = box(i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE)
+            for name, geom in (("road", road), ("path", path), ("park", park),
+                               ("pave", pave), ("water", river)):
+                for poly in polygons(geom.intersection(cell)):
+                    if poly.area > 0.3:
+                        surfaces.append({"k": name, "r": rings(poly)})
+
+    # Trees: mapped ones, plus a fixed scatter in parks that have none.
+    index = STRtree(solid) if solid else None
+    for poly in polygons(park):
+        if poly.area < 300 or any(poly.contains(t) for t in trees):
+            continue
+        px0, py0, px1, py1 = poly.bounds
+        for a in range(int(px0), int(px1), 9):
+            for b in range(int(py0), int(py1), 9):
+                p = Point(a + (b * 7 % 5), b + (a * 5 % 4))
+                if poly.buffer(-1.5).contains(p):
+                    trees.append(p)
+    tree_xy = []
+    for t in trees:
+        blocked = index is not None and len(index.query(t.buffer(0.8), predicate="intersects"))
+        if bounds.contains(t) and not blocked and not road.contains(t) and not river.contains(t):
+            tree_xy += [round(t.x, 1), round(-t.y, 1)]
+
+    city = {
+        "formatVersion": 1, "name": "Sample city" if sample else "Murcia", "sample": sample,
+        "buildingSource": source,
+        "bounds": [round(bx0, 1), round(-by1, 1), round(bx1, 1), round(-by0, 1)],
+        "spawn": spawn(road, solid),
+        "buildings": buildings, "surfaces": surfaces,
+        "river": [r for p in polygons(river) for r in rings(p)],
+        "roads": roads, "trees": tree_xy,
+        "attribution": [] if sample else (["© OpenStreetMap contributors"] + (
+            ["Building data: Dirección General del Catastro"] if source == "catastro" else [])),
+    }
+    check(city)
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps(city, separators=(",", ":"), ensure_ascii=False))
+    print(f"{city['name']}: {len(buildings)} building parts ({source}), {len(roads)} streets, "
+          f"{len(tree_xy) // 2} trees, {OUT.stat().st_size / 1e6:.2f} MB")
+    return city
+
+
+def spawn(road, solid: list[Polygon]) -> list[float]:
+    """Closest roomy piece of road to the origin."""
+    roomy = road.buffer(-2.4)
+    if roomy.is_empty:
+        roomy = road
+    walls = unary_union([p for p in solid if p.distance(Point(0, 0)) < 400]).buffer(2.5)
+    free = roomy.difference(walls)
+    pieces = polygons(free) or polygons(roomy)
+    if not pieces:
+        raise SystemExit("No road found, cannot place the player")
+    near = min((p for p in pieces if p.area > 5), default=pieces[0],
+               key=lambda p: p.distance(Point(0, 0)))
+    p = near.representative_point()
+    return [round(p.x, 1), round(-p.y, 1)]
+
+
+def check(city: dict) -> None:
+    problems = []
+    if len(city["buildings"]) < 50:
+        problems.append("fewer than 50 buildings")
+    if len(city["roads"]) < 10:
+        problems.append("fewer than 10 streets")
+    if not any(r["c"] for r in city["roads"]):
+        problems.append("no road for cars")
+    if problems:
+        raise SystemExit("City check failed: " + ", ".join(problems))
+
+
+# ---------------------------------------------------------------- invented test city
+
+def write_sample() -> None:
+    """Invented layout in the same raw formats, so tests cover the real readers."""
+    import random
+    rnd = random.Random(30001)
+    to_geo = Transformer.from_crs("EPSG:25830", "EPSG:4326", always_xy=True)
+    RAW.mkdir(parents=True, exist_ok=True)
+    for old in RAW.glob("*"):
+        old.unlink()
+    tilt = math.radians(9)
+
+    def rot(x, y):
+        return x * math.cos(tilt) - y * math.sin(tilt), x * math.sin(tilt) + y * math.cos(tilt)
+
+    def geom(points):
+        out = []
+        for x, y in points:
+            lon, lat = to_geo.transform(rot(x, y)[0] + OX, rot(x, y)[1] + OY)
+            out.append({"lat": lat, "lon": lon})
+        return out
+
+    elements = []
+
+    def way(points, **tags):
+        elements.append({"type": "way", "id": len(elements), "tags": tags, "geometry": geom(points)})
+
+    def bank(x):
+        return -270 + 32 * math.sin(x / 170)
+
+    xs = [-640, -520, -405, -290, -190, -95, 10, 120, 235, 350, 470, 600]
+    ys = [-600, -480, -375, -165, -75, 20, 110, 215, 330, 450, 590]
+    for i, x in enumerate(xs):
+        avenue = x == -190
+        kind = "primary" if avenue else "residential" if i % 2 else "living_street"
+        width = "15" if avenue else "7" if i % 2 else "5"
+        name = "Gran Avenida" if avenue else f"Calle {'ABCDEFGHJKLM'[i]}"
+        crosses = avenue or x in (120, 470)
+        if crosses:
+            way([(x, -620), (x, -330)], highway=kind, name=name, width=width)
+            way([(x, -330), (x, -210)], highway=kind, name=name, width=width, bridge="yes")
+            way([(x, -210), (x, 620)], highway=kind, name=name, width=width)
+        else:
+            way([(x, -620), (x, -375)], highway=kind, name=name, width=width)
+            way([(x, -165), (x, 620)], highway=kind, name=name, width=width)
+    for j, y in enumerate(ys):
+        major = y in (-375, -165, 215)
+        way([(-660, y), (660, y)], highway="secondary" if major else "residential",
+            name="Paseo del Río" if y == -165 else f"Calle {j + 1}", width="11" if major else "6.5")
+    river = [(x, bank(x) + 26) for x in range(-680, 681, 40)]
+    river += [(x, bank(x) - 26) for x in range(680, -681, -40)]
+    way(river + river[:1], natural="water")
+    park, plaza = (350, 20, 470, 110), (10, 20, 120, 110)
+    for (a, b, c, d), tags in ((park, {"leisure": "park"}), (plaza, {"place": "square"})):
+        way([(a, b), (c, b), (c, d), (a, d), (a, b)], **tags)
+    way([(355, 25), (465, 105)], highway="footway")
+    for a in range(-650, 650, 14):
+        lon_lat = geom([(a, -176)])[0]
+        elements.append({"type": "node", "id": 10**6 + a, "tags": {"natural": "tree"}, **lon_lat})
+    (RAW / "osm.json").write_text(json.dumps({"elements": elements}))
+
+    members = []
+
+    def part(points, floors, hole=None):
+        def pos(ps):
+            ps = ps + ps[:1]
+            return " ".join(f"{rot(x, y)[0] + OX:.2f} {rot(x, y)[1] + OY:.2f}" for x, y in ps)
+        inner = (f"<gml:interior><gml:LinearRing><gml:posList>{pos(hole)}</gml:posList>"
+                 "</gml:LinearRing></gml:interior>") if hole else ""
+        members.append(
+            f'<gml:featureMember><bu-ext2d:BuildingPart gml:id="P{len(members)}">'
+            "<bu-ext2d:geometry><gml:Surface><gml:patches><gml:PolygonPatch><gml:exterior>"
+            f"<gml:LinearRing><gml:posList>{pos(points)}</gml:posList></gml:LinearRing>"
+            f"</gml:exterior>{inner}</gml:PolygonPatch></gml:patches></gml:Surface>"
+            f"</bu-ext2d:geometry><bu-ext2d:numberOfFloorsAboveGround>{floors}"
+            "</bu-ext2d:numberOfFloorsAboveGround></bu-ext2d:BuildingPart></gml:featureMember>")
+
+    def rect(a, b, c, d):
+        return [(a, b), (c, b), (c, d), (a, d)]
+
+    for i in range(len(xs) - 1):
+        for j in range(len(ys) - 1):
+            if ys[j] == -375 or (xs[i], ys[j]) in ((350, 20), (10, 20)):
+                continue
+            left = xs[i] + (12 if xs[i] == -190 else 6.5)
+            right = xs[i + 1] - (12 if xs[i + 1] == -190 else 6.5)
+            low, high = ys[j] + 9, ys[j + 1] - 9
+            tall = 8 if -290 <= xs[i] <= -100 else 5
+            depth = 15
+            for y_a, y_b in ((low, low + depth), (high - depth, high)):
+                x = left
+                while x < right - 1:
+                    w = min(rnd.uniform(11, 24), right - x)
+                    if right - x - w < 8:
+                        w = right - x
+                    part(rect(x, y_a, x + w, y_b), max(2, tall + rnd.randint(-2, 2)))
+                    x += w
+            for x_a, x_b in ((left, left + depth), (right - depth, right)):
+                y = low + depth
+                while y < high - depth - 1:
+                    w = min(rnd.uniform(11, 24), high - depth - y)
+                    if high - depth - y - w < 8:
+                        w = high - depth - y
+                    part(rect(x_a, y, x_b, y + w), max(2, tall + rnd.randint(-2, 2)))
+                    y += w
+            part(rect(left + depth, low + depth, right - depth, high - depth), 0)  # courtyard
+    part(rect(45, 46, 85, 84), 3, hole=rect(58, 58, 72, 72))
+    part(rect(33, 58, 45, 70), 12)
+    (RAW / "catastro_0.gml").write_text(
+        '<gml:FeatureCollection xmlns:gml="http://www.opengis.net/gml/3.2" '
+        'xmlns:bu-ext2d="http://inspire.jrc.ec.europa.eu/schemas/bu-ext2d/2.0">'
+        + "".join(members) + "</gml:FeatureCollection>")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    parser.add_argument("command", choices=["fetch", "build", "sample"])
+    command = parser.parse_args().command
+    if command == "fetch":
+        fetch()
+    elif command == "build":
+        build()
+    else:
+        write_sample()
+        build(sample=True)
+
+
+if __name__ == "__main__":
+    main()
