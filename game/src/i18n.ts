@@ -58,6 +58,17 @@ const ES: Record<string, string> = {
   'Work began in 1394, so Gothic, Renaissance and Baroque live under one roof. This interior is simplified.': 'Las obras empezaron en 1394: gótico, renacimiento y barroco conviven bajo un mismo techo. Este interior está simplificado.',
   'Fruit and vegetables from the huerta and fish from the coast. The stalls and their names are invented.': 'Fruta y verdura de la huerta y pescado de la costa. Los puestos y sus nombres son inventados.',
   'The Arab patio was inspired by the Alhambra. The real one is far richer: more than 20,000 sheets of gold leaf.': 'El patio árabe se inspira en la Alhambra. El de verdad es mucho más rico: más de 20.000 láminas de pan de oro.',
+  // home
+  'Home': 'Mi casa', 'Welcome home': 'Bienvenido a casa', 'Nice to be back.': 'Qué bien estar de vuelta.', 'You have a home': 'Tienes casa',
+  'A flat under the roof near the Cathedral, on Calle de la Frenería. Look for the blue sign, or tap Home on the map.': 'Un ático cerca de la Catedral, en la calle de la Frenería. Busca el cartel azul o toca Mi casa en el mapa.',
+  'This flat is yours. Rest in bed, change clothes in the wardrobe, and find your medals on the shelf.': 'Este piso es tuyo. Descansa en la cama, cámbiate de ropa en el armario y mira tus medallas en la estantería.',
+  'Rest': 'Descansar', 'Change clothes': 'Cambiarse de ropa', 'Take car keys': 'Coger las llaves', 'Look at your medals': 'Ver tus medallas', 'Your medals': 'Tus medallas', 'Make coffee': 'Hacer café',
+  'Coffee with a slice of lemon peel': 'Café con cáscara de limón', 'You run faster for a minute.': 'Corres más rápido durante un minuto.',
+  'Until the morning': 'Hasta la mañana', 'Until the afternoon': 'Hasta la tarde', 'Until sunset': 'Hasta la puesta de sol', 'Until late evening': 'Hasta la noche', 'You get up at {}': 'Te levantas a las {}', 'As long as you like': 'El tiempo que quieras', '{} hour, until {}': '{} hora, hasta las {}', '{} hours, until {}': '{} horas, hasta las {}',
+  'Time stands still': 'El tiempo está parado', 'You chose this in the settings. When you rest, time moves on again.': 'Lo elegiste en los ajustes. Si descansas, vuelve a correr.',
+  'Good morning!': '¡Buenos días!', 'Good afternoon!': '¡Buenas tardes!', 'Good evening!': '¡Buenas noches!', 'Well rested: you run faster for three minutes.': 'Has descansado bien: corres más rápido durante tres minutos.', 'A short siesta: you run faster for a while.': 'Una siesta corta: corres más rápido un rato.',
+  'Wardrobe': 'Armario', 'Shirt': 'Camiseta', 'Trousers': 'Pantalón', 'Hair colour': 'Color de pelo', 'Hair': 'Pelo', 'Skin': 'Piel', 'Long': 'Largo', 'Short': 'Corto', 'Wear it short': 'Llevarlo corto', 'Wear it long': 'Llevarlo largo',
+  'Your cars': 'Tus coches', '{}% damaged': '{} % dañado', 'In good shape': 'En buen estado', 'You have no car of your own yet': 'Todavía no tienes coche propio', 'Garages sell them. Look for the blue lights on the map.': 'Los venden en los talleres. Busca las luces azules en el mapa.',
   // the old football ground
   'La Condomina': 'La Condomina', 'La Condomina, the old ground': 'La Condomina, el viejo estadio', 'Toñín': 'Toñín', 'Kick-off': 'Saque inicial',
   'A friendly between club veterans is on. Real Murcia plays its real matches at Nueva Condomina, in the north of the city.': 'Se juega un amistoso entre veteranos del club. El Real Murcia disputa sus partidos oficiales en Nueva Condomina, al norte de la ciudad.',

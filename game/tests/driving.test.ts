@@ -442,7 +442,7 @@ test('every open building has a door on the street, room to walk and a way out',
   const g = new Proxy({}, { get: (_, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true })
   ;(globalThis as { document?: unknown }).document ??= { createElement: () => ({ getContext: () => g }) }
   const { c, w, cars, net } = life(), story = new Story(net, w, cars, new Wallet('test7')), inside = new Interiors(null, c, w, net, story.home)
-  expect(inside.rooms.map(q => q.id)).toEqual(c.sample ? ['Casa Lola'] : ['Casa Lola', 'Cathedral', 'Mercado de Verónicas', 'Real Casino'])
+  expect(inside.rooms.map(q => q.id)).toEqual(c.sample ? ['Casa Lola'] : ['Casa Lola', 'Cathedral', 'Mercado de Verónicas', 'Real Casino', 'Home'])
   for (const q of inside.rooms) {
     expect([q.id, w.isFree(q.door.x, q.door.z, 0.4), w.isFree(q.start.x, q.start.z, 0.4)]).toEqual([q.id, true, true])
     expect([q.id, inside.nearDoor(q.door)?.id]).toEqual([q.id, q.id])
@@ -460,6 +460,7 @@ test('every open building has a door on the street, room to walk and a way out',
       for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = `${i + a},${k + b}`, x = q.start.x + 0.07 + (i + a) * 0.4, z = q.start.z - 0.07 + (k + b) * 0.4; if (!seen.has(n) && w.isFree(x, z, 0.33)) { seen.add(n); todo.push([i + a, k + b]) } }
     }
     expect([q.id, counter, seen.size > 120, seen.size < 9000]).toEqual([q.id, true, true, true]) // and the walls have no holes
+    for (const s of q.home?.spots ?? []) expect([s.id, w.isFree(s.x, s.z, 0.33)]).toEqual([s.id, true])
     for (const p of q.people) expect([q.id, w.isFree(p.x, p.z, 0.2)]).toEqual([q.id, true])
     inside.inside = null
   }

@@ -118,6 +118,8 @@ murcia-open-world/
     │   ├── story.ts              Missions as data, and the class that runs them
     │   ├── count.ts              Anonymous event counts (GoatCounter)
     │   ├── interiors.ts          Buildings you can enter, each a room far outside the map
+    │   ├── home.ts               Your flat: furniture, rest, medals, and a terrace with a live picture of the city
+    │   ├── room.ts               Shared tools for building rooms
     │   ├── sidewalks.ts          Pavements, corners and crossings for people on foot
     │   ├── stadium.ts            La Condomina: stands, pitch, spectators, scoreboard
     │   ├── spectators.ts         People in the stands, in three levels of detail

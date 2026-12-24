@@ -1,10 +1,11 @@
 import * as THREE from 'three'
-import { seeded, type City } from './city'
+import type { City } from './city'
 import type { Collision, Vec } from './collision'
 import type { Navigation } from './navigation'
 import { Person } from './pedestrians'
 import { randomLook, type Look } from './people'
-import { box, join, tinted } from './shapes'
+import { home, type HomeParts } from './home'
+import { blocks, Builder, chequer, type Paint, picture, r, speckle, tiles } from './room'
 
 /** Rooms stand far outside the map, so the city never shows through the walls. */
 const FAR = 4000
@@ -18,42 +19,8 @@ export interface Room {
   height: number
   counter: Vec | null
   people: Person[]
-}
-type Paint = (g: CanvasRenderingContext2D, w: number, h: number) => void
-const picture = (w: number, h: number, paint: Paint, rx = 1, ry = 1) => {
-  const c = document.createElement('canvas')
-  c.width = w; c.height = h
-  paint(c.getContext('2d')!, w, h)
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.repeat.set(rx, ry)
-  t.anisotropy = 8
-  return t
-}
-const r = seeded(63)
-const speckle = (g: CanvasRenderingContext2D, w: number, h: number, n: number, a = 0.06) => { for (let i = 0; i < n; i++) { g.fillStyle = r() > 0.5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`; g.fillRect(r() * w, r() * h, 2 + r() * 3, 2 + r() * 3) } }
-const chequer = (a: string, b: string): Paint => (g, w, h) => {
-  for (let i = 0; i < 4; i++) { g.fillStyle = i % 3 ? a : b; g.fillRect((i % 2) * w / 2, Math.floor(i / 2) * h / 2, w / 2, h / 2) }
-  g.lineWidth = 1.5
-  for (let i = 0; i < 16; i++) { g.strokeStyle = `rgba(120,110,100,${0.08 + r() * 0.12})`; g.beginPath(); let x = r() * w, y = r() * h; g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r() - 0.5) * 60; y += (r() - 0.5) * 60; g.lineTo(x, y) } g.stroke() }
-  g.strokeStyle = 'rgba(0,0,0,.25)'; g.strokeRect(0, 0, w / 2, h / 2); g.strokeRect(w / 2, h / 2, w / 2, h / 2)
-}
-const blocks: Paint = (g, w, h) => {
-  g.fillStyle = '#d9c7a2'; g.fillRect(0, 0, w, h)
-  for (let y = 0; y < 4; y++) for (let x = -1; x < 3; x++) { const v = r() * 14; g.fillStyle = `rgb(${212 + v},${192 + v},${154 + v})`; g.fillRect(x * w / 2 + (y % 2) * w / 4 + 1.5, y * h / 4 + 1.5, w / 2 - 3, h / 4 - 3) }
-  speckle(g, w, h, 900)
-}
-/** Painted wall tiles in the style of southern Spain. */
-const tiles: Paint = (g, w, h) => {
-  g.fillStyle = '#f4efe2'; g.fillRect(0, 0, w, h)
-  const s = w / 2
-  for (const [x, y] of [[0, 0], [s, 0], [0, s], [s, s]]) {
-    g.save(); g.translate(x + s / 2, y + s / 2)
-    for (let k = 0; k < 4; k++) { g.rotate(Math.PI / 2); g.fillStyle = '#1c4694'; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(s * 0.3, s * 0.06, s * 0.46, s * 0.46); g.quadraticCurveTo(s * 0.06, s * 0.3, 0, 0); g.fill(); g.fillStyle = '#d9912b'; g.beginPath(); g.arc(s * 0.32, 0, s * 0.055, 0, 7); g.fill() }
-    g.fillStyle = '#2f7a5a'; g.beginPath(); g.arc(0, 0, s * 0.08, 0, 7); g.fill()
-    g.restore(); g.strokeStyle = 'rgba(80,90,110,.5)'; g.strokeRect(x, y, s, s)
-  }
+  /** Only your own flat has these. */
+  home?: HomeParts
 }
 /** Interlaced stars in red, blue and gold, like the patio of the Casino. */
 const arabesque: Paint = (g, w, h) => {
@@ -72,42 +39,6 @@ const stainedGlass = (hue: number): Paint => (g, w, h) => {
   for (let y = 0; y < 14; y++) for (let x = 0; x < 6; x++) { g.fillStyle = `hsl(${(hue + r() * 90 + (y % 3) * 70) % 360}, ${65 + r() * 25}%, ${52 + r() * 20}%)`; g.fillRect(x * w / 6 + 1.5, y * h / 14 + 1.5, w / 6 - 3, h / 14 - 3) }
   g.fillStyle = '#f3dfa0'; g.beginPath(); g.arc(w / 2, h * 0.3, w * 0.24, 0, 7); g.fill()
   for (let i = 0; i < 8; i++) { g.fillStyle = `hsl(${(hue + i * 45) % 360},75%,58%)`; g.beginPath(); g.moveTo(w / 2, h * 0.3); g.arc(w / 2, h * 0.3, w * 0.2, i * 0.785, i * 0.785 + 0.6); g.fill() }
-}
-
-/** Collects the parts of one room by material. */
-class Builder {
-  group = new THREE.Group()
-  solid: THREE.BufferGeometry[] = []
-  glow: THREE.BufferGeometry[] = []
-  walls: { r: number[]; h: number }[] = []
-  constructor(readonly x: number, readonly z: number) { this.group.position.set(x, 0, z); this.group.updateMatrix(); this.group.matrixAutoUpdate = false }
-  box(w: number, h: number, d: number, x: number, y: number, z: number, c: string) { this.solid.push(box(w, h, d, x, y + h / 2, z, c)) }
-  tube(r1: number, r0: number, h: number, x: number, y: number, z: number, c: string, n = 14) { this.solid.push(tinted(new THREE.CylinderGeometry(r1, r0, h, n).translate(x, y + h / 2, z), c)) }
-  ball(r0: number, x: number, y: number, z: number, c: string, n = 8) { this.solid.push(tinted(new THREE.SphereGeometry(r0, n, Math.max(4, n - 2)).translate(x, y, z), c)) }
-  add(g: THREE.BufferGeometry, c: string) { this.solid.push(tinted(g, c)) }
-  light(g: THREE.BufferGeometry, c: string) { this.glow.push(tinted(g, c)) }
-  face(g: THREE.BufferGeometry, map: THREE.Texture, bright = false) { this.group.add(new THREE.Mesh(g, bright ? new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide }) : new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide }))) }
-  /** A block you cannot walk through. */
-  block(x: number, z: number, w: number, d: number, h = 1.1) { const a = x - w / 2, b = x + w / 2, c = z - d / 2, e = z + d / 2; this.walls.push({ r: [a, c, b, c, b, e, a, e], h }) }
-  /** Floor, ceiling and four walls. */
-  shell(w: number, d: number, h: number, floor: THREE.Texture, wall: THREE.Texture | null, colour: string, ceiling: string | null) {
-    this.face(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), floor)
-    const sides: [number, number, number, number][] = [[w, 0, -d / 2, 0], [w, 0, d / 2, Math.PI], [d, -w / 2, 0, Math.PI / 2], [d, w / 2, 0, -Math.PI / 2]]
-    for (const [len, x, z, a] of sides) { const g = new THREE.PlaneGeometry(len, h).rotateY(a).translate(x, h / 2, z); if (wall) { const uv = g.getAttribute('uv'); for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * len / 4, uv.getY(i) * h / 4); this.face(g, wall) } else this.add(g, colour) }
-    if (ceiling) this.add(new THREE.PlaneGeometry(w, d).rotateX(Math.PI / 2).translate(0, h, 0), ceiling)
-    this.walls.push({ r: [-w / 2, -d / 2, w / 2, -d / 2, w / 2, d / 2, -w / 2, d / 2], h })
-  }
-  /** The way out: an open door with daylight. */
-  exit(z: number, h = 2.6, w = 1.8) {
-    this.box(w + 0.5, h + 0.3, 0.12, 0, 0, z - 0.06, '#5a3a26')
-    this.light(new THREE.PlaneGeometry(w, h).rotateY(Math.PI).translate(0, h / 2, z - 0.14), '#fff3d6')
-  }
-  done(scene: THREE.Scene) {
-    const body = new THREE.Mesh(join(this.solid), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))
-    this.group.add(body)
-    if (this.glow.length) this.group.add(new THREE.Mesh(join(this.glow), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false })))
-    scene.add(this.group)
-  }
 }
 
 function cathedral(b: Builder) {
@@ -266,18 +197,20 @@ function casino(b: Builder) {
   return { size: [W, W + 3], height: H, start: [0, (W + 3) / 2 - 1.6] as const, counter: null }
 }
 
-interface Plan { id: string; fact: string; build: (b: Builder) => { size: number[]; height: number; start: readonly [number, number]; counter: readonly [number, number] | null }; people: [x: number, z: number, heading: number, look?: Partial<Look>][] }
+interface Plan { id: string; fact: string; build: (b: Builder) => { size: number[]; height: number; start: readonly [number, number]; counter: readonly [number, number] | null; home?: HomeParts }; people: [x: number, z: number, heading: number, look?: Partial<Look>][] }
 const PLANS: Plan[] = [
   { id: 'Casa Lola', fact: 'The bar of Lola’s grandmother. Her portrait still hangs on the wall, and the recipe is still a secret.', build: bar, people: [[-1.6, -3.3, 0, { shirt: 0xf1ece2 }], [1.1, -3.4, 0.3, { shirt: 0x2f6b4f }], [-3.1, 4.6, Math.PI], [4.35, 1.1, -1.2], [2.1, 3.1, 0.8], [-1.9, 0.3, 2.6]] },
   { id: 'Cathedral', fact: 'Work began in 1394, so Gothic, Renaissance and Baroque live under one roof. This interior is simplified.', build: cathedral, people: [[-9, -4, -1.6], [-8.4, -3.2, -2], [9.2, 5, 1.6], [0.2, -9.5, Math.PI], [-7.8, 14, 2.7], [8, -12, 0.4], [1, 17, Math.PI]] },
   { id: 'Mercado de Verónicas', fact: 'Fruit and vegetables from the huerta and fish from the coast. The stalls and their names are invented.', build: market, people: [[-11.6, -11, 1.57, { shirt: 0xf1ece2 }], [-11.6, -4, 1.57, { shirt: 0x2f6b4f }], [-11.6, 3.4, 1.57, { shirt: 0xf1ece2 }], [-11.6, 10.4, 1.57, { shirt: 0x8e2f2a }], [11.6, -11, -1.57, { shirt: 0xf1ece2 }], [11.6, -4, -1.57, { shirt: 0x5a3f6e }], [11.6, 3.4, -1.57, { shirt: 0xf1ece2 }], [11.6, 10.4, -1.57, { shirt: 0x4a6b3a }], [-7.4, -9.6, -1.5], [-7.2, 4.2, -1.7], [7.2, -3, 1.5], [7.4, 9.4, 1.6], [0.9, -6.6, -1.9], [-0.9, -7.6, 1], [2.6, 5, 2.4]] },
   { id: 'Real Casino', fact: 'The Arab patio was inspired by the Alhambra. The real one is far richer: more than 20,000 sheets of gold leaf.', build: casino, people: [[-1.2, -2.6, 0.6], [0.9, 0.3, -2.2], [4.9, -6.2, -0.5], [-5.4, 5, 2]] },
+  { id: 'Home', fact: 'Rest in bed, change clothes, look at your medals or ask for your car.', build: home, people: [] },
 ]
 /** out: metres the light stands in front of the wall, for houses with columns or a deep front. */
 const DOORS: Record<string, { place: string; at?: [number, number]; to?: [number, number]; out?: number }> = {
   Cathedral: { place: 'Catedral de Murcia', at: [-77.4, -3.4], to: [-28.6, -18.3], out: 5 },
   'Mercado de Verónicas': { place: 'Mercado de Verónicas' },
   'Real Casino': { place: 'Real Casino de Murcia' },
+  Home: { place: 'Catedral de Murcia', at: [-143.5, -14.8], to: [-155, -17] },
 }
 
 /** A blue tile plate above the door, like the street signs of the city. */
@@ -314,6 +247,7 @@ export class Interiors {
       this.rooms.push({
         id: plan.id, fact: plan.fact, door, height: o.height, start: { x: x + o.start[0], z: z + o.start[1], heading: Math.PI },
         counter: o.counter ? { x: x + o.counter[0], z: z + o.counter[1] } : null,
+        ...(o.home ? { home: o.home.moved(x, z) } : {}),
         people: plan.people.map(([px, pz, heading, look]) => Object.assign(new Person({ ...randomLook(r), ...look }), { x: x + px, z: z + pz, heading })),
       })
     })

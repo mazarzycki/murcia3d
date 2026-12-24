@@ -3,6 +3,7 @@ import { BigMap, type Goal } from './bigmap'
 import { count } from './count'
 import { doorSign, Interiors, type Room } from './interiors'
 import { follow } from './follow'
+import { HomeParts, type Thing } from './home'
 import { loadMaterials } from './materials'
 import { loadCity, seeded, type City } from './city'
 import { buildCity } from './cityMesh'
@@ -25,7 +26,7 @@ import { addStadium, gate, headingOf, NAME as GROUND, PITCH, Stadium, toLocal, t
 import { MISSIONS, Story } from './story'
 import { euro, Wallet } from './wallet'
 import { keepOut, Pedestrians } from './pedestrians'
-import { Crowd, HERO } from './people'
+import { CLOTHES, Crowd, HAIRS, HERO } from './people'
 import { advance, clock, Daylight, isNight } from './daylight'
 import { Lights } from './lamps'
 import { sky } from './sky'
@@ -100,6 +101,7 @@ async function start() {
     return ahead < 0.35 * Math.hypot(dx, dz) || world.clear(camera.position, { x, z }, 2.5) < 1
   }
   const wallet = new Wallet(`${SAVE}-progress`), police = new Police(roads, world, cars, traffic), taxi = new Taxi(roads, world, city, wallet, dice)
+  player.look = { ...HERO, ...wallet.p.look }
   const delivery = new Delivery(roads, world, wallet, dice), race = new Race(), courses = tracks(roads)
   const postcards = cards(city, roads), places = spots(city, roads)
   for (const t of courses) { // the start is marked at the kerb, just before the line
@@ -119,6 +121,10 @@ async function start() {
   indoorSun.position.set(0.5, 1, 0.65)
   scene.add(indoorSun)
   city.places.push(...interiors.rooms.filter(q => q.id === 'Casa Lola').map(q => ({ n: q.id, x: Math.round(q.door.x), z: Math.round(q.door.z), k: 1, shop: true })))
+  // Your own flat. Its terrace shows the real view from the roof, drawn now and then.
+  const homeRoom = interiors.rooms.find(q => q.home) ?? null, open = interiors.rooms.filter(q => !q.home)
+  if (homeRoom) city.places.unshift({ n: 'Home', x: Math.round(homeRoom.door.x), z: Math.round(homeRoom.door.z), k: 0, shop: true }) // first, so its name always shows
+  let viewAge = 1e9, nap: { from: number; hours: number; t: number; done: boolean } | null = null
   /** Where you are for the city: in front of the door while you are inside. */
   const spotOutside = () => driving ?? (interiors.inside ? { ...interiors.inside.door, y: 0 } : player)
   // The old football ground: only in the real city.
@@ -149,6 +155,7 @@ async function start() {
   $('pause').onclick = pause
   $('reset').onclick = () => {
     interiors.inside = null
+    wake()
     penalties.stop()
     endRace()
     delivery.stop()
@@ -331,9 +338,104 @@ async function start() {
     yaw = q.start.heading
     pitch = q.height > 7 ? -0.12 : 0.02
     count(`Entered ${q.id}`, true)
+    if (q.home) {
+      arrange()
+      viewAge = 1e9
+      player.z -= 1.9 // a few steps into the room, so the camera has space
+      for (let i = waiting.length; i--;) if (waiting[i][0] === 'You have a home') waiting.splice(i, 1)
+      const fresh = !wallet.p.home
+      wallet.p.home = true
+      wallet.save()
+      toast(fresh ? 'Welcome home' : 'Home', fresh ? 'This flat is yours. Rest in bed, change clothes in the wardrobe, and find your medals on the shelf.' : 'Nice to be back.', fresh ? 10 : 3)
+      return
+    }
     const first = !wallet.p.rooms.includes(q.id)
     if (first) { wallet.p.rooms.push(q.id); wallet.earn(10); sound?.arrive() }
     toast(first ? `${q.id}, +${euro(10)}` : q.id, q.fact, first ? 9 : 4)
+  }
+  // ---- at home
+  function arrange() {
+    homeRoom!.home!.arrange({ medals: courses.map(t => (wallet.p.races[t.id] ? medal(t, wallet.p.races[t.id]) : 0)), penalties: wallet.p.penalties, story: story.finished, album: wallet.p.done, cards: postcards.map(c => wallet.p.cards.includes(c.id)) })
+  }
+  const THINGS: Record<Thing, { label: string; go: () => void }> = {
+    bed: { label: 'Rest', go: bed }, wardrobe: { label: 'Change clothes', go: wardrobe }, keys: { label: 'Take car keys', go: keys },
+    shelf: { label: 'Look at your medals', go: () => { openPanel('Your medals', album); $('cash').hidden = true } },
+    coffee: { label: 'Make coffee', go: () => { energy = Math.max(energy, 60); sound?.pour(); toast('Coffee with a slice of lemon peel', 'You run faster for a minute.', 4) } },
+  }
+  let hours = 8
+  /** You decide how long to rest: up to a time of day, or a number of hours. */
+  function bed() {
+    const until = (h: number) => ((h - now24()) % 24 + 24) % 24
+    const start = (n: number) => () => { closePanel(); rest(n) }
+    openPanel('Rest', () => [
+      ...([['Until the morning', 8], ['Until the afternoon', 14], ['Until sunset', 19.5], ['Until late evening', 22.5]] as const)
+        .map(([title, h]) => ({ title, h, n: until(h) })).filter(o => o.n > 0.5).sort((a, b) => a.n - b.n).slice(0, 3)
+        .map(o => ({ title: o.title, text: `You get up at ${clock(o.h)}`, button: 'Rest', act: start(o.n) })),
+      { title: 'As long as you like', text: '', range: { min: 1, max: 12, value: hours, say: (n: number) => { hours = n; return `${n} ${n === 1 ? 'hour' : 'hours'}, until ${clock((now24() + n) % 24)}` } }, button: 'Rest', act: () => start(hours)() },
+      ...(era === 'auto' ? [] : [{ title: 'Time stands still', text: 'You chose this in the settings. When you rest, time moves on again.' }]),
+    ])
+    $('cash').hidden = true
+  }
+  function rest(n: number) {
+    const from = now24()
+    if (era !== 'auto') { era = 'auto'; try { localStorage.removeItem(`${SAVE}-time`) } catch { /* not remembered */ } }
+    hour = from
+    nap = { from, hours: n, t: 0, done: false }
+    Object.assign(player, homeRoom!.home!.bed, { pace: 0, stride: 0, down: 1 })
+    waiting.length = toastTime = 0
+    $('toast').hidden = true
+    $('sleep').hidden = false
+    $('hud').hidden = true
+    count('Rested at home', true)
+  }
+  const NAP = 4.2
+  function sleep(dt: number) {
+    if (!nap) return
+    nap.t += dt
+    const ease = (a: number, b: number) => { const t = Math.max(0, Math.min(1, (nap!.t - a) / (b - a))); return t * t * (3 - 2 * t) }
+    hour = (nap.from + nap.hours * ease(1, 3.1)) % 24
+    $('sleep').style.opacity = String(Math.min(ease(0.5, 1.2), 1 - ease(3.4, NAP)))
+    $('sleep').textContent = clock(hour)
+    if (nap.t > 3.1 && !nap.done) { // still dark: get up
+      nap.done = true
+      viewAge = 1e9
+      const s = homeRoom!.home!.spots[0]
+      Object.assign(player, { x: s.x - 0.2, z: s.z, y: 0, down: 0, heading: Math.PI })
+      yaw = Math.PI
+      pitch = 0.02
+    }
+    if (nap.t < NAP) return
+    const h = hour, long = nap.hours >= 4
+    wake()
+    energy = long ? 180 : 90
+    sound?.arrive()
+    save()
+    toast(h >= 5 && h < 12 ? 'Good morning!' : h >= 12 && h < 20 ? 'Good afternoon!' : 'Good evening!', long ? 'Well rested: you run faster for three minutes.' : 'A short siesta: you run faster for a while.', 5)
+  }
+  function wake() {
+    nap = null
+    player.down = 0
+    player.y = 0
+    $('sleep').hidden = true
+    $('hud').hidden = !running
+  }
+  function wardrobe() {
+    openPanel('Wardrobe', () => {
+      const wear = (o: Partial<typeof HERO>) => { player.look = { ...player.look, ...o }; wallet.p.look = player.look; wallet.save() }
+      return [
+        { title: 'Shirt', text: '', colours: CLOTHES.shirt, now: player.look.shirt, pick: (c: number) => wear({ shirt: c }) },
+        { title: 'Trousers', text: '', colours: CLOTHES.trousers, now: player.look.trousers, pick: (c: number) => wear({ trousers: c }) },
+        { title: 'Hair colour', text: '', colours: HAIRS, now: player.look.hair, pick: (c: number) => wear({ hair: c }) },
+        { title: 'Hair', text: player.look.long ? 'Long' : 'Short', button: player.look.long ? 'Wear it short' : 'Wear it long', act: () => wear({ long: !player.look.long }) },
+        { title: 'Skin', text: '', colours: CLOTHES.skin, now: player.look.skin, pick: (c: number) => wear({ skin: c }) },
+      ]
+    })
+    $('cash').hidden = true
+  }
+  function keys() {
+    const at = homeRoom!.door
+    openPanel('Your cars', () => (wallet.p.cars.length ? wallet.p.cars.map((o, i) => ({ title: `Your ${STATS[o.kind].name.toLowerCase()}`, text: o.damage > 0.01 ? `${Math.round(o.damage * 100)}% damaged` : 'In good shape', button: 'Bring', act: () => { deliver(i, at); closePanel(); say('Your car is outside') } }))
+      : [{ title: 'You have no car of your own yet', text: 'Garages sell them. Look for the blue lights on the map.' }]))
   }
   function leave() {
     const q = interiors.inside
@@ -385,7 +487,7 @@ async function start() {
   }
 
   // ---- garage, food and album
-  type Row = { title: string; text: string; button?: string; off?: boolean; act?: () => void; colours?: number[]; pick?: (c: number) => void }
+  type Row = { title: string; text: string; button?: string; off?: boolean; act?: () => void; colours?: number[]; now?: number; pick?: (c: number) => void; range?: { min: number; max: number; value: number; say: (n: number) => string } }
   let refresh = () => {}
   function openPanel(title: string, rows: () => Row[]) {
     running = false
@@ -402,6 +504,15 @@ async function start() {
         b.textContent = tr(o.title)
         p.append(b, tr(o.text))
         li.append(p)
+        if (o.range) {
+          const k = document.createElement('input'), line = document.createElement('span'), show = () => { line.textContent = tr(o.range!.say(Number(k.value))) }
+          Object.assign(k, { type: 'range', min: String(o.range.min), max: String(o.range.max), step: '1' })
+          k.value = String(o.range.value)
+          k.ariaLabel = tr(o.title)
+          k.oninput = show
+          show()
+          p.append(line, k)
+        }
         if (o.button) {
           const k = document.createElement('button')
           k.textContent = tr(o.button)
@@ -417,6 +528,7 @@ async function start() {
             k.style.background = `#${c.toString(16).padStart(6, '0')}`
             k.ariaLabel = tr('Colour')
             k.disabled = !!o.off
+            if (o.now === c) k.ariaCurrent = 'true'
             k.onclick = () => { o.pick?.(c); refresh() }
             box.append(k)
           }
@@ -536,23 +648,25 @@ async function start() {
         : [{ title: 'The story is complete', text: 'You eat for free in every bar on the map.' }]),
     ...MISSIONS.map((m, i) => ({ title: `${i + 1}. ${i <= story.done ? tr(m.title) : '…'}`, text: i < story.done ? 'Done' : i === story.done ? (story.mission ? 'In progress' : 'Next') : 'Not yet' })),
   ])
-  $('album').onclick = () => {
-    page('Album', () => [
-      { title: `${wallet.p.cards.length} of ${postcards.length} postcards, ${wallet.p.dishes.length} of ${DISHES.length} dishes`, text: `${wallet.p.rides} taxi rides, best shift ${euro(wallet.p.best)}` },
-      { title: 'Races and deliveries', text: `${wallet.p.deliveries} orders delivered` },
-      ...(ground ? [{ title: 'Penalties at La Condomina', text: wallet.p.penalties ? `Best: ${wallet.p.penalties} of ${SHOTS}` : 'Not tried yet' }] : []),
-      ...courses.map(t => ({ title: `Race: ${t.id}`, text: wallet.p.races[t.id] ? `${medalName[medal(t, wallet.p.races[t.id])]}, ${secs(wallet.p.races[t.id])} s` : 'Not raced yet' })),
-      { title: `${wallet.p.rooms.length} of ${interiors.rooms.length} buildings visited`, text: 'Look for the blue sign above the door.' },
-      ...interiors.rooms.filter(q => wallet.p.rooms.includes(q.id)).map(q => ({ title: q.id, text: q.fact })),
-      ...postcards.map(c => (wallet.p.cards.includes(c.id) ? { title: c.id, text: c.fact } : { title: 'Not found yet', text: `Look for a green light near ${streetAt(city, c.x, c.z) || 'a sight'}` })),
-      ...DISHES.map(d => (wallet.p.dishes.includes(d.id) ? { title: d.name, text: d.about } : { title: 'Not tasted yet', text: 'Try the bars on the map' })),
-    ])
-  }
+  const album = (): Row[] => [
+    { title: `${wallet.p.cards.length} of ${postcards.length} postcards, ${wallet.p.dishes.length} of ${DISHES.length} dishes`, text: `${wallet.p.rides} taxi rides, best shift ${euro(wallet.p.best)}` },
+    { title: 'Races and deliveries', text: `${wallet.p.deliveries} orders delivered` },
+    ...(ground ? [{ title: 'Penalties at La Condomina', text: wallet.p.penalties ? `Best: ${wallet.p.penalties} of ${SHOTS}` : 'Not tried yet' }] : []),
+    ...courses.map(t => ({ title: `Race: ${t.id}`, text: wallet.p.races[t.id] ? `${medalName[medal(t, wallet.p.races[t.id])]}, ${secs(wallet.p.races[t.id])} s` : 'Not raced yet' })),
+    { title: `${wallet.p.rooms.length} of ${open.length} buildings visited`, text: 'Look for the blue sign above the door.' },
+    ...open.filter(q => wallet.p.rooms.includes(q.id)).map(q => ({ title: q.id, text: q.fact })),
+    ...postcards.map(c => (wallet.p.cards.includes(c.id) ? { title: c.id, text: c.fact } : { title: 'Not found yet', text: `Look for a green light near ${streetAt(city, c.x, c.z) || 'a sight'}` })),
+    ...DISHES.map(d => (wallet.p.dishes.includes(d.id) ? { title: d.name, text: d.about } : { title: 'Not tasted yet', text: 'Try the bars on the map' })),
+  ]
+  $('album').onclick = () => page('Album', album)
   /** What the extra button does here, if anything. */
   function chance(): { label: string; go: () => void } | null {
     const at = driving ?? player
     if (at.y < 0) return null
     const calmNow = !story.mission && taxi.state === 'off' && !delivery.active && !race.running
+    if (nap) return null
+    const thing = interiors.inside?.home?.near(player)
+    if (thing) return THINGS[thing.id]
     if (interiors.inside) return interiors.atCounter(player) ? { label: 'Eat something', go: () => eat({ name: interiors.inside!.id }) } : interiors.atExit(player) ? { label: 'Go outside', go: leave } : null
     if (!driving && !penalties.on && !race.running && !police.stars && taxi.state === 'off' && !delivery.active && !(story.mission && (story.left !== null || story.now?.do === 'follow' || story.now?.do === 'lose'))) {
       const q = interiors.nearDoor(player)
@@ -654,17 +768,18 @@ async function start() {
     walkers.resize(s.people)
     resize()
   }
-  let greeted = false
+  let greeted = false, told = false
   function play() {
     if (!greeted && !story.done && !story.mission) toast('Lola needs a driver', 'She is waiting near Plaza de las Flores. Look for the white light, or open Story in the menu.', 9)
     greeted = true
+    if (homeRoom && !wallet.p.home && !told) { told = true; toast('You have a home', 'A flat under the roof near the Cathedral, on Calle de la Frenería. Look for the blue sign, or tap Home on the map.', 9) }
     count('Play', true)
     running = true
     begun = true
     camera.clearViewOffset()
     hear(true)
     $('menu').hidden = true
-    $('hud').hidden = false
+    $('hud').hidden = !!nap
     view.focus()
   }
   function pause() {
@@ -684,7 +799,7 @@ async function start() {
     try {
       if (player.y < 0 || (driving && driving.y < 0)) return // keep the last save on dry land
       const at = spotOutside()
-      localStorage.setItem(SAVE, JSON.stringify({ v: 1, sample: city.sample, x: at.x, z: at.z, heading: at.heading, hour, driving: !!driving, kind: driving?.kind, colour: driving?.colour, owned: driving?.owned }))
+      localStorage.setItem(SAVE, JSON.stringify({ v: 1, sample: city.sample, x: at.x, z: at.z, heading: at.heading, hour, home: !!interiors.inside?.home, driving: !!driving, kind: driving?.kind, colour: driving?.colour, owned: driving?.owned }))
       for (const c of cars) if (c.owned >= 0 && wallet.p.cars[c.owned]) wallet.p.cars[c.owned].damage = c.damage
       wallet.save()
     } catch { /* private browsing: play without saving */ }
@@ -696,7 +811,13 @@ async function start() {
       if (!world.isFree(s.x, s.z, 0.4)) return
       player.x = s.x; player.z = s.z; player.heading = yaw = s.heading
       if (s.hour >= 0 && s.hour < 24) hour = s.hour
-      if (s.driving) {
+      if (s.home && homeRoom) {
+        interiors.inside = homeRoom
+        Object.assign(player, { x: homeRoom.start.x, z: homeRoom.start.z - 1.9, heading: Math.PI })
+        yaw = Math.PI
+        pitch = 0.02
+        arrange()
+      } else if (s.driving) {
         const o = wallet.p.cars[s.owned]
         const c = o ? new Vehicle(0, 0, 0, o.colour, o.kind) : cars[0]
         if (o) { c.owned = s.owned; c.tune = o.tune; c.damage = o.damage; cars.push(c) } else if (STATS[s.kind] && s.kind !== POLICE) { c.kind = s.kind; c.colour = s.colour ?? c.colour }
@@ -751,6 +872,7 @@ async function start() {
   let crowded = false // extra traffic around the ground
   // ---- one fixed step
   function step() {
+    if (nap) return // the city waits while you sleep
     if (penalties.on) {
       penalties.step(STEP)
       Object.assign(player, toWorld(penalties.shooter.x, penalties.shooter.z), { heading: headingOf(-1, 0), pace: penalties.stage === 'fly' ? 3 : 0 })
@@ -855,6 +977,14 @@ async function start() {
       return
     }
     const fast = driving ? Math.min(1, Math.abs(driving.speed) / 36) : 0
+    if (nap && !nap.done) { // beside the bed
+      const o = homeRoom!.home!.bed
+      camera.position.set(o.x - 1.5, 1.75, o.z + 1.9)
+      camera.lookAt(o.x + 0.9, 0.55, o.z)
+      camera.fov = camera.aspect < 1 ? 74 : 52
+      camera.updateProjectionMatrix()
+      return
+    }
     const room_ = interiors.inside, want = room_ && room_.height < 5 ? 3.1 : driving ? 6.6 + fast * 2.2 : 4.6
     // Follows falls smoothly and stays just above the water while swimming.
     level += ((driving ? driving.y : player.y < 0 ? player.y + 0.75 : 0) - level) * (1 - Math.exp(-9 * dt))
@@ -878,6 +1008,8 @@ async function start() {
   /** Before the first game the main page shows a slow flight around the Cathedral. */
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   const sight = { x: city.spawn[0] + (city.sample ? 0 : 74), z: city.spawn[1] - (city.sample ? 0 : 24) }
+  /** The place on the roof of your house from which the terrace looks at the Cathedral. */
+  const ROOF = city.sample ? [city.spawn[0], 22, city.spawn[1]] : [-150, 25.5, -17]
   let flight = 3.55
   function tour(dt: number) {
     if (!calm) flight += dt * 0.045
@@ -892,7 +1024,24 @@ async function start() {
     camera.setViewOffset(innerWidth, innerHeight, tall ? 0 : -innerWidth * 0.2, tall ? innerHeight * 0.1 : 0, innerWidth, innerHeight)
   }
   const figures: typeof player[] = []
+  /** Draws the city from the roof once, and hands the picture to the terrace. */
+  function lookOut() {
+    const keep = { p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, aspect: camera.aspect, ...(camera.view?.enabled ? { view: { ...camera.view } } : {}) }, room = interiors.inside, was = begun
+    camera.clearViewOffset()
+    HomeParts.aim(camera, ROOF, [sight.x, sight.z])
+    interiors.inside = null
+    begun = false
+    draw(0)
+    room!.home!.look(renderer.domElement)
+    interiors.inside = room
+    begun = was
+    camera.position.copy(keep.p); camera.quaternion.copy(keep.q)
+    camera.fov = keep.fov; camera.aspect = keep.aspect
+    if (keep.view) camera.setViewOffset(keep.view.fullWidth, keep.view.fullHeight, keep.view.offsetX, keep.view.offsetY, keep.view.width, keep.view.height)
+    camera.updateProjectionMatrix()
+  }
   function draw(dt: number) {
+    if (interiors.inside?.home && begun && (viewAge += dt) > 25) { viewAge = 0; lookOut() }
     const at = begun ? driving ?? player : { ...sight, heading: 0 }, eye = camera.position
     heaven.dome.position.set(eye.x, 0, eye.z)
     const h = now24()
@@ -903,7 +1052,8 @@ async function start() {
     sun.color.copy(daylight.sun); sun.intensity = daylight.power
     const indoors = !!interiors.inside
     indoorSun.intensity = indoors ? 1.25 : 0
-    if (indoors) { fill.color.set('#fff1dc'); fill.groundColor.set('#a8896a'); fill.intensity = 1.75; sun.intensity = 0 }
+    if (interiors.inside?.home) indoorSun.intensity = 1.35 - daylight.night * 0.3
+    if (indoors) { fill.color.set('#fff1dc'); fill.groundColor.set(interiors.inside?.home ? '#dccbb4' : '#a8896a'); fill.intensity = interiors.inside?.home ? 1.85 - daylight.night * 0.45 : 1.75; sun.intensity = 0 }
     dark.night.value = daylight.night
     dark.high.value.copy(daylight.top); dark.low.value.copy(daylight.low)
     dark.awake.value = h > 12 ? Math.max(0.12, 0.62 - Math.max(0, h - 21.5) * 0.17) : h < 5 ? 0.1 : 0.3 // people go to bed
@@ -947,11 +1097,11 @@ async function start() {
     ground?.draw({ eye, time: now / 1000, full: match.full, cheer: match.cheer, ball: penalties.on ? penalties.ball : match.phase === 'play' ? match.ball : null, aim: penalties.on && penalties.stage !== 'fly' && penalties.stage !== 'rest' ? penalties.aim : null, board: match.board })
     for (const s of signs) { // larger from afar, so they can be read across a square
       const d = Math.hypot(s.position.x - eye.x, s.position.z - eye.z), k = Math.max(1, Math.min(2.4, d / 12))
-      s.visible = d < 110 && world.clear(at, s.position, 2.5) === 1
+      s.visible = begun && d < 110 && world.clear(at, s.position, 2.5) === 1
       s.scale.set(2.9 * k, k, 1)
       s.position.y = 2.8 + k * 0.5
     }
-    if (!race.running && !penalties.on) for (const q of interiors.rooms) marks.push({ x: q.door.x, z: q.door.z, colour: '#ffe2a0', size: 1.1 })
+    if (!race.running && !penalties.on) for (const q of interiors.rooms) marks.push({ x: q.door.x, z: q.door.z, colour: q.home ? '#ff7a59' : '#ffe2a0', size: 1.1 })
     beacons.draw(begun ? marks : [], eye, now / 1000)
     const sway = player.y <= AFLOAT + 0.05 ? Math.sin(now / 500) * 0.05 : 0
     figures.length = 0
@@ -1040,6 +1190,7 @@ async function start() {
       for (debt += dt; debt >= STEP; debt -= STEP) step()
       hud(dt)
       listen(dt)
+      sleep(dt)
       // Lower the resolution if the phone cannot hold about 40 frames per second.
       played += dt
       shown++
@@ -1066,7 +1217,7 @@ async function start() {
   last = now = performance.now()
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, get camYaw() { return yaw }, set pitch(v: number) { pitch = v },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); renderer.render(scene, camera) },

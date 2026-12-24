@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { join, tinted, Copies } from './shapes'
 import { WATER_Y } from './collision'
 
-export interface Look { shirt: number; trousers: number; skin: number; hair: number; long: boolean; size: number }
+export interface Look { shirt: number; trousers: number; skin: number; hair: number; long: boolean; size: number; /** Never a skirt or bag. */ plain?: boolean }
 /** What is needed to draw someone. flat: 0 upright, 1 swimming. down: 0 standing, 1 lying on the ground. */
 export interface Figure { x: number; y: number; z: number; heading: number; pace: number; stride: number; flat: number; down: number; look: Look; wave?: number }
 
@@ -12,7 +12,10 @@ export function randomLook(r: () => number): Look {
   const of = (l: number[]) => l[Math.floor(r() * l.length)]
   return { shirt: of(SHIRT), trousers: of(TROUSERS), skin: of(SKIN), hair: of(HAIR), long: r() < 0.45, size: 0.92 + r() * 0.14 }
 }
-export const HERO: Look = { shirt: 0xf3efe4, trousers: 0x2f4a66, skin: 0xd9a077, hair: 0x241812, long: false, size: 1 }
+export const HERO: Look = { shirt: 0xf3efe4, trousers: 0x2f4a66, skin: 0xd9a077, hair: 0x241812, long: false, size: 1, plain: true }
+/** What hangs in your wardrobe. */
+export const CLOTHES = { shirt: [0xf3efe4, 0xc8232c, 0x2f5d8a, 0xe2a63b, 0x3f7a5a, 0x7a4f79, 0x2b2d33, 0x8fb7c9], trousers: [0x2f4a66, 0x24262b, 0x8a7458, 0x5b5f66, 0xc9bca0, 0x44523f], skin: [0xf0c8a4, 0xd9a077, 0xc98d64, 0x9a6544, 0x6b4430] }
+export const HAIRS = [0x241812, 0x3a2618, 0x6b4526, 0x9c7440, 0xd6b069, 0x8d8a86]
 
 const BAGS = [0x2b2d33, 0x7a2f24, 0x2f4a66, 0x4a5a3c]
 const HIP = 0.92, KNEE = 0.44, NECK = 1.42
@@ -84,9 +87,9 @@ export class Crowd {
       shirt.set(l.shirt); trousers.set(l.trousers); skin.set(l.skin); hair.set(l.hair)
       this.torso.add(root, shirt); this.hips.add(root, trousers); this.head.add(root, skin)
       ;(l.long ? this.long : this.short).add(root, hair)
-      const mix = (l.shirt * 7 + l.trousers + Math.round(l.size * 1000)) % 100, dress = l.long && mix < 45 && !f
+      const mix = (l.shirt * 7 + l.trousers + Math.round(l.size * 1000)) % 100, dress = !l.plain && l.long && mix < 45 && !f
       if (dress) this.skirt.add(root, trousers)
-      else if (mix > 84 && !f && !back) this.bag.add(root, bag.set(BAGS[mix % 4]))
+      else if (!l.plain && mix > 84 && !f && !back) this.bag.add(root, bag.set(BAGS[mix % 4]))
       const amp = Math.min(0.75, p.pace * 0.21), run = Math.min(1, Math.max(0, p.pace - 3) / 3)
       for (const side of [0, 1]) {
         const ph = p.stride + side * Math.PI, x = side ? -1 : 1, kick = s(p.stride * 3 + side * Math.PI)
