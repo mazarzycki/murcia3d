@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "game" / "public" / "world" / "city.json"
 
-SOUTH, WEST, NORTH, EAST = 37.9793, -1.1345, 37.9883, -1.1225
+SOUTH, WEST, NORTH, EAST = 37.9771, -1.1345, 37.9883, -1.1202
 ORIGIN_LAT, ORIGIN_LON = 37.9838, -1.1285
 TILE = 200
 MARGIN = 300  # metres of real city around the map, only to look at
@@ -112,18 +112,18 @@ def fetch_osm(client: httpx.Client, folder: Path) -> None:
 
 
 def fetch_catastro(client: httpx.Client, folder: Path) -> None:
-    """Service limit is 4 km2 and 5,000 features per request, so ask in quarters."""
+    """Service limit is 4 km2 and 5,000 features per request, so ask in nine parts."""
     x0, y0, x1, y1 = game_bounds_utm()
-    xm, ym = (x0 + x1) / 2, (y0 + y1) / 2
-    quarters = [(x0, y0, xm, ym), (xm, y0, x1, ym), (x0, ym, xm, y1), (xm, ym, x1, y1)]
-    for i, q in enumerate(quarters):
+    dx, dy = (x1 - x0) / 3, (y1 - y0) / 3
+    parts = [(x0 + dx * i, y0 + dy * j, x0 + dx * (i + 1), y0 + dy * (j + 1)) for j in range(3) for i in range(3)]
+    for i, q in enumerate(parts):
         params = {
             "service": "wfs", "version": "2", "request": "getfeature",
             "typenames": "BU.BUILDINGPART", "srsname": "EPSG::25830",
             "bbox": ",".join(str(round(v)) for v in q),
         }
         error: Exception | None = None
-        for attempt, url in enumerate(CATASTRO * 2):
+        for attempt, url in enumerate(CATASTRO * 4):
             try:
                 r = client.get(url, params=params, timeout=90)
                 r.raise_for_status()
@@ -131,12 +131,12 @@ def fetch_catastro(client: httpx.Client, folder: Path) -> None:
                 if count == 0:
                     raise ValueError(f"no buildings in the answer: {r.text[:200]}")
                 (folder / f"catastro_{i}.gml").write_bytes(r.content)
-                print(f"Catastro part {i + 1}/4: {count} building parts")
+                print(f"Catastro part {i + 1}/9: {count} building parts")
                 break
             except (httpx.HTTPError, ValueError, etree.XMLSyntaxError) as exc:
                 error = exc
                 print(f"  Catastro attempt {attempt + 1}: {exc}", file=sys.stderr)
-                time.sleep(4)
+                time.sleep(4 + 6 * attempt)
         else:
             raise ConnectionError(f"part {i + 1}: {error}")
 

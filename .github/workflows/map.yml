@@ -1,0 +1,28 @@
+name: Download map data
+
+# Push a branch called map-something to fetch the data for a new area without publishing the game.
+on:
+  push:
+    branches: ['map-area**']
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.13' }
+      - run: pip install -r mapbuilder/requirements.txt
+      - run: |
+          mkdir -p data
+          python mapbuilder/build_city.py fetch
+          ls data/raw/catastro_8.gml
+          mkdir /tmp/map && cp -r data/raw /tmp/map/ && cd /tmp/map
+          printf '# Map data\n\nraw/osm.json: (c) OpenStreetMap contributors, ODbL.\nraw/catastro_*.gml: Direccion General del Catastro.\n' > README.md
+          git init -q -b map-data && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Map data"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" map-data

@@ -51,7 +51,7 @@ jobs:
         if: ${{ env.SAVED != 'yes' || inputs.refresh_map }}
         run: |
           python mapbuilder/build_city.py fetch
-          ls data/raw/catastro_3.gml || echo "::warning::Catastro was not available, building heights are estimated."
+          ls data/raw/catastro_8.gml || echo "::warning::Catastro was not available, building heights are estimated."
           mkdir /tmp/map && cp -r data/raw /tmp/map/ && cd /tmp/map
           printf '# Map data\n\nraw/osm.json: (c) OpenStreetMap contributors, ODbL.\nraw/catastro_*.gml: Direccion General del Catastro.\n' > README.md
           git init -q -b map-data && git add -A
