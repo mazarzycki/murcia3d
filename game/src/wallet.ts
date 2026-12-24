@@ -1,3 +1,4 @@
+import { language } from './i18n'
 import type { Tune } from './vehicle'
 
 export interface OwnCar { kind: number; colour: number; tune: Tune; damage: number }
@@ -21,4 +22,4 @@ export class Wallet {
     return true
   }
 }
-export const euro = (n: number) => `€${n.toFixed(n % 1 ? 2 : 0)}`
+export const euro = (n: number) => (language === 'es' ? `${n.toFixed(n % 1 ? 2 : 0).replace('.', ',')} €` : `€${n.toFixed(n % 1 ? 2 : 0)}`)

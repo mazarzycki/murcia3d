@@ -31,6 +31,7 @@ export class Vehicle {
   wet = 0 // seconds in the river
   damage = 0 // 0 = perfect, 1 = barely moves
   tune: Tune = { engine: 0, brakes: 0, tyres: 0 }
+  lit = false // someone sits in it, so its lights are on after dark
   out = false // traffic that is leaving the map
   owned = -1 // number in the player's garage
   jolt = 0 // same, read by the game rules

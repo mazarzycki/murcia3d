@@ -41,7 +41,10 @@ python mapbuilder/build_city.py build
 | Windows, shops and ground | `game/src/textures.ts` |
 | Prices and abilities of cars | `STATS` in `game/src/vehicle.ts` |
 | Fares and tips | `bill` in `game/src/taxi.ts` |
-| Main page, help and About text | `game/index.html` |
+| Main page, help and About text | `game/index.html`, in both languages |
+| Spanish texts | `game/src/i18n.ts` |
+| Length of the day, colours of the light | `game/src/daylight.ts` |
+| Picture shown when the link is shared | `game/public/preview.jpg` |
 | Colours and fonts of the interface | `game/src/style.css` |
 | Facts, dishes, garages | `game/src/murcia.ts` |
 | Traffic light timing | top of `game/src/signals.ts` |

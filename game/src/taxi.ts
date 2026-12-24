@@ -11,8 +11,8 @@ type State = 'off' | 'pickup' | 'boarding' | 'ride' | 'leaving'
 export interface Bill { fare: number; tip: number }
 
 /** Fare by distance, tip by time left and how comfortable the ride was. */
-export function bill(metres: number, left: number, allowed: number, comfort: number, ownTaxi: boolean): Bill {
-  const fare = Math.round((3.5 + metres * 0.014) * 2) / 2
+export function bill(metres: number, left: number, allowed: number, comfort: number, ownTaxi: boolean, night = false): Bill {
+  const fare = Math.round((3.5 + metres * 0.014) * (night ? 1.3 : 1) * 2) / 2
   const tip = left > 0 ? Math.round(fare * (0.25 + 0.75 * (left / allowed)) * Math.max(0, comfort) * (ownTaxi ? 1.2 : 1) * 2) / 2 : 0
   return { fare, tip }
 }
@@ -24,6 +24,7 @@ export class Taxi {
   left = 0
   allowed = 1
   comfort = 1
+  night = false // night fare, 30% more
   earned = 0
   rides = 0
   private metres = 0
@@ -129,7 +130,7 @@ export class Taxi {
       this.left -= dt
       if (before > 0 && this.left <= 0) this.say('“I’m late! No tip for this one.”')
       if (d < 11 && slow) {
-        const b = bill(this.metres, this.left, this.allowed, this.comfort, car.owned >= 0 && car.kind === 4)
+        const b = bill(this.metres, this.left, this.allowed, this.comfort, car.owned >= 0 && car.kind === 4, this.night)
         this.earned += b.fare + b.tip
         this.rides++
         this.wallet.p.rides++

@@ -74,6 +74,7 @@ export class Police {
       this.spawn = s ? 2 : 0.3
       if (s) {
         const car = new Vehicle(s.x, s.z, s.heading, 0xf4f5f7, POLICE)
+        car.lit = true
         this.cars.push(car)
         this.units.push({ car, path: [], i: 0, think: 0, stuck: 0, back: 0, officer: null, leaving: false })
       }

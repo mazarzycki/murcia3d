@@ -20,6 +20,8 @@
 | Taxi job, police, garage, own cars, food | Built |
 | Real surroundings, 300 m around the map | Built, only to look at. Traffic drives out there |
 | Main page with city flight, settings, help and About | Built |
+| Day and night, lit windows, street lamps, headlights | Built |
+| English and Spanish | Built |
 | Murcia album: 14 postcards with facts, 5 dishes | Built |
 | Puente Viejo, Puente Nuevo, Teatro Romea, bus stops, taxi ranks, Christmas lights | Built, simplified |
 | Graphics setting: high or low | Built, in the menu |
@@ -99,6 +101,9 @@ murcia-open-world/
     │   ├── trees.ts              Orange, palm, plane and cypress trees
     │   ├── carModels.ts          Car designs, drawn in bulk
     │   ├── traffic.ts            Drivers: lanes, corners, keeping distance
+    │   ├── daylight.ts           Time of day, colours of light and sky
+    │   ├── lamps.ts              Street lamps and car lights
+    │   ├── i18n.ts               Spanish texts
     │   ├── signals.ts            Traffic lights
     │   ├── taxi.ts               Passengers, fares and tips
     │   ├── police.ts             Wanted level, chases and arrests

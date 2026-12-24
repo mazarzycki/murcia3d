@@ -68,7 +68,7 @@ class Batch {
 }
 
 /** Balconies and awnings are only shown close by. */
-export interface Scenery { group: THREE.Group; near: { x: number; z: number; mesh: THREE.InstancedMesh }[] }
+export interface Scenery { water: THREE.MeshStandardMaterial; group: THREE.Group; near: { x: number; z: number; mesh: THREE.InstancedMesh }[] }
 
 export function buildCity(city: City, reflections: THREE.Texture): Scenery {
   const group = new THREE.Group(), tint = new THREE.Color(), mat = cityMaterial()
@@ -99,6 +99,7 @@ export function buildCity(city: City, reflections: THREE.Texture): Scenery {
     const wall = new THREE.Color(stone ? '#e4d0a6' : set[(seed >> 2) % set.length]), layer = L[look as keyof typeof L]
     const top = b.h + (stone ? 0 : 0.7), shop = [L.shopAwning, L.shopGlass, L.portal, L.cafe, L.shopGlass, L.garage, L.shopAwning, L.portal]
     let e = 0
+    const code = (l: number, i: number) => l + (((seed * 7 + i * 5) % 44) + 0.5) / 100 // so neighbours do not light the same windows
     for (const r of b.r) for (let i = 0; i < r.length; i += 2) {
       const kind = b.e[e++], j = (i + 2) % r.length, ax = r[i], az = r[i + 1], bx = r[j], bz = r[j + 1]
       if (kind >= b.h) continue // completely behind a neighbour
@@ -106,14 +107,14 @@ export function buildCity(city: City, reflections: THREE.Texture): Scenery {
       if (stone) { t.wall(ax, az, bx, bz, Math.max(0, kind), top, wall, L.stone, len / 4, (top - Math.max(0, kind)) / 4, 0.85); continue }
       if (len < 2 || kind > 0) { // short pieces and walls above a lower neighbour
         const y = Math.max(0, kind)
-        t.wall(ax, az, bx, bz, y, top, wall, len < 2 || seed % 3 ? L.side : layer, len < 2 ? len / 3.2 : bays, (top - y) / FLOOR, kind > 0 ? 1 : 0.78)
+        t.wall(ax, az, bx, bz, y, top, wall, len < 2 || seed % 3 ? L.side : code(layer, i), len < 2 ? len / 3.2 : bays, (top - y) / FLOOR, kind > 0 ? 1 : 0.78)
         continue
       }
       const split = Math.min(BASE + 0.1, b.h), front = street ? shop[(seed + i) % shop.length] : L.side
       const units = Math.max(1, Math.round(len / 4.4))
-      t.wall(ax, az, bx, bz, 0, split, wall, front, units, 1, 0.8)
+      t.wall(ax, az, bx, bz, 0, split, wall, code(front, i), units, 1, 0.8)
       const floors = Math.round((b.h - split) / FLOOR)
-      if (floors > 0) t.wall(ax, az, bx, bz, split, b.h, wall, layer, bays, floors)
+      if (floors > 0) t.wall(ax, az, bx, bz, split, b.h, wall, code(layer, i), bays, floors)
       t.wall(ax, az, bx, bz, b.h, top, wall, L.plain, 1, 0.2)
       if (!street) continue
 
@@ -171,7 +172,8 @@ export function buildCity(city: City, reflections: THREE.Texture): Scenery {
     edge.flat([[a, b, c, b, c, d, a, d]], 0, tint, 0)
   group.add(edge.mesh(mat, false))
   for (const t of tiles.values()) if (t.count) group.add(t.mesh(mat))
-  if (water.count) group.add(water.mesh(new THREE.MeshStandardMaterial({ color: '#3f8078', roughness: 0.12, metalness: 0.1, envMap: reflections, envMapIntensity: 0.8 }), false))
+  const wet = new THREE.MeshStandardMaterial({ color: '#3f8078', roughness: 0.12, metalness: 0.1, envMap: reflections, envMapIntensity: 0.8 })
+  if (water.count) group.add(water.mesh(wet, false))
   group.add(roadLines(city, mat), ...buildTrees(city), ...buildLandmarks(city))
 
   const near: Scenery['near'] = []
@@ -187,7 +189,7 @@ export function buildCity(city: City, reflections: THREE.Texture): Scenery {
   const balcony = balconyShape(), awning = awningShape()
   for (const [key, list] of balconies) cell(key, balcony, parts, list.map(m => [m]))
   for (const [key, list] of awnings) cell(key, awning, parts, list)
-  return { group, near }
+  return { group, near, water: wet }
 }
 
 function balconyShape() {

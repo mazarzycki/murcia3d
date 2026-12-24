@@ -75,11 +75,12 @@ export class Traffic {
 
   has(c: Vehicle) { return this.pilots.some(p => p.car === c) }
   /** The player takes this car, so the driver is gone. */
-  release(c: Vehicle) { c.out = false; this.pilots = this.pilots.filter(p => p.car !== c) }
+  release(c: Vehicle) { c.out = c.lit = false; this.pilots = this.pilots.filter(p => p.car !== c) }
 
   resize(n: number) {
     while (this.pilots.length < n && this.starts.length) {
       const { colour, kind } = this.make(), car = new Vehicle(1e6, 1e6, 0, colour, kind), s = this.starts[0]
+      car.lit = true
       this.cars.push(car)
       this.pilots.push({ car, a: s.a, e: s.e, next: s.e, out: null, lane: 0, wait: 0, stuck: 0, hurry: 0, look: Math.floor(this.rnd() * 6), aim: 0, left: 99, line: 99, patience: 0 })
     }
@@ -133,14 +134,17 @@ export class Traffic {
     p.car.vx = p.car.vz = 0
   }
 
+  /** Part of the drivers who are out now. Fewer at night. */
+  share = 1
   /** The player's car, which also has rights at junctions. */
   guest: Vehicle | null = null
 
   step(dt: number, me: Vec, people: Vec[], hidden: (x: number, z: number) => boolean) {
-    let placed = 0
+    let placed = 0, n = 0
     for (const p of this.pilots) {
+      const rest = n++ >= this.pilots.length * this.share
       const c = p.car, away = Math.hypot(c.x - me.x, c.z - me.z)
-      if (away > FAR || c.wet > 5 || (p.stuck > 9 && away > 40 && hidden(c.x, c.z)) || p.stuck > 40) { if (placed++ < 2) this.place(p, me, hidden); continue }
+      if (away > FAR || c.wet > 5 || (p.stuck > 9 && away > 40 && hidden(c.x, c.z)) || p.stuck > 40) { if (rest) { c.x = c.z = 1e6; c.vx = c.vz = 0; c.wet = 0 } else if (placed++ < 2) this.place(p, me, hidden); continue }
       this.drive(p, dt, people)
     }
   }

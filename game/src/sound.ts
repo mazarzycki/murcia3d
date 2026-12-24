@@ -12,6 +12,7 @@ export interface Scene {
   river: number // metres to the water
   green: number // 0 to 1, trees around
   siren?: Vec | null
+  night?: number
 }
 interface Voice { id: object | null; osc: OscillatorNode; sub: OscillatorNode; tone: BiquadFilterNode; hiss: GainNode; gain: GainNode; pan: StereoPannerNode; turn: number }
 const GEARS = [0, 7, 14, 22, 30, 60], VOICES = 5
@@ -22,6 +23,7 @@ export class Sound {
   private noise: AudioBuffer
   private engine: { a: OscillatorNode; b: OscillatorNode; tone: BiquadFilterNode; gain: GainNode; air: GainNode }
   private skid: GainNode
+  private cricket: GainNode
   private siren: { gain: GainNode; pan: StereoPannerNode }
   private wind: GainNode
   private hum: GainNode
@@ -65,6 +67,11 @@ export class Sound {
     this.hum = this.loop('lowpass', 210, 0.4)
     this.murmur = this.loop('bandpass', 520, 1.4)
     this.water = this.loop('bandpass', 760, 0.7)
+    const c = ctx.createOscillator(), trill = ctx.createOscillator(), depth = ctx.createGain(), gate = ctx.createGain()
+    c.frequency.value = 4300; trill.type = 'square'; trill.frequency.value = 17; depth.gain.value = 0.5; gate.gain.value = 0.5
+    this.cricket = ctx.createGain(); this.cricket.gain.value = 0
+    trill.connect(depth).connect(gate.gain); c.connect(gate).connect(this.cricket); c.start(); trill.start()
+    this.wobble(this.cricket, 0.8, 0.5)
     this.wobble(this.murmur, 2.3, 0.4)
     this.wobble(this.water, 0.35, 0.45)
     for (let i = 0; i < VOICES; i++) this.voices.push(this.voice(i))
@@ -255,7 +262,8 @@ export class Sound {
     to(this.hum.gain, 0.16 * inside, 0.5)
     to(this.murmur.gain, Math.min(1, s.people / 14) * 0.18 * inside, 0.4)
     to(this.water.gain, Math.max(0, 1 - s.river / 32) ** 2 * 0.19 * inside, 0.3)
-    if ((this.bird -= dt) < 0) { this.bird = 0.8 + this.rnd() * 5 * (1.6 - s.green); if (this.rnd() < s.green && !s.car) this.chirp() }
+    if ((this.bird -= dt) < 0) { this.bird = 0.8 + this.rnd() * 5 * (1.6 - s.green); if (this.rnd() < s.green * (1 - (s.night ?? 0)) && !s.car) this.chirp() }
+    to(this.cricket.gain, s.car ? 0 : s.green * (s.night ?? 0) ** 2 * 0.02, 0.6)
     if ((this.bell -= dt) < 0) { this.bell = 210; this.bells() }
   }
 }

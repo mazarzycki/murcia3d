@@ -3,6 +3,7 @@ import { BigMap, type Goal } from './bigmap'
 import { loadCity, seeded, type City } from './city'
 import { buildCity } from './cityMesh'
 import { Collision, RIVER, STREET, WATER_Y } from './collision'
+import { language, missing, setLanguage, tr, translatePage } from './i18n'
 import { Input } from './input'
 import { Minimap, streetAt } from './minimap'
 import { CarFleet, STREET_KINDS, TAXI } from './carModels'
@@ -15,7 +16,10 @@ import { Taxi } from './taxi'
 import { euro, Wallet } from './wallet'
 import { keepOut, Pedestrians } from './pedestrians'
 import { Crowd, HERO } from './people'
-import { sky, SUN } from './sky'
+import { advance, clock, Daylight, isNight } from './daylight'
+import { Lights } from './lamps'
+import { sky } from './sky'
+import { dark } from './textures'
 import { Traffic } from './traffic'
 import { Navigation, type Route } from './navigation'
 import { Sound, surfaceAt, surroundings } from './sound'
@@ -33,6 +37,7 @@ const QUALITY = {
 }
 
 async function start() {
+  translatePage()
   const city = await loadCity()
   const world = new Collision(city)
   const view = $<HTMLCanvasElement>('view')
@@ -42,8 +47,11 @@ async function start() {
   renderer.toneMappingExposure = 0.98
   renderer.shadowMap.type = THREE.PCFShadowMap
   const heaven = sky(renderer)
-  scene.fog = new THREE.Fog('#d3dcd8', 170, 640)
-  scene.add(heaven.dome, new THREE.HemisphereLight('#dfeaf5', '#cdb596', 2.7))
+  const daylight = new Daylight(), fog = new THREE.Fog('#d3dcd8', 170, 640), fill = new THREE.HemisphereLight()
+  daylight.set(14)
+  const reflections = heaven.reflect(daylight)
+  scene.fog = fog
+  scene.add(heaven.dome, fill)
   const sun = new THREE.DirectionalLight('#ffecca', 2.5)
   sun.shadow.camera.left = sun.shadow.camera.bottom = -72
   sun.shadow.camera.right = sun.shadow.camera.top = 72
@@ -51,9 +59,10 @@ async function start() {
   sun.shadow.camera.far = 420
   sun.shadow.bias = -0.0006
   sun.shadow.normalBias = 0.06
-  const scenery = buildCity(city, heaven.reflections)
+  const scenery = buildCity(city, reflections)
   const roads = new Navigation(city), dice = seeded(Date.now() & 0xffff)
   scene.add(sun, sun.target, scenery.group, furniture(city, roads, world, isChristmas(new Date())))
+  const lights = new Lights(scene, city, world)
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700)
 
   // ---- state
@@ -61,14 +70,16 @@ async function start() {
   let driving: Vehicle | null = null
   let yaw = player.heading, pitch = -0.2, lookIdle = 9, running = false
   const cars = parkCars(city, world, roads)
-  const fleet = new CarFleet(scene, heaven.reflections), crowd = new Crowd(scene, 100)
+  const fleet = new CarFleet(scene, reflections), crowd = new Crowd(scene, 100)
   const splash = new Splash(scene)
   const signals = new Signals(roads, city)
   const traffic = new Traffic(roads, world, cars, dice, () => {
     const d = dice(), kind = d < 0.06 ? POLICE : d < 0.18 ? TAXI : d < 0.21 ? 6 : d < 0.25 ? 7 : Math.floor(dice() * STREET_KINDS)
     return { kind, colour: kind === TAXI || kind === POLICE ? 0xf4f3ef : PAINT[Math.floor(dice() * PAINT.length)] }
   }, signals, city)
-  let begun = false
+  let begun = false, hour = 16.5, era: 'auto' | 'day' | 'night' = 'auto'
+  try { const k = localStorage.getItem(`${SAVE}-time`); if (k === 'day' || k === 'night') era = k } catch { /* moving time */ }
+  const now24 = () => (era === 'day' ? 14.5 : era === 'night' ? 23 : hour)
   const walkers = new Pedestrians(roads, world, dice, 0)
   /** True if the player cannot see this spot, so things may appear there. */
   const hidden = (x: number, z: number) => {
@@ -91,7 +102,7 @@ async function start() {
   input.onUse = use
   input.onPause = () => (big.open ? closeMap() : running ? pause() : play())
   const big = new BigMap($('bigmap'), $<HTMLCanvasElement>('bigview'), city, map)
-  big.onPick = g => { goal = g.name ? g : { ...g, name: streetAt(city, g.x, g.z) || 'Chosen point' }; plan(); shareMap() }
+  big.onPick = g => { goal = g.name ? g : { ...g, name: streetAt(city, g.x, g.z) || tr('Chosen point') }; plan(); shareMap() }
   input.onMap = () => (big.open ? closeMap() : running && openMap())
   $('map').onclick = $('openmap').onclick = openMap
   $('closemap').onclick = closeMap
@@ -108,11 +119,11 @@ async function start() {
     player.y = player.vy = player.pace = 0
     play()
   }
-  $('note').textContent = city.sample
+  $('note').textContent = tr(city.sample
     ? 'Test city with invented streets. The real centre of Murcia replaces it when the map data is built.'
-    : 'Drive a taxi, dodge the police and get to know the real streets of Murcia.'
+    : 'Drive a taxi, dodge the police and get to know the real streets of Murcia.')
   $<HTMLButtonElement>('play').disabled = false
-  if (wallet.p.rides || wallet.p.cards.length) $('note').textContent = `You have ${euro(wallet.p.money)} and ${wallet.p.cards.length} of ${postcards.length} postcards.`
+  if (wallet.p.rides || wallet.p.cards.length) $('note').textContent = tr(`You have ${euro(wallet.p.money)} and ${wallet.p.cards.length} of ${postcards.length} postcards.`)
 
   function openMap() {
     running = false
@@ -130,9 +141,9 @@ async function start() {
   function shareMap() {
     big.state = { me: driving ?? player, cars, goal, route }
     $('cleargoal').hidden = !goal
-    $('picked').textContent = goal
+    $('picked').textContent = tr(goal
       ? `${goal.name}: ${route ? metres(route.metres) : 'no route found'}${driving ? ' by car' : ' on foot'}`
-      : 'Tap a place to get a route'
+      : 'Tap a place to get a route')
   }
   function plan() {
     if (!goal) return
@@ -141,7 +152,7 @@ async function start() {
     route = roads.route(at, goal, !!driving) ?? roads.route(at, goal, false)
     if (job) return
     if (Math.hypot(at.x - goal.x, at.z - goal.z) < 15 || (route && route.metres < 15)) {
-      notice = `You have arrived: ${goal.name}`
+      notice = tr(`You have arrived: ${goal.name}`)
       sound?.arrive()
       noticeTime = 5
       goal = route = null
@@ -151,8 +162,8 @@ async function start() {
   // ---- work, police and money
   function toast(title: string, text: string, time = 7) {
     const [b, t] = $('toast').children
-    b.textContent = title
-    t.textContent = text
+    b.textContent = tr(title)
+    t.textContent = tr(text)
     $('toast').hidden = false
     toastTime = time
   }
@@ -206,17 +217,17 @@ async function start() {
     $('panel').hidden = false
     $('cash').hidden = $('rows').hidden = false
     $('text').hidden = true
-    $('panel').querySelector('h2')!.textContent = title
+    $('panel').querySelector('h2')!.textContent = tr(title)
     refresh = () => {
       $('cash').textContent = euro(wallet.p.money)
       $('rows').replaceChildren(...rows().map(o => {
         const li = document.createElement('li'), p = document.createElement('p'), b = document.createElement('b')
-        b.textContent = o.title
-        p.append(b, o.text)
+        b.textContent = tr(o.title)
+        p.append(b, tr(o.text))
         li.append(p)
         if (o.button) {
           const k = document.createElement('button')
-          k.textContent = o.button
+          k.textContent = tr(o.button)
           k.disabled = !!o.off
           k.onclick = () => { o.act?.(); refresh() }
           li.append(k)
@@ -227,7 +238,7 @@ async function start() {
           for (const c of o.colours) {
             const k = document.createElement('button')
             k.style.background = `#${c.toString(16).padStart(6, '0')}`
-            k.ariaLabel = 'Colour'
+            k.ariaLabel = tr('Colour')
             k.disabled = !!o.off
             k.onclick = () => { o.pick?.(c); refresh() }
             box.append(k)
@@ -281,7 +292,7 @@ async function start() {
   }
   function eat(at: { name: string }) {
     openPanel(at.name, () => DISHES.map(d => ({
-      title: `${d.name}${wallet.p.dishes.includes(d.id) ? ' ✓' : ''}`, text: d.about, button: euro(d.price), off: wallet.p.money < d.price,
+      title: d.name + (wallet.p.dishes.includes(d.id) ? ' ✓' : ''), text: d.about, button: euro(d.price), off: wallet.p.money < d.price,
       act: () => { if (!wallet.pay(d.price)) return; energy = 120; if (!wallet.p.dishes.includes(d.id)) wallet.p.dishes.push(d.id); wallet.save(); closePanel(); finish() || toast(`¡Qué rico!`, 'Full of energy: you run faster for two minutes.', 4) },
     })))
   }
@@ -303,7 +314,7 @@ async function start() {
     page(title, () => [])
     $('rows').hidden = true
     $('text').hidden = false
-    $('text').replaceChildren(($(template) as unknown as HTMLTemplateElement).content.cloneNode(true))
+    $('text').replaceChildren(($(language === 'es' ? `${template}-es` : template) as unknown as HTMLTemplateElement).content.cloneNode(true))
     $('text').scrollTop = 0
   }
   $('help').onclick = () => read('How to play', 'help-text')
@@ -311,21 +322,27 @@ async function start() {
     read('About', 'about-text')
     const names = new Set(city.roads.map(o => o.n).filter(Boolean)).size, [x0, z0, x1, z1] = city.bounds
     const facts: [string, string][] = [
-      [city.buildings.length.toLocaleString('en'), 'building parts from the land registry'], [names.toLocaleString('en'), 'named streets and squares'],
-      [(city.trees.length / 2).toLocaleString('en'), 'trees'], [`${(((x1 - x0) * (z1 - z0)) / 1e6).toFixed(1)} km²`, 'to walk and drive around'],
+      [city.buildings.length.toLocaleString(language), 'building parts from the land registry'], [names.toLocaleString(language), 'named streets and squares'],
+      [(city.trees.length / 2).toLocaleString(language), 'trees'], [`${(((x1 - x0) * (z1 - z0)) / 1e6).toLocaleString(language, { maximumFractionDigits: 1 })} km²`, 'to walk and drive around'],
     ]
     $('facts').replaceChildren(...facts.map(([n, t]) => {
       const div = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd')
-      dt.textContent = t
+      dt.textContent = tr(t)
       dd.textContent = n
       div.append(dt, dd)
       return div
     }))
   }
+  $('language').textContent = language === 'es' ? 'English' : 'Español'
+  $('language').onclick = () => { if (begun) save(); setLanguage(language === 'es' ? 'en' : 'es') }
   $('settings').onclick = () => page('Settings', () => [
     { title: 'Graphics', text: quality === 'high' ? 'High: shadows, balconies, more traffic and people' : 'Low: for older phones, or to save battery', button: quality === 'high' ? 'Use low' : 'Use high', act: () => {
       setQuality(quality === 'high' ? 'low' : 'high')
       try { localStorage.setItem(`${SAVE}-quality`, quality) } catch { /* not remembered */ }
+    } },
+    { title: 'Time of day', text: era === 'auto' ? 'A day passes in about 20 minutes' : era === 'day' ? 'Always day' : 'Always night', button: era === 'auto' ? 'Always day' : era === 'day' ? 'Always night' : 'Let it pass', act: () => {
+      era = era === 'auto' ? 'day' : era === 'day' ? 'night' : 'auto'
+      try { localStorage.setItem(`${SAVE}-time`, era) } catch { /* not remembered */ }
     } },
     { title: 'Sound', text: soundOn ? 'On' : 'Off', button: soundOn ? 'Turn off' : 'Turn on', act: () => {
       soundOn = !soundOn
@@ -406,6 +423,7 @@ async function start() {
       car: driving && driving.y > -1 ? { speed: driving.speed, throttle: input.gas ? 1 : 0, slip: driving.slip } : null,
       traffic: cars.filter(c => c !== driving && (Math.abs(c.speed) > 0.3 || traffic.has(c))).map(c => ({ id: c, x: c.x, z: c.z, speed: c.speed })),
       people: walkers.list.filter(p => Math.abs(p.x - at.x) < 28 && Math.abs(p.z - at.z) < 28).length,
+      night: daylight.night,
       siren: police.chasing.map(u => u.car).sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0] ?? null,
     }, dt)
   }
@@ -439,8 +457,8 @@ async function start() {
     save()
     $('menu').hidden = false
     $('hud').hidden = true
-    $('play').textContent = 'Continue'
-    $('note').textContent = 'Paused. Your progress is saved.'
+    $('play').textContent = tr('Continue')
+    $('note').textContent = tr('Paused. Your progress is saved.')
     $('reset').hidden = false
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden && running) pause() })
@@ -450,7 +468,7 @@ async function start() {
     try {
       if (player.y < 0 || (driving && driving.y < 0)) return // keep the last save on dry land
       const at = driving ?? player
-      localStorage.setItem(SAVE, JSON.stringify({ v: 1, sample: city.sample, x: at.x, z: at.z, heading: at.heading, driving: !!driving, kind: driving?.kind, colour: driving?.colour, owned: driving?.owned }))
+      localStorage.setItem(SAVE, JSON.stringify({ v: 1, sample: city.sample, x: at.x, z: at.z, heading: at.heading, hour, driving: !!driving, kind: driving?.kind, colour: driving?.colour, owned: driving?.owned }))
       for (const c of cars) if (c.owned >= 0 && wallet.p.cars[c.owned]) wallet.p.cars[c.owned].damage = c.damage
       wallet.save()
     } catch { /* private browsing: play without saving */ }
@@ -461,6 +479,7 @@ async function start() {
       if (s?.v !== 1 || s.sample !== city.sample || ![s.x, s.z, s.heading].every(Number.isFinite)) return
       if (!world.isFree(s.x, s.z, 0.4)) return
       player.x = s.x; player.z = s.z; player.heading = yaw = s.heading
+      if (s.hour >= 0 && s.hour < 24) hour = s.hour
       if (s.driving) {
         const o = wallet.p.cars[s.owned]
         const c = o ? new Vehicle(0, 0, 0, o.colour, o.kind) : cars[0]
@@ -552,6 +571,11 @@ async function start() {
     }
     const me = driving ?? player
     energy -= STEP
+    hour = advance(hour, STEP)
+    const late = isNight(now24())
+    traffic.share = late ? 0.55 : 1
+    walkers.share = late ? 0.4 : 1
+    taxi.night = late
     signals.step(STEP, driving)
     traffic.guest = driving
     const people = [...walkers.list, ...police.units.flatMap(u => u.officer ?? []), ...(taxi.visible ? [taxi.visible] : [])]
@@ -623,6 +647,17 @@ async function start() {
   function draw(dt: number) {
     const at = begun ? driving ?? player : { ...sight, heading: 0 }, eye = camera.position
     heaven.dome.position.set(eye.x, 0, eye.z)
+    const h = now24()
+    daylight.set(h)
+    heaven.set(daylight)
+    fog.color.copy(daylight.fog)
+    fill.color.copy(daylight.sky); fill.groundColor.copy(daylight.earth); fill.intensity = daylight.fill
+    sun.color.copy(daylight.sun); sun.intensity = daylight.power
+    dark.night.value = daylight.night
+    dark.awake.value = h > 12 ? Math.max(0.12, 0.62 - Math.max(0, h - 21.5) * 0.17) : h < 5 ? 0.1 : 0.3 // people go to bed
+    fleet.shine(1 - daylight.night * 0.86)
+    scenery.water.envMapIntensity = 0.8 - daylight.night * 0.68
+    const SUN = daylight.dir
     // The shadow area follows a point ahead of the player, in whole texels so edges do not crawl.
     if (sun.castShadow) {
       const wide = begun ? 72 : 150, texel = (wide * 2) / sun.shadow.mapSize.x, ahead = begun ? 34 : 0, box = sun.shadow.camera
@@ -640,6 +675,7 @@ async function start() {
     for (const n of scenery.near) n.mesh.visible = Math.abs(n.x - at.x) < reach + 50 && Math.abs(n.z - at.z) < reach + 50
     fleet.draw(cars, eye, dt, c => police.has(c) && !!police.stars)
     signals.draw(scene, eye)
+    lights.draw(daylight.night, cars, driving, eye, CarFleet.lens)
     if (driving && driving.damage > 0.45 && Math.random() < dt * 14 * driving.damage) puffs.push({ x: driving.x + Math.sin(driving.heading) * 1.6, y: 0.9 + driving.y, z: driving.z + Math.cos(driving.heading) * 1.6, age: 0 })
     smoke.begin()
     const pm = new THREE.Matrix4()
@@ -659,8 +695,8 @@ async function start() {
     splash.update(dt)
     renderer.render(scene, camera)
   }
-  function say(text: string) { notice = text; noticeTime = 4 }
-  function metres(m: number) { return m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km` }
+  function say(text: string) { notice = tr(text); noticeTime = 4 }
+  function metres(m: number) { return m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toLocaleString(language, { maximumFractionDigits: 1 })} km` }
   let hudWait = 0, planWait = 0
   let edgeWait = 0
   function hud(dt: number) {
@@ -674,20 +710,21 @@ async function start() {
     const at = driving ?? player
     map.draw(at.x, at.z, yaw, at.heading, cars, goal, route)
     $('street').textContent = at.y < 0 ? 'Río Segura' : streetAt(city, at.x, at.z)
-    $('goal').textContent = noticeTime > 0 ? notice : goal && route ? `${goal.name}, ${metres(route.metres)}${taxi.state === 'ride' ? `, ${taxi.left > 0 ? `${Math.floor(taxi.left / 60)}:${String(Math.floor(taxi.left % 60)).padStart(2, '0')}` : 'late'}` : ''}` : ''
+    $('goal').textContent = noticeTime > 0 ? notice : goal && route ? `${goal === taxi.target && taxi.state === 'pickup' ? tr('Passenger') : goal.name}, ${metres(route.metres)}${taxi.state === 'ride' ? `, ${taxi.left > 0 ? `${Math.floor(taxi.left / 60)}:${String(Math.floor(taxi.left % 60)).padStart(2, '0')}` : tr('late')}` : ''}` : ''
     $('money').textContent = euro(wallet.p.money)
+    $('clock').textContent = clock(now24())
     $('stars').textContent = police.stars ? '★'.repeat(police.stars) + '☆'.repeat(3 - police.stars) : ''
     $('stars').classList.toggle('alarm', police.stars > 0 && Math.floor(now / 350) % 2 === 0)
     const offer = chance()
     $('act').hidden = !offer
-    if (offer) $('act').textContent = offer.label
+    if (offer) $('act').textContent = tr(offer.label)
     $('speed').hidden = $('gas').hidden = $('brake').hidden = $('horn').hidden = !driving
     $('run').hidden = !!driving
     if (driving) $('speed').firstElementChild!.textContent = String(Math.round(Math.abs(driving.speed) * 3.6))
     const wading = player.y < 0 && !driving
     const show = wading ? !!world.climbSpot(player) : driving ? Math.abs(driving.speed) <= 4 && driving.y === 0 : !!nearestCar()
     $('use').hidden = !show
-    $('use').textContent = wading ? 'Climb out' : driving ? 'Get out' : 'Get in'
+    $('use').textContent = tr(wading ? 'Climb out' : driving ? 'Get out' : 'Get in')
   }
 
   let ratio = 1
@@ -731,7 +768,7 @@ async function start() {
   }
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, set pitch(v: number) { pitch = v },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); renderer.render(scene, camera) },
@@ -781,5 +818,5 @@ function turnTo(from: number, to: number, share: number) {
 
 start().catch(err => {
   console.error(err)
-  $('note').textContent = `The game could not start: ${err.message}. Reload the page to try again.`
+  $('note').textContent = tr(`The game could not start: ${err.message}. Reload the page to try again.`)
 })

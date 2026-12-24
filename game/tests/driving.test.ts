@@ -5,13 +5,15 @@ import { seeded, type City } from '../src/city'
 import { Collision, RIVER, WATER_Y } from '../src/collision'
 import { Navigation } from '../src/navigation'
 import { Pedestrians } from '../src/pedestrians'
-import { cards, spots } from '../src/murcia'
+import { advance, Daylight } from '../src/daylight'
+import { missing, translate } from '../src/i18n'
+import { cards, DISHES, spots } from '../src/murcia'
 import { Police } from '../src/police'
 import { Signals } from '../src/signals'
 import { surfaceAt, surroundings } from '../src/sound'
 import { bill, Taxi } from '../src/taxi'
 import { steerTo, Traffic } from '../src/traffic'
-import { Vehicle } from '../src/vehicle'
+import { STATS, Vehicle } from '../src/vehicle'
 import { Wallet } from '../src/wallet'
 
 const square = (x: number, z: number, s: number) => [x, z, x + s, z, x + s, z + s, x, z + s]
@@ -233,6 +235,34 @@ test('traffic never turns back in a dead end, and some of it leaves the map', ()
   expect(left).toBeGreaterThan(2)
   expect(net.nodes.length).toBeGreaterThan(0)
 }, 60000)
+test('Spanish texts keep every changing part and never fall back for known sentences', () => {
+  expect(translate('“To Teatro Romea, please!”')).toBe('«¡A Teatro Romea, por favor!»')
+  expect(translate('Your small classic')).toBe('Tu pequeño clásico')
+  expect(translate('Fare €12, tip €6. “Great ride!”')).toBe('Carrera €12, propina €6. «¡Qué buen viaje!»')
+  expect(translate('Cathedral (3 of 14), +€15')).toBe('Catedral (3 de 14), +€15')
+  for (const d of DISHES) translate(d.about)
+  const { c, net } = life()
+  for (const k of cards(c, net)) translate(k.fact)
+  for (const s of STATS) translate(s.name)
+  // Every quoted sentence in the code that is shown to the player.
+  for (const f of ['main', 'taxi']) for (const m of readFileSync(`src/${f}.ts`, 'utf8').matchAll(/(?:say|toast|tr|complain)\('([^'$]+)'|(?:title|text|label|button): '([^'$]+)'/g)) translate(m[1] ?? m[2])
+  expect([...missing]).toEqual(['¡Qué rico!'].filter(t => missing.has(t)))
+})
+test('it gets dark at night and the sun always lights from above', () => {
+  const d = new Daylight()
+  let h = 0, jumps = 0, last = 0
+  for (let i = 0; i < 24 * 60; i++) {
+    h = i / 60
+    d.set(h)
+    expect(d.dir.y).toBeGreaterThan(0.1)
+    if (i) jumps = Math.max(jumps, Math.abs(d.night - last))
+    last = d.night
+  }
+  expect(jumps).toBeLessThan(0.03) // no sudden darkness
+  d.set(12); expect(d.night).toBe(0)
+  d.set(23); expect(d.night).toBe(1)
+  expect(advance(23.999, 1)).toBeLessThan(1)
+})
 test('random driving never enters a building in the built city', () => {
   const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
   const w = new Collision(c), v = new Vehicle(c.spawn[0], c.spawn[1], 0, 0)

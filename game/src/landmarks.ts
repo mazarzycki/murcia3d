@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { City } from './city'
+import { dark } from './textures'
 
 const STONE = '#e0cba4', TRIM = '#f0e3c8', SHADE = '#c0a67e', DARK = '#4a3b2f', ROOF = '#bd8064', DOME = '#7f8f9c'
 
@@ -41,7 +42,14 @@ class Kit {
   }
   mesh() {
     const g = mergeGeometries(this.parts)!
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
+    mat.onBeforeCompile = s => { // floodlights from below after dark
+      s.uniforms.night = dark.night
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHigh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHigh = position.y;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float night;\nvarying float vHigh;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.72, 0.4) * night * (0.34 + 0.5 * exp(-max(vHigh, 0.0) * 0.03)) * (0.8 + 0.2 * sin(vHigh * 0.55));')
+    }
+    const m = new THREE.Mesh(g, mat)
     m.matrixAutoUpdate = false
     m.castShadow = m.receiveShadow = true
     return m

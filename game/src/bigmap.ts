@@ -1,4 +1,5 @@
 import type { City, Place } from './city'
+import { tr } from './i18n'
 import type { Vec } from './collision'
 import type { Minimap } from './minimap'
 import type { Route } from './navigation'
@@ -92,7 +93,7 @@ export class BigMap {
     const [x0, z0, x1, z1] = this.city.bounds
     if (x < x0 || x > x1 || z < z0 || z > z1) return
     const near = this.shown.map(p => ({ p, d: Math.hypot(p.x - x, p.z - z) * this.scale })).filter(o => o.d < 34).sort((a, b) => a.d - b.d)[0]?.p
-    this.onPick(near ? { x: near.x, z: near.z, name: near.n } : { x, z, name: '' })
+    this.onPick(near ? { x: near.x, z: near.z, name: near.shop ? tr(near.n) : near.n } : { x, z, name: '' })
     this.draw()
   }
 
@@ -136,7 +137,7 @@ export class BigMap {
       if (p.k >= 2 && s < 1.6 || p.k >= 4 && s < 2.6) continue
       const [x, y] = at(p.x, p.z)
       g.font = `700 ${p.k < 1 ? 16 : 14}px "Rubik Variable",system-ui,sans-serif`
-      const text = p.n.length > 30 ? p.n.slice(0, 28) + '…' : p.n
+      const name = p.shop ? tr(p.n) : p.n, text = name.length > 30 ? name.slice(0, 28) + '…' : name
       if (!fits(x, y + 7, g.measureText(text).width / 2 + 5, 17)) continue
       this.shown.push(p)
       g.fillStyle = p.shop ? '#1d62a8' : '#b8452b'

@@ -13,10 +13,13 @@ const SIZE = 256
 class Painter {
   c = document.createElement('canvas')
   m = document.createElement('canvas')
+  l = document.createElement('canvas')
   a: CanvasRenderingContext2D
   b: CanvasRenderingContext2D
+  n: CanvasRenderingContext2D
   constructor() {
-    this.c.width = this.c.height = this.m.width = this.m.height = SIZE
+    this.c.width = this.c.height = this.m.width = this.m.height = this.l.width = this.l.height = SIZE
+    this.n = this.l.getContext('2d', { willReadFrequently: true })!
     this.a = this.c.getContext('2d', { willReadFrequently: true })!
     this.b = this.m.getContext('2d', { willReadFrequently: true })!
   }
@@ -25,6 +28,8 @@ class Painter {
     this.a.fillRect(0, 0, SIZE, SIZE)
     this.b.fillStyle = '#fff'
     this.b.fillRect(0, 0, SIZE, SIZE)
+    this.n.fillStyle = '#000'
+    this.n.fillRect(0, 0, SIZE, SIZE)
     this.grain(noise, seed)
   }
   grain(amount: number, seed: number, size = 2) {
@@ -42,6 +47,12 @@ class Painter {
     if (colour.startsWith('rgba')) return
     this.b.fillStyle = tint ? '#fff' : '#000'
     this.b.fillRect(x, y, w, h)
+    this.shine(x, y, w, h, 0)
+  }
+  /** How strongly this part shines when someone has the lights on. */
+  shine(x: number, y: number, w: number, h: number, v: number) {
+    this.n.fillStyle = `rgb(${v * 255},0,0)`
+    this.n.fillRect(x, y, w, h)
   }
   /** A window with frame, reflection of the sky and shadow under the lintel. */
   window(x: number, y: number, w: number, h: number, frame: string, panes = 2, blind = 0, blindColour = '#d9cfbd') {
@@ -53,9 +64,14 @@ class Painter {
       g.addColorStop(0, '#8fb0c2'); g.addColorStop(0.45, '#4d6878'); g.addColorStop(0.5, '#6f8d9d'); g.addColorStop(1, '#2c3b46')
       this.a.fillStyle = g
       this.a.fillRect(px, y + 4, pw, h - 8)
+      const lamp = this.n.createLinearGradient(0, y, 0, y + h)
+      lamp.addColorStop(0, 'rgb(255,0,0)'); lamp.addColorStop(1, 'rgb(120,0,0)')
+      this.n.fillStyle = lamp
+      this.n.fillRect(px, y + 4, pw, h - 8)
     }
     if (blind) {
       this.r(x, y, w, h * blind, blindColour)
+      this.shine(x, y, w, h * blind, 0.12)
       for (let l = 4; l < h * blind; l += 5) this.r(x, y + l, w, 1, 'rgba(0,0,0,.18)')
     }
     this.r(x, y, w, 7, 'rgba(0,0,0,.35)')
@@ -147,40 +163,63 @@ function paint(): Record<number, (p: Painter) => void> {
 }
 
 export function cityTexture() {
+  const lights = new Uint8Array(SIZE * SIZE * Object.keys(L).length)
   const painters = paint(), n = Object.keys(L).length, data = new Uint8Array(SIZE * SIZE * 4 * n), p = new Painter()
   for (let layer = 0; layer < n; layer++) {
     painters[layer](p)
-    const c = p.a.getImageData(0, 0, SIZE, SIZE).data, m = p.b.getImageData(0, 0, SIZE, SIZE).data
+    const c = p.a.getImageData(0, 0, SIZE, SIZE).data, m = p.b.getImageData(0, 0, SIZE, SIZE).data, l = p.n.getImageData(0, 0, SIZE, SIZE).data
     const at = layer * SIZE * SIZE * 4
     for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) { // upside down, as WebGL expects
       const s = ((SIZE - 1 - y) * SIZE + x) * 4, d = at + (y * SIZE + x) * 4
       data[d] = c[s]; data[d + 1] = c[s + 1]; data[d + 2] = c[s + 2]; data[d + 3] = m[s]
+      lights[layer * SIZE * SIZE + y * SIZE + x] = l[s]
     }
   }
-  const t = new THREE.DataArrayTexture(data, SIZE, SIZE, n)
+  const t = new THREE.DataArrayTexture(data, SIZE, SIZE, n), g = new THREE.DataArrayTexture(lights, SIZE, SIZE, n)
   t.format = THREE.RGBAFormat
   t.colorSpace = THREE.SRGBColorSpace
+  g.format = THREE.RedFormat
+  g.wrapS = g.wrapT = THREE.RepeatWrapping
+  g.minFilter = THREE.LinearMipmapLinearFilter
+  g.magFilter = THREE.LinearFilter
+  g.generateMipmaps = true
+  g.unpackAlignment = 1
+  g.needsUpdate = true
   t.wrapS = t.wrapT = THREE.RepeatWrapping
   t.minFilter = THREE.LinearMipmapLinearFilter
   t.magFilter = THREE.LinearFilter
   t.generateMipmaps = true
   t.anisotropy = 8
   t.needsUpdate = true
-  return t
+  return { t, g }
 }
+
+/** Shared by everything that changes after dark: night 0 to 1, and the share of flats with the lights on. */
+export const dark = { night: { value: 0 }, awake: { value: 0.5 } }
 
 /** Lit material that picks a texture layer per surface. Alpha says how much of the tint to use. */
 export function cityMaterial() {
-  const layers = { value: cityTexture() }
+  const made = cityTexture(), layers = { value: made.t }, lamps = { value: made.g }
   const m = new THREE.MeshLambertMaterial({ vertexColors: true })
   m.onBeforeCompile = s => {
-    s.uniforms.layers = layers
+    Object.assign(s.uniforms, { layers, lamps, night: dark.night, awake: dark.awake })
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 surface;\nvarying vec3 vSurface;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = surface;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 surface;\nvarying vec3 vSurface;\nvarying float vHigh;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = surface;\nvHigh = position.y;')
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray layers;\nvarying vec3 vSurface;')
+      .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray layers, lamps;\nuniform float night, awake;\nvarying vec3 vSurface;\nvarying float vHigh;\nfloat dice(vec3 p){ p = fract(p * vec3(0.1031, 0.1137, 0.1379)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }')
       .replace('#include <color_fragment>', 'vec4 look = texture(layers, vec3(vSurface.xy, floor(vSurface.z + 0.5)));\ndiffuseColor.rgb *= look.rgb * mix(vec3(1.0), vColor.rgb, look.a);')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (night > 0.01) {
+          float layer = floor(vSurface.z + 0.5), seed = floor((vSurface.z - layer) * 100.0);
+          float shine = texture(lamps, vec3(vSurface.xy, layer)).r;
+          vec3 flat_ = vec3(floor(vSurface.xy) + 7.0, seed + layer * 3.0 + 1.0);
+          float chance = dice(flat_), on = step(chance, layer >= 8.0 ? min(0.85, awake * 1.5) : awake);
+          vec3 warm = mix(vec3(1.0, 0.62, 0.28), vec3(1.0, 0.86, 0.62), dice(flat_ + 5.0));
+          totalEmissiveRadiance += warm * shine * on * night * (layer >= 8.0 ? 0.62 : 0.72);
+          // Light of the street lamps, strongest near the ground.
+          totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * night * 0.28 * exp(-max(vHigh, 0.0) * 0.24) * step(-0.5, vHigh);
+        }`)
   }
   return m
 }

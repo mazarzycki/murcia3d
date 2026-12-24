@@ -7,6 +7,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#1c4694">
 <meta name="description" content="Drive a taxi through the real streets of Murcia, Spain. A free open-world game in your browser, built from public map data.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NubeCode">
+<meta property="og:title" content="Murcia Open World">
+<meta property="og:description" content="Drive a taxi through the real streets of Murcia, Spain. Free, in your browser.">
+<meta property="og:url" content="https://mazarzycki.github.io/murcia3d/">
+<meta property="og:image" content="https://mazarzycki.github.io/murcia3d/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The word Murcia on white and blue street tiles, above a 3D view of the city and its Cathedral at sunset">
+<meta property="og:locale" content="en_GB">
+<meta property="og:locale:alternate" content="es_ES">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%231c4694'/%3E%3Crect x='3' y='3' width='26' height='26' rx='1' fill='%23f4f8f9'/%3E%3Cpath d='M8 24V8h3l5 9 5-9h3v16h-3.4V14.5L16 23l-4.600-8.500V24z' fill='%231c4694'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/src/style.css">
 </head>
@@ -17,7 +29,7 @@
   <p id="street"></p>
   <p id="speed" hidden><b>0</b> km/h</p>
   <p id="goal"></p>
-  <p id="purse"><b id="money"></b> <span id="stars"></span></p>
+  <p id="purse"><b id="money"></b><span id="clock"></span><span id="stars"></span></p>
   <div id="toast" hidden><b></b><span></span></div>
   <button id="act" hidden></button>
   <button id="pause" aria-label="Pause">II</button>
@@ -56,6 +68,7 @@
       <button id="settings">Settings</button>
       <button id="help">How to play</button>
       <button id="about">About</button>
+      <button id="language" data-keep></button>
     </nav>
     <p id="maker">A project by <a href="https://www.nubecode.eu/" target="_blank" rel="noopener">NubeCode</a></p>
   </div>
@@ -63,7 +76,7 @@
 <template id="help-text">
   <h3>What to do</h3>
   <ul>
-    <li><b>Work.</b> Get into a taxi, tap <b>Start work</b> and stop at the yellow light. Drive passengers where they want to go. Fast and careful pays best.</li>
+    <li><b>Work.</b> Get into a taxi, tap <b>Start work</b> and stop at the yellow light. Drive passengers where they want to go. Fast and careful pays best, and fares are 30% higher at night.</li>
     <li><b>Spend.</b> Blue lights are garages: repairs, paint, upgrades and new cars. Orange lights are bars with local dishes.</li>
     <li><b>Explore.</b> Green lights mark sights. Each one adds a postcard to your album.</li>
     <li><b>Stay out of trouble.</b> Hitting people, taking a car from its driver or running a red light near a patrol brings the police. Get out of sight, or repaint your car.</li>
@@ -118,6 +131,65 @@
 
   <h3>Credits</h3>
   <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, available under the Open Database License. Building data from the <a href="https://www.catastro.hacienda.gob.es/" target="_blank" rel="noopener">Dirección General del Catastro</a>, adapted for this game. This is not official land registry information. Fonts: Yeseva One and Rubik, under the SIL Open Font License.</p>
+</template>
+<template id="help-text-es">
+  <h3>Qué hacer</h3>
+  <ul>
+    <li><b>Trabaja.</b> Sube a un taxi, toca <b>Empezar turno</b> y para en la luz amarilla. Lleva a los pasajeros a donde te pidan. Rápido y con cuidado se gana más, y de noche la carrera cuesta un 30 % más.</li>
+    <li><b>Gasta.</b> Las luces azules son talleres: reparaciones, pintura, mejoras y coches nuevos. Las naranjas son bares con platos de aquí.</li>
+    <li><b>Explora.</b> Las luces verdes marcan monumentos. Cada uno añade una postal a tu álbum.</li>
+    <li><b>No te metas en líos.</b> Atropellar a alguien, quitarle el coche a un conductor o saltarte un semáforo delante de una patrulla atrae a la policía. Escóndete o cambia el color del coche.</li>
+  </ul>
+  <h3>Pantalla táctil</h3>
+  <p>La parte izquierda mueve o gira. Arrastra en la parte derecha para mirar alrededor. Toca el mapa pequeño para ver toda la ciudad y elegir un destino.</p>
+  <h3>Teclado</h3>
+  <dl class="keys">
+    <div><dt>W A S D</dt><dd>andar, conducir</dd></div><div><dt>E</dt><dd>subir o bajar</dd></div><div><dt>F</dt><dd>turno, taller, comida</dd></div>
+    <div><dt>Mayús</dt><dd>correr</dd></div><div><dt>Espacio</dt><dd>freno de mano</dd></div><div><dt>H</dt><dd>claxon</dd></div><div><dt>M</dt><dd>mapa</dd></div><div><dt>Esc</dt><dd>pausa</dd></div>
+  </dl>
+</template>
+<template id="about-text-es">
+  <p class="lead">Este juego convierte el centro real de Murcia en un pequeño mundo abierto que funciona en el navegador. Es un proyecto de <a href="https://www.nubecode.eu/" target="_blank" rel="noopener">NubeCode</a>.</p>
+
+  <h3>De dónde sale la ciudad</h3>
+  <p>Nadie ha modelado estas calles a mano. Se generan a partir de dos fuentes públicas:</p>
+  <ul>
+    <li><b>La Dirección General del Catastro</b> aporta el contorno de cada edificio y su número de plantas.</li>
+    <li><b>OpenStreetMap</b> aporta las calles con sus nombres, anchuras y sentidos, el río, los parques, los árboles, las paradas de autobús y de taxi, los monumentos y los edificios de fuera del mapa.</li>
+  </ul>
+  <dl class="facts" id="facts"></dl>
+
+  <h3>Del mapa al juego</h3>
+  <ol>
+    <li>Un programa en Python descarga las dos fuentes y las convierte a metros alrededor de la Catedral.</li>
+    <li>Las plantas se convierten en alturas. Los patios quedan abiertos y los pasajes bajo edificios, libres.</li>
+    <li>El suelo se divide en calzada, acera, parque y agua, para que nada se solape.</li>
+    <li>El resultado es un solo archivo compacto. Tu navegador lo convierte en 3D al empezar.</li>
+  </ol>
+
+  <h3>Hecho con Claude</h3>
+  <p>El juego se desarrolló conversando con <a href="https://claude.com" target="_blank" rel="noopener">Claude</a>, el modelo de IA de Anthropic. NubeCode marcó la dirección, eligió qué construir y lo probó en un móvil. Claude ayudó a escribir el código, desde el generador de la ciudad hasta el tráfico, los sonidos y esta página.</p>
+
+  <h3>Con qué está hecho</h3>
+  <dl class="stack">
+    <div><dt>Juego</dt><dd>TypeScript y Three.js, dibujado con WebGL</dd></div>
+    <div><dt>Generador de la ciudad</dt><dd>Python con Shapely, pyproj, lxml y httpx</dd></div>
+    <div><dt>Conducción, tráfico, policía y rutas</dt><dd>Código propio, sin motor de física ni de juegos</dd></div>
+    <div><dt>Fachadas, árboles, coches y personas</dt><dd>Creados con código, sin imágenes ni modelos descargados</dd></div>
+    <div><dt>Sonido</dt><dd>Web Audio, generado mientras juegas, sin grabaciones</dd></div>
+    <div><dt>Compilación y pruebas</dt><dd>Vite, Vitest y pytest</dd></div>
+    <div><dt>Alojamiento</dt><dd>GitHub Actions genera la ciudad y la publica en GitHub Pages</dd></div>
+  </dl>
+  <p>El código fuente está en <a href="https://github.com/mazarzycki/murcia3d" target="_blank" rel="noopener">GitHub</a>.</p>
+
+  <h3>Real e inventado</h3>
+  <p>Las calles, la forma de los edificios y la mayoría de las alturas son reales. La Catedral, el Puente Viejo, el Puente Nuevo y el Teatro Romea son modelos simplificados. Las ventanas, las tiendas, los talleres, los tipos de árboles y algunos semáforos son inventados, igual que todas las personas y los coches.</p>
+
+  <h3>Tus datos</h3>
+  <p>No hay cuentas y el juego no te rastrea. Tu partida se guarda solo en este navegador.</p>
+
+  <h3>Créditos</h3>
+  <p>Datos del mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores de OpenStreetMap</a>, disponibles bajo la Open Database License. Datos de edificios de la <a href="https://www.catastro.hacienda.gob.es/" target="_blank" rel="noopener">Dirección General del Catastro</a>, adaptados para este juego. No es información catastral oficial. Tipografías: Yeseva One y Rubik, con licencia SIL Open Font License.</p>
 </template>
 <script type="module" src="/src/main.ts"></script>
 </body>

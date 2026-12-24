@@ -99,10 +99,16 @@ export class CarFleet {
   private wheels: Copies
   private flash: Copies
   private roll = new WeakMap<Vehicle, number>()
+  private shiny: THREE.MeshStandardMaterial[] = []
+  /** Reflections of the sky, weaker at night. */
+  shine(v: number) { this.shiny[0].envMapIntensity = 0.9 * v; this.shiny[1].envMapIntensity = 1.1 * v }
+  /** Where the lights sit: distance to the front, height in front and behind. */
+  static lens(c: Vehicle): [number, number, number] { const d = DESIGNS[c.kind]; return [d.nose + 0.075, Math.min(0.72, d.hood - 0.16) + 0.03, d.belt - 0.24] }
   constructor(scene: THREE.Scene, reflections: THREE.Texture) {
     const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.25, envMap: reflections, envMapIntensity: 0.9 })
     const glass = new THREE.MeshStandardMaterial({ color: '#1c262d', roughness: 0.06, metalness: 0.5, envMap: reflections, envMapIntensity: 1.1 })
     const parts = new THREE.MeshLambertMaterial({ vertexColors: true })
+    this.shiny = [paint, glass]
     this.kinds = DESIGNS.map(d => {
       const c = cabin(d)
       return {

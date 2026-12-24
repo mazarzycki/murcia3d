@@ -14,6 +14,7 @@ export class Person implements Figure {
 /** People walk along pavements, squares and footpaths near the player. */
 export class Pedestrians {
   list: Person[] = []
+  share = 1 // part of the people who are out now
   onFall = (_: Person, __: Vehicle) => {}
   constructor(private net: Navigation, private world: Collision, private rnd: () => number, count: number) { this.resize(count) }
   resize(n: number) {
@@ -56,9 +57,10 @@ export class Pedestrians {
   step(dt: number, me: { x: number; z: number; y: number }, onFoot: boolean, cars: Vehicle[], hidden: (x: number, z: number) => boolean) {
     const fast = cars.filter(c => Math.abs(c.speed) > 1.2 && Math.hypot(c.x - me.x, c.z - me.z) < AREA + 20)
     const close = cars.filter(c => Math.hypot(c.x - me.x, c.z - me.z) < AREA)
-    let placed = 0
+    let placed = 0, n = 0
     for (const p of this.list) {
-      if (Math.hypot(p.x - me.x, p.z - me.z) > AREA) { if (placed++ < 3) this.place(p, me.x, me.z, hidden); continue }
+      const rest = n++ >= this.list.length * this.share
+      if (Math.hypot(p.x - me.x, p.z - me.z) > AREA) { if (rest) p.x = 1e6; else if (placed++ < 3) this.place(p, me.x, me.z, hidden); continue }
       if (p.lying > 0) { // knocked over: slide, lie still, get up again
         p.lying -= dt
         p.x += p.vx * dt; p.z += p.vz * dt
