@@ -41,7 +41,7 @@ export function furniture(city: City, net: Navigation, world: Collision, christm
     }
   })
   many(join([cyl(0.09, 0.11, 0.85, 0.42, '#3a4247'), cyl(0.1, 0.1, 0.1, 0.72, '#e8e4da'), tinted(new THREE.SphereGeometry(0.1, 8, 5).translate(0, 0.86, 0), '#3a4247')]), posts)
-  const clear = (l: { p: { x: number; z: number }; m: THREE.Matrix4 }[], r: number) => l.filter(o => world.isFree(o.p.x, o.p.z, r)).map(o => o.m)
+  const clear = (l: { p: { x: number; z: number }; m: THREE.Matrix4 }[], r: number) => l.filter(o => world.isFree(o.p.x, o.p.z, r) && !net.onStreet(o.p.x, o.p.z, 0.1)).map(o => o.m)
   many(shelter, clear(city.street.stops.map(s => kerb(s, 1.9)), 1))
   many(sign, clear(city.street.taxis.map(s => kerb(s, 0.8)), 0.4))
   const flat = (l: [number, number][]) => l.map(([x, z]) => ({ p: { x, z }, m: new THREE.Matrix4().makeTranslation(x, 0, z) }))

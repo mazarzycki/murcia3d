@@ -62,7 +62,7 @@ async function start() {
   const scenery = buildCity(city, reflections)
   const roads = new Navigation(city), dice = seeded(Date.now() & 0xffff)
   scene.add(sun, sun.target, scenery.group, furniture(city, roads, world, isChristmas(new Date())))
-  const lights = new Lights(scene, city, world)
+  const lights = new Lights(scene, city, world, roads)
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700)
 
   // ---- state
@@ -710,7 +710,9 @@ async function start() {
     const at = driving ?? player
     map.draw(at.x, at.z, yaw, at.heading, cars, goal, route)
     $('street').textContent = at.y < 0 ? 'Río Segura' : streetAt(city, at.x, at.z)
-    $('goal').textContent = noticeTime > 0 ? notice : goal && route ? `${goal === taxi.target && taxi.state === 'pickup' ? tr('Passenger') : goal.name}, ${metres(route.metres)}${taxi.state === 'ride' ? `, ${taxi.left > 0 ? `${Math.floor(taxi.left / 60)}:${String(Math.floor(taxi.left % 60)).padStart(2, '0')}` : tr('late')}` : ''}` : ''
+    $('notice').hidden = noticeTime <= 0
+    $('notice').textContent = notice
+    $('goal').textContent = goal && route ? `${goal === taxi.target && taxi.state === 'pickup' ? tr('Passenger') : goal.name}, ${metres(route.metres)}${taxi.state === 'ride' ? `, ${taxi.left > 0 ? `${Math.floor(taxi.left / 60)}:${String(Math.floor(taxi.left % 60)).padStart(2, '0')}` : tr('late')}` : ''}` : ''
     $('money').textContent = euro(wallet.p.money)
     $('clock').textContent = clock(now24())
     $('stars').textContent = police.stars ? '★'.repeat(police.stars) + '☆'.repeat(3 - police.stars) : ''
@@ -768,7 +770,7 @@ async function start() {
   }
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, set pitch(v: number) { pitch = v },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); renderer.render(scene, camera) },

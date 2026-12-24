@@ -26,9 +26,12 @@
 <canvas id="view" aria-label="Game view"></canvas>
 <div id="hud" hidden>
   <canvas id="map" width="240" height="240" role="button" aria-label="Open the full map"></canvas>
-  <p id="street"></p>
-  <p id="speed" hidden><b>0</b> km/h</p>
-  <p id="goal"></p>
+  <div id="info">
+    <p id="street"></p>
+    <p id="goal"></p>
+    <p id="speed" hidden><b>0</b> km/h</p>
+  </div>
+  <p id="notice" role="status" hidden></p>
   <p id="purse"><b id="money"></b><span id="clock"></span><span id="stars"></span></p>
   <div id="toast" hidden><b></b><span></span></div>
   <button id="act" hidden></button>

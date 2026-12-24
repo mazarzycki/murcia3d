@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { City } from './city'
 import type { Collision } from './collision'
+import type { Navigation } from './navigation'
 import { box, Copies, join, tinted } from './shapes'
 import type { Vehicle } from './vehicle'
 
@@ -17,6 +18,7 @@ function glow(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void)
 
 /** Street lamps along the streets and paths, plus the lights of the cars. */
 export class Lights {
+  readonly spots: [number, number, number, number][] = []
   private pools: THREE.MeshBasicMaterial
   private bulbs: THREE.MeshBasicMaterial
   private pool = new THREE.Group()
@@ -27,8 +29,8 @@ export class Lights {
   /** The only real light: the headlights of the player's own car. */
   private head = new THREE.SpotLight('#fff1d0', 0, 48, 0.62, 0.7, 1.1)
 
-  constructor(scene: THREE.Scene, city: City, world: Collision) {
-    const spots: [number, number, number, number][] = [] // x, z, direction to the street, reach
+  constructor(scene: THREE.Scene, city: City, world: Collision, net: Navigation) {
+    const spots = this.spots // x, z, direction to the street, reach
     const grid = new Map<string, [number, number][]>()
     const add = (x: number, z: number, turn: number, reach: number) => {
       const cx = Math.floor(x / 18), cz = Math.floor(z / 18)
@@ -46,7 +48,13 @@ export class Lights {
         const [ax, az, bx, bz] = r.p.slice(i, i + 4), len = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / len, dz = (bz - az) / len
         for (; next < len; next += cars ? 26 : 30) {
           const o = (r.w / 2 + (cars ? 0.75 : 0.35)) * side
-          add(ax + dx * next - dz * o, az + dz * next + dx * o, Math.atan2(dz * side, -dx * side), cars ? Math.min(1.5, r.w / 6) : 0.4)
+          // If that side is another street or a wall, try the opposite kerb.
+          for (const s of [o, -o]) {
+            const x = ax + dx * next - dz * s, z = az + dz * next + dx * s
+            if (net.onStreet(x, z) || !world.isFree(x, z, 0.3)) continue
+            add(x, z, Math.atan2(dz * Math.sign(s), -dx * Math.sign(s)), cars ? Math.min(1.5, r.w / 6) : 0.4)
+            break
+          }
           side = -side
         }
         next -= len

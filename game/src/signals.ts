@@ -6,7 +6,7 @@ import type { Vehicle } from './vehicle'
 
 export type Light = 'green' | 'amber' | 'red'
 /** One street leading to a junction with lights. at = metres from its start to the stop line. */
-export interface Approach { x: number; z: number; heading: number; at: number; group: 0 | 1; shift: number; w: number }
+export interface Approach { x: number; z: number; heading: number; at: number; group: 0 | 1; shift: number; w: number; pole: [number, number] | null }
 const GREEN = 11, AMBER = 2.5, CLEAR = 1.5, HALF = GREEN + AMBER + CLEAR
 
 /** Traffic lights: the mapped ones, plus big junctions where the map has none. */
@@ -38,7 +38,7 @@ export class Signals {
       const shift = taken.length * 7.3
       into.forEach(([a, n, h], i) => {
         const d = Math.hypot(N[n].x - N[a].x, N[n].z - N[a].z), at = Math.max(d * 0.45, d - 8)
-        this.approaches.set(`${a}>${n}`, { x: N[a].x + Math.sin(h) * at, z: N[a].z + Math.cos(h) * at, heading: h, at, group: groups[i], shift, w: this.width([a, n, h]) })
+        this.approaches.set(`${a}>${n}`, { x: N[a].x + Math.sin(h) * at, z: N[a].z + Math.cos(h) * at, heading: h, at, group: groups[i], shift, w: this.width([a, n, h]), pole: this.kerb(N[a].x + Math.sin(h) * at, N[a].z + Math.cos(h) * at, h, this.width([a, n, h])) })
       })
       taken.push({ x, z })
       this.junctions.push({ x, z, real })
@@ -49,6 +49,15 @@ export class Signals {
       .sort((a, b) => b.w - a.w).forEach(o => { if (this.junctions.length < 20) add(o.n.x, o.n.z, false) })
   }
   private width([a, n]: [number, number, number]) { return this.net.nodes[a].to.find(e => e.n === n)?.w ?? 5 }
+
+  /** A spot for the light beside the stop line: right first, then left, never on a roadway. */
+  private kerb(x: number, z: number, h: number, w: number): [number, number] | null {
+    for (const back of [0, 2, 4]) for (const o of [0.55, 1.1, 1.8]) for (const side of [1, -1]) {
+      const d = (w / 2 + o) * side, px = x - Math.sin(h) * back - Math.cos(h) * d, pz = z - Math.cos(h) * back + Math.sin(h) * d
+      if (!this.net.onStreet(px, pz, 0.2)) return [px, pz]
+    }
+    return null
+  }
 
   approach(a: number, n: number) { return this.approaches.get(`${a}>${n}`) }
   light(s: Approach): Light {
@@ -84,8 +93,9 @@ export class Signals {
     const m = new THREE.Matrix4(), l = new THREE.Matrix4(), c = new THREE.Color()
     for (const s of this.approaches.values()) {
       if (Math.hypot(s.x - eye.x, s.z - eye.z) > 170) continue
-      const o = s.w / 2 + 0.55, on = this.light(s)
-      m.makeRotationY(s.heading).setPosition(s.x - Math.cos(s.heading) * o, 0, s.z + Math.sin(s.heading) * o)
+      if (!s.pole) continue
+      const on = this.light(s)
+      m.makeRotationY(s.heading).setPosition(s.pole[0], 0, s.pole[1])
       this.poles.add(m)
       for (const [name, y, bright, dim] of [['red', 3.4, '#ff3322', '#3a1210'], ['amber', 3.1, '#ffb020', '#3a2a0c'], ['green', 2.8, '#2dff7a', '#0f3319']] as const)
         this.lamps!.add(l.makeTranslation(0, y, -0.14).premultiply(m), c.set(on === name ? bright : dim))

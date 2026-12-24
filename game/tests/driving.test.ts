@@ -263,6 +263,12 @@ test('it gets dark at night and the sun always lights from above', () => {
   d.set(23); expect(d.night).toBe(1)
   expect(advance(23.999, 1)).toBeLessThan(1)
 })
+test('traffic lights stand beside the street, never on it', () => {
+  const { sig, net } = life()
+  const poles = [...sig.approaches.values()].map(a => a.pole).filter(p => p !== null)
+  expect(poles.length).toBeGreaterThan(sig.approaches.size * 0.8)
+  for (const [x, z] of poles) expect(net.onStreet(x, z, 0.1)).toBe(false)
+})
 test('random driving never enters a building in the built city', () => {
   const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
   const w = new Collision(c), v = new Vehicle(c.spawn[0], c.spawn[1], 0, 0)

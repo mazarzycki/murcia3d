@@ -17,10 +17,15 @@ a{color:inherit;text-underline-offset:3px}
 #hud button{pointer-events:auto;background:var(--shade);border-radius:50%;width:74px;height:74px;touch-action:none}
 #hud button.on{background:var(--cobalt)}
 #map{left:14px;top:14px;width:120px;height:120px;border-radius:50%;pointer-events:auto;cursor:pointer;touch-action:none;border:3px solid var(--glaze);background:#d9c7a4}
-#street{left:146px;top:16px;max-width:calc(100% - 330px);padding:3px 11px 4px;background:var(--glaze);color:var(--cobalt);border:2px solid var(--cobalt);box-shadow:0 0 0 2px var(--glaze);border-radius:2px;font:400 16px/1.25 "Yeseva One",Georgia,serif}
+/* street sign, destination and speed stacked, however long the names are */
+#info{left:146px;top:16px;right:170px;display:flex;flex-direction:column;align-items:flex-start;gap:7px}
+#info p{margin:0}
+#street{padding:3px 11px 4px;background:var(--glaze);color:var(--cobalt);border:2px solid var(--cobalt);box-shadow:0 0 0 2px var(--glaze);border-radius:2px;font:400 16px/1.25 "Yeseva One",Georgia,serif}
 #street:empty{display:none}
-#goal{left:146px;right:170px;top:54px;font-size:15px;color:#ffe79a;text-shadow:0 1px 4px #000a}
-#speed{left:146px;top:74px;text-shadow:0 1px 4px #000a}
+#goal{font-size:15px;color:#ffe79a;text-shadow:0 1px 4px #000,0 0 10px #0008}
+#goal:empty{display:none}
+#notice{left:50%;top:96px;transform:translateX(-50%);width:max-content;max-width:min(420px,calc(100% - 32px));padding:9px 16px;border-radius:8px;background:rgba(16,31,62,.9);color:#fff;font-size:16px;line-height:1.3;text-align:center;text-wrap:balance}
+#speed{line-height:1;text-shadow:0 1px 4px #000a}
 #speed b{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
 #purse{right:72px;top:18px;text-align:right;font-size:20px;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000a}
 #clock{display:block;font-size:15px;font-weight:500;line-height:1.2}
@@ -100,5 +105,5 @@ h1{margin:0;font:400 1em/1 "Yeseva One",Georgia,serif;--t:clamp(46px,min(11vw,15
 .stack div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:4px 18px;padding:9px 0;border-top:1px solid #14264a22}
 .keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 18px}.keys div{display:flex;gap:10px;align-items:baseline}
 #text .keys dt{min-width:64px;text-align:center;border:1.5px solid var(--cobalt);border-radius:4px;padding:1px 6px;color:var(--cobalt);font-size:14px}
-@media(max-width:560px){#toast{width:calc(100% - 28px);bottom:250px}#street{top:16px;max-width:calc(100% - 226px);font-size:15px}#goal{top:66px;right:14px}#purse{top:120px;right:14px}#speed{top:96px}.stack div{grid-template-columns:1fr}}
+@media(max-width:560px){#toast{width:calc(100% - 28px);bottom:250px}#info{right:72px}#street{font-size:15px}#purse{top:126px;right:14px}#notice{top:204px}.stack div{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

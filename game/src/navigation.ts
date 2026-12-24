@@ -4,6 +4,7 @@ import type { Vec } from './collision'
 export interface Route { points: Vec[]; metres: number }
 /** car = cars may drive this way. road = it is a car street. one = one-way street. */
 export interface Edge { n: number; d: number; car: boolean; road: boolean; one: boolean; w: number; ring: boolean }
+interface Edge2 { ax: number; az: number; bx: number; bz: number; half: number; road: boolean }
 interface Node extends Vec { to: Edge[] }
 
 /** The street network. Cars follow one-way streets, people on foot do not have to. */
@@ -51,6 +52,27 @@ export class Navigation {
       if (both.size > best.size) best = both
     }
     return best
+  }
+
+  private cells = new Map<string, Edge2[]>()
+  /** Is this point on the roadway of any car street (or within `margin` of it)? For paths, only their middle counts. */
+  onStreet(x: number, z: number, margin = 0.35) {
+    if (!this.cells.size) for (const e of this.edges) {
+      const a = this.nodes[e.a], b = this.nodes[e.b], t = a.to.find(o => o.n === e.b)!, half = t.road ? t.w / 2 : Math.min(0.6, t.w / 4), n = Math.ceil(t.d / 8)
+      const line = { ax: a.x, az: a.z, bx: b.x, bz: b.z, half, road: t.road }, seen = new Set<string>()
+      for (let i = 0; i <= n; i++) for (const ox of [-15, 0, 15]) for (const oz of [-15, 0, 15]) {
+        const key = `${Math.floor((a.x + ((b.x - a.x) * i) / n + ox) / 15)},${Math.floor((a.z + ((b.z - a.z) * i) / n + oz) / 15)}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        const l = this.cells.get(key)
+        if (l) l.push(line)
+        else this.cells.set(key, [line])
+      }
+    }
+    return (this.cells.get(`${Math.floor(x / 15)},${Math.floor(z / 15)}`) ?? []).some(e => {
+      const dx = e.bx - e.ax, dz = e.bz - e.az, t = Math.max(0, Math.min(1, ((x - e.ax) * dx + (z - e.az) * dz) / (dx * dx + dz * dz || 1)))
+      return Math.hypot(x - e.ax - dx * t, z - e.az - dz * t) < e.half + (e.road ? margin : 0)
+    })
   }
 
   /** Junctions: how many different car streets meet at a point. */
