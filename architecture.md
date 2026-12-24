@@ -114,6 +114,7 @@ murcia-open-world/
     │   ├── taxi.ts               Passengers, fares and tips
     │   ├── delivery.ts           Orders, customers, food that cools down, pay
     │   ├── story.ts              Missions as data, and the class that runs them
+    │   ├── follow.ts             Camera behind the player on foot
     │   ├── materials.ts          Loads the surface photos and holds their shader code
     │   ├── roofs.ts              Sloping tile roofs, and what stands on flat ones
     │   ├── races.ts              Race routes on the street network, gates, medal times

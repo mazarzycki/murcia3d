@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { BigMap, type Goal } from './bigmap'
+import { follow } from './follow'
 import { loadMaterials } from './materials'
 import { loadCity, seeded, type City } from './city'
 import { buildCity } from './cityMesh'
@@ -743,6 +744,8 @@ async function start() {
       yaw = turnTo(yaw, driving.heading + (driving.speed < -1.5 ? Math.PI : 0), 1 - Math.exp(-3.2 * dt))
       pitch += (0.24 - pitch) * (1 - Math.exp(-2 * dt))
     }
+    // On foot the camera swings behind you too, unless you have just looked around yourself.
+    if (!driving && lookIdle > 0.7 && player.pace > 0.4) yaw = follow(yaw, player.heading, player.pace, dt)
     const fast = driving ? Math.min(1, Math.abs(driving.speed) / 36) : 0
     const want = driving ? 6.6 + fast * 2.2 : 4.6
     // Follows falls smoothly and stays just above the water while swimming.
@@ -934,7 +937,7 @@ async function start() {
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
   if (manual) Object.assign(window, { game: { story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
-    get driving() { return driving }, set yaw(v: number) { yaw = v }, set pitch(v: number) { pitch = v },
+    get driving() { return driving }, set yaw(v: number) { yaw = v }, get camYaw() { return yaw }, set pitch(v: number) { pitch = v },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); renderer.render(scene, camera) },
     show: (dt = 0.016) => { input.read(); moveCamera(dt); hudWait = 0; hud(dt); draw(dt) } } })

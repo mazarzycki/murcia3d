@@ -7,6 +7,7 @@ import { Navigation } from '../src/navigation'
 import { Delivery, payment } from '../src/delivery'
 import { medal, Race, tracks } from '../src/races'
 import { Pedestrians } from '../src/pedestrians'
+import { follow } from '../src/follow'
 import { advance, Daylight } from '../src/daylight'
 import { missing, translate } from '../src/i18n'
 import { cards, DISHES, spots } from '../src/murcia'
@@ -379,6 +380,15 @@ test('story people stand on dry, free ground, and every story text has a Spanish
     for (const s of m.steps) if (s.at) expect(net.route(story.home.road, net.spot({ x: s.at[0], z: s.at[1] }, true), true)).not.toBeNull()
   }
   expect([...missing].slice(before)).toEqual([])
+})
+test('on foot the camera swings behind the player, without spinning when stepping back', () => {
+  const after = (heading: number, pace: number, seconds: number) => { let yaw = 0; for (let i = 0; i < seconds * 60; i++) yaw = follow(yaw, heading, pace, 1 / 60); return yaw }
+  expect(after(1.2, 3, 2)).toBeCloseTo(1.2, 1) // a corner to the left
+  expect(after(-1.2, 3, 2)).toBeCloseTo(-1.2, 1)
+  expect(after(1.2, 3, 0.1)).toBeLessThan(0.3) // softly, not at once
+  expect(after(Math.PI, 3, 3)).toBe(0) // straight towards the camera
+  expect(after(1.2, 0, 3)).toBe(0) // standing still
+  expect(follow(3.1, -3.1, 3, 1)).toBeGreaterThan(3.1) // takes the short way round
 })
 test('random driving never enters a building in the built city', () => {
   const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
