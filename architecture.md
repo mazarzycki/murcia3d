@@ -62,7 +62,7 @@ flowchart LR
   PLAYER <--> LS[(localStorage)]
 ```
 
-Everything up to GitHub Pages runs inside one GitHub Actions workflow. There is no server or database of our own, so hosting is only static files.
+Everything up to GitHub Pages runs inside one GitHub Actions workflow. There is no server or database of our own, so hosting is only static files. Visits and events are counted by GoatCounter, without cookies.
 
 | From | To | Through | When |
 |---|---|---|---|
@@ -114,6 +114,7 @@ murcia-open-world/
     │   ├── taxi.ts               Passengers, fares and tips
     │   ├── delivery.ts           Orders, customers, food that cools down, pay
     │   ├── story.ts              Missions as data, and the class that runs them
+    │   ├── count.ts              Anonymous event counts (GoatCounter)
     │   ├── follow.ts             Camera behind the player on foot
     │   ├── materials.ts          Loads the surface photos and holds their shader code
     │   ├── roofs.ts              Sloping tile roofs, and what stands on flat ones

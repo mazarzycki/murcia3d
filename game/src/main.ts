@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { BigMap, type Goal } from './bigmap'
+import { count } from './count'
 import { follow } from './follow'
 import { loadMaterials } from './materials'
 import { loadCity, seeded, type City } from './city'
@@ -198,6 +199,7 @@ async function start() {
   taxi.say = say
   taxi.onTarget = t => { goal = t; route = null; planWait = 0 }
   taxi.onPaid = b => {
+    count('First taxi ride', true)
     sound?.coins()
     toast(`+${euro(b.fare + b.tip)}`, b.tip ? `Fare ${euro(b.fare)}, tip ${euro(b.tip)}. ${b.tip > b.fare * 0.7 ? '“Great ride!”' : '“Thank you, bye!”'}` : `Fare ${euro(b.fare)}, no tip this time.`, 4)
   }
@@ -208,7 +210,7 @@ async function start() {
     sound?.coins()
     if (left) toast(`+${euro(money)}`, `${left} ${left === 1 ? 'order' : 'orders'} left`, 3)
   }
-  delivery.onDone = (earned, all) => { if (earned || all) toast(all ? 'All delivered' : 'Delivery ended', all ? `${euro(earned)} earned. Come back for more orders.` : `${euro(earned)} earned.`, 6) }
+  delivery.onDone = (earned, all) => { if (all) count('Delivery round done'); if (earned || all) toast(all ? 'All delivered' : 'Delivery ended', all ? `${euro(earned)} earned. Come back for more orders.` : `${euro(earned)} earned.`, 6) }
 
   const medalName = ['no medal', 'Bronze', 'Silver', 'Gold']
   const secs = (t: number) => t.toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -220,6 +222,7 @@ async function start() {
   }
   race.onGate = () => sound?.beep(true)
   race.onFinish = (t, time) => {
+    count(`Race finished ${medalName[medal(t, time)]}`)
     goal = route = null
     const before = wallet.p.races[t.id], old = before ? medal(t, before) : 0, now = medal(t, time), prize = Math.max(0, PRIZES[now] - PRIZES[old])
     if (!before || time < before) wallet.p.races[t.id] = Math.round(time * 100) / 100
@@ -263,12 +266,14 @@ async function start() {
     after = then
   }
   story.onFail = (why, m) => {
+    count(`Mission ${wallet.p.story + 1} failed`)
     sound?.no()
     openPanel(why, () => [
       { title: m.title, text: 'You can try again right now, or come back to Lola later.', button: 'Try again', act: () => { closePanel(); story.begin(driving ?? player, true) } },
     ])
   }
   story.onWin = (m, prize) => {
+    count(`Mission ${wallet.p.story} done`)
     sound?.coins()
     toast(`${m.title}: done, +${euro(prize)}`, story.finished ? 'That was the whole story. Thank you for playing!' : 'Lola has more work for you when you are ready.', 8)
   }
@@ -572,6 +577,7 @@ async function start() {
   function play() {
     if (!greeted && !story.done && !story.mission) toast('Lola needs a driver', 'She is waiting near Plaza de las Flores. Look for the white light, or open Story in the menu.', 9)
     greeted = true
+    count('Play', true)
     running = true
     begun = true
     camera.clearViewOffset()
@@ -901,6 +907,12 @@ async function start() {
   setQuality(kept === 'low' || kept === 'high' ? kept : memory < 6 ? 'low' : 'high')
 
   let last = now, played = 0, shown = 0, debt = 0, slow = 0, frames = 0
+  let minutes = 0
+  /** After every full minute of play. */
+  function minute() {
+    if (++minutes === 2) count(`Speed ${measured < 30 ? 'below 30' : measured < 50 ? '30 to 50' : 'above 50'} on ${quality}`)
+    if (minutes === 5 || minutes === 15) count(`Played ${minutes} minutes`)
+  }
   function frame(time: number) {
     const dt = Math.min(0.1, (time - last) / 1000)
     last = now = time
@@ -913,7 +925,7 @@ async function start() {
       // Lower the resolution if the phone cannot hold about 40 frames per second.
       played += dt
       shown++
-      if (played >= 60) { measured = Math.round(shown / played); played = shown = 0 }
+      if (played >= 60) { measured = Math.round(shown / played); played = shown = 0; minute() }
       slow += dt
       if (++frames === 90) {
         if (slow / 90 > 0.025 && ratio > 1) { ratio = Math.max(1, ratio * 0.8); resize() }
