@@ -195,6 +195,8 @@ export class Sound {
       o.connect(f); o.start(t); o.stop(t + length + 0.08)
     }
   }
+  /** Countdown and checkpoints: higher = go. */
+  beep(high: boolean) { const out = this.exit(null, 0, 1)!; this.tone(out, 'triangle', high ? 880 : 440, high ? 880 : 440, 0.24, high ? 0.45 : 0.16) }
   coins() { const out = this.exit(null, 0, 1)!; [1320, 1760, 2210].forEach((f, i) => this.tone(out, 'sine', f, f, 0.13, 0.28, i * 0.07)) }
   no() { const out = this.exit(null, 0, 1)!; this.tone(out, 'triangle', 230, 170, 0.2, 0.22) }
   arrive() { const out = this.exit(null, 0, 1)!; [523, 659, 784].forEach((f, i) => this.tone(out, 'triangle', f, f, 0.16, 0.5, i * 0.13, 0.01)) }

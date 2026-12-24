@@ -28,7 +28,7 @@ export const DISHES: Dish[] = [
   { id: 'paparajote', name: 'Paparajote', price: 2.5, about: 'A lemon leaf fried in batter with sugar and cinnamon. Do not eat the leaf!' },
 ]
 export interface Card extends Vec { id: string; fact: string }
-export interface Spot extends Vec { name: string; kind: 'garage' | 'food' }
+export interface Spot extends Vec { name: string; kind: 'garage' | 'food' | 'delivery' | 'race'; id?: string }
 
 /** Finds a place to stand at each sight, on the footpath closest to it. */
 export function cards(city: City, net: Navigation): Card[] {
@@ -53,12 +53,20 @@ export function spots(city: City, net: Navigation): Spot[] {
     const p = city.places.find(o => o.n === find)
     if (p) { const s = find.startsWith('Catedral') ? { x: city.spawn[0] - 12, z: city.spawn[1] + 3 } : net.spot(p, false); list.push({ name, kind: 'food', x: s.x, z: s.z }) }
   }
+  // Orders are loaded at the kerb closest to the real kitchens.
+  for (const find of ['Mercado de Verónicas', 'Plaza de las Flores', 'Plaza Mayor']) {
+    const p = city.places.find(o => o.n === find)
+    if (!p) continue
+    const s = net.spot(p, true), o = Math.max(0, s.w / 2 - 1.2)
+    const at = { x: s.x - Math.cos(s.heading) * o, z: s.z + Math.sin(s.heading) * o }
+    if (!list.some(q => q.kind === 'delivery' && Math.hypot(q.x - at.x, q.z - at.z) < 60)) list.push({ name: `Delivery, ${find}`, kind: 'delivery', ...at })
+  }
   for (const [name, x, z] of [['Garage Norte', 150, -240], ['Garage del Carmen', -190, 330]] as const) {
     const s = net.spot({ x, z }, true), o = s.w / 2 - 1.2
     list.push({ name, kind: 'garage', x: s.x - Math.cos(s.heading) * Math.max(0, o), z: s.z + Math.sin(s.heading) * Math.max(0, o) })
   }
   return list
 }
-export const asPlaces = (s: Spot[]): Place[] => s.map(p => ({ n: p.name, x: Math.round(p.x), z: Math.round(p.z), k: p.kind === 'garage' ? 1 : 2, shop: true }))
+export const asPlaces = (s: Spot[]): Place[] => s.map(p => ({ n: p.name, x: Math.round(p.x), z: Math.round(p.z), k: p.kind === 'food' ? 2 : 1, shop: true }))
 /** The city hangs its Christmas lights from December until Epiphany. */
 export const isChristmas = (d: Date) => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6)

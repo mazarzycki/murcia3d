@@ -4,6 +4,8 @@ import { expect, test } from 'vitest'
 import { seeded, type City } from '../src/city'
 import { Collision, RIVER, WATER_Y } from '../src/collision'
 import { Navigation } from '../src/navigation'
+import { Delivery, payment } from '../src/delivery'
+import { medal, Race, tracks } from '../src/races'
 import { Pedestrians } from '../src/pedestrians'
 import { advance, Daylight } from '../src/daylight'
 import { missing, translate } from '../src/i18n'
@@ -210,7 +212,7 @@ test('lights never show green to crossing streets at the same time', () => {
 test('every postcard, bar and garage can be reached on foot', () => {
   const { c, w, net } = life(), all = [...cards(c, net), ...spots(c, net)]
   for (const p of all) expect([p, w.isFree(p.x, p.z, 0.4)]).toEqual([p, true])
-  if (!c.sample) { expect(cards(c, net).length).toBe(14); expect(spots(c, net).length).toBe(5) }
+  if (!c.sample) { expect(cards(c, net).length).toBe(14); expect(spots(c, net).length).toBeGreaterThanOrEqual(6) }
 })
 test('traffic never turns back in a dead end, and some of it leaves the map', () => {
   const { c, t, net, cars, sig } = life(6), me = { x: c.bounds[2] - 90, z: c.spawn[1] }
@@ -245,7 +247,7 @@ test('Spanish texts keep every changing part and never fall back for known sente
   for (const k of cards(c, net)) translate(k.fact)
   for (const s of STATS) translate(s.name)
   // Every quoted sentence in the code that is shown to the player.
-  for (const f of ['main', 'taxi']) for (const m of readFileSync(`src/${f}.ts`, 'utf8').matchAll(/(?:say|toast|tr|complain)\('([^'$]+)'|(?:title|text|label|button): '([^'$]+)'/g)) translate(m[1] ?? m[2])
+  for (const f of ['main', 'taxi', 'delivery']) for (const m of readFileSync(`src/${f}.ts`, 'utf8').matchAll(/(?:say|toast|tr|complain)\('([^'$]+)'|(?:title|text|label|button): '([^'$]+)'/g)) translate(m[1] ?? m[2])
   expect([...missing]).toEqual(['¡Qué rico!'].filter(t => missing.has(t)))
 })
 test('it gets dark at night and the sun always lights from above', () => {
@@ -269,6 +271,55 @@ test('traffic lights stand beside the street, never on it', () => {
   expect(poles.length).toBeGreaterThan(sig.approaches.size * 0.8)
   for (const [x, z] of poles) expect(net.onStreet(x, z, 0.1)).toBe(false)
 })
+test('an autopilot delivers warm food, and cold or shaken food pays less', () => {
+  expect(payment(500, 1, false)).toBeGreaterThan(payment(500, 0.2, false))
+  expect(payment(500, 1, true)).toBeGreaterThan(payment(500, 1, false))
+  const { c, w, net, rnd } = life(4), wallet = new Wallet('test2'), job = new Delivery(net, w, wallet, rnd), at = spots(c, net).find(s => s.kind === 'delivery')!
+  const s = net.spot(at, true), car = new Vehicle(s.x, s.z, s.heading, 0, 3)
+  let ended = false, all = false, path: { x: number; z: number }[] = [], i = 0, still = 0, back = 0
+  job.onTarget = t => { path = t ? net.route(car, t, true)!.points : []; i = 0 }
+  job.onDone = (_, a) => { ended = true; all = a }
+  job.start(car)
+  expect(job.left).toBeGreaterThanOrEqual(3)
+  let warm = 1
+  for (let k = 0; k < 60 * 900 && !ended; k++) {
+    warm = job.warm
+    job.step(1 / 60, car)
+    if (!job.target) continue
+    if (k % 300 === 0) { path = net.route(car, job.target, true)!.points; i = 0 }
+    while (i < path.length - 1 && Math.hypot(path[i].x - car.x, path[i].z - car.z) < 6) i++
+    const d = Math.hypot(job.target.x - car.x, job.target.z - car.z)
+    still = d > 12 && Math.abs(car.speed) < 0.3 ? still + 1 : 0
+    if (still > 90) { still = 0; back = 80 }
+    if (back-- > 0) { car.step(1 / 60, { throttle: -1, steer: 0.6, handbrake: false }, w); continue }
+    steerTo(car, path[i] ?? car, d < 7 ? 0 : Math.min(10, 2 + d * 0.5, i < path.length - 1 ? 10 : 5), 1 / 60, w)
+  }
+  expect([ended, all]).toEqual([true, true])
+  expect(warm).toBeGreaterThan(0.02) // 36 km/h is enough to arrive before it is cold
+  expect(wallet.p.money).toBeGreaterThan(35)
+}, 60000)
+test('races: three courses with fair medals, checkpoints in order and a clean finish', () => {
+  const { net, w } = life(), all = tracks(net)
+  expect(all.length).toBe(3)
+  for (const t of all) {
+    expect(t.times[0]).toBeLessThan(t.times[1])
+    expect(t.metres / t.times[0]).toBeLessThan(25) // gold is possible without flying
+    const race = new Race(), car = new Vehicle(0, 0, 0, 0, 6)
+    let time = 0, i = 1
+    race.onFinish = (_, s) => { time = s }
+    race.begin(t, car)
+    for (let k = 0; k < 60 * 200 && race.running; k++) {
+      race.step(1 / 60, car)
+      if (race.held) { expect(Math.abs(car.speed)).toBe(0); continue }
+      while (i < t.path.length - 1 && Math.hypot(t.path[i].x - car.x, t.path[i].z - car.z) < 3.5 + car.speed * 0.28) i++
+      const p = t.path[i], n = t.path[i + 1], left = Math.hypot(p.x - car.x, p.z - car.z)
+      let goal = 14
+      if (n) { const a = Math.atan2(p.x - car.x, p.z - car.z), b = Math.atan2(n.x - p.x, n.z - p.z), turn = Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))); goal = Math.min(goal, Math.sqrt(Math.max(4, 13 - turn * 9) ** 2 + 18 * Math.max(0, left - 3))) }
+      steerTo(car, p, goal, 1 / 60, w, 2.6)
+    }
+    expect([t.id, time > 0, medal(t, time) >= 1]).toEqual([t.id, true, true])
+  }
+}, 60000)
 test('random driving never enters a building in the built city', () => {
   const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
   const w = new Collision(c), v = new Vehicle(c.spawn[0], c.spawn[1], 0, 0)
