@@ -117,6 +117,7 @@ murcia-open-world/
     │   ├── story.ts              Missions as data, and the class that runs them
     │   ├── count.ts              Anonymous event counts (GoatCounter)
     │   ├── stadium.ts            La Condomina: stands, pitch, spectators, scoreboard
+    │   ├── spectators.ts         People in the stands, in three levels of detail
     │   ├── match.ts              The friendly: players, ball, score, fans in the street
     │   ├── penalties.ts          Five shots against the keeper
     │   ├── follow.ts             Camera behind the player on foot

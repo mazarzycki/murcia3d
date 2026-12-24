@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { seeded, type City } from './city'
 import type { Collision, Vec } from './collision'
 import { box, join, tinted } from './shapes'
+import { Spectators } from './spectators'
 import { dark } from './textures'
 
 /**
@@ -60,9 +61,7 @@ export class Stadium {
   group = new THREE.Group()
   private board: ReturnType<typeof picture>
   private shown = ''
-  private crowd: THREE.InstancedMesh
-  private cheer = { value: 0 }
-  private time = { value: 0 }
+  private crowd: Spectators
   private ballMesh: THREE.Mesh
   private aim: THREE.Mesh
 
@@ -81,7 +80,7 @@ export class Stadium {
     for (let i = 0; i < ROWS; i++) {
       const y = 1.1 + i * RISE, x0 = ix + 0.5 + i * dx, z0 = iz + 0.5 + i * dz
       frame(x0, z0, x0 + dx, z0 + dz, 0, y, GREY)
-      frame(x0 + dx * 0.45, z0 + dz * 0.45, x0 + dx * 0.95, z0 + dz * 0.95, y, y + 0.2, i % 7 === 3 ? PALE : RED)
+      frame(x0 + dx * 0.45, z0 + dz * 0.45, x0 + dx * 0.95, z0 + dz * 0.95, y, y + 0.38, i % 7 === 3 ? PALE : RED)
     }
     frame(ix + 0.2, iz + 0.2, ix + 0.5, iz + 0.5, 0, 1.25, PALE, RED)
     const top = 1.1 + ROWS * RISE + 0.9
@@ -147,27 +146,17 @@ export class Stadium {
     const frameBox = new THREE.Mesh(join([box(0.4, 6.1, 13.4, -ax + 1.35, 13.4, 0, '#2a2d30'), box(0.4, 10.5, 0.4, -ax + 1.3, 5.2, -4, '#55595c'), box(0.4, 10.5, 0.4, -ax + 1.3, 5.2, 4, '#55595c')]), solid)
     this.group.add(lawn, name, board, frameBox)
 
-    // Spectators: one simple shape, drawn many times.
-    const seat = join([tinted(new THREE.CapsuleGeometry(0.17, 0.42, 1, 6).scale(1.15, 1, 0.8).translate(0, 0.48, 0)), tinted(new THREE.SphereGeometry(0.115, 6, 4).scale(0.95, 1.15, 1).translate(0, 0.98, 0), '#c99a74')])
-    const cloth = lit(new THREE.MeshLambertMaterial({ vertexColors: true })), flood = cloth.onBeforeCompile
-    cloth.onBeforeCompile = (s, r) => {
-      flood.call(cloth, s, r)
-      Object.assign(s.uniforms, { cheer: this.cheer, time: this.time })
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float cheer, time;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat own = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 2.3;\ntransformed.y += max(0.0, sin(time * (7.0 + fract(own) * 3.0) + own)) * (0.025 + 0.42 * cheer);')
-    }
-    const r = seeded(19), m = new THREE.Matrix4(), c = new THREE.Color(), COLOURS = ['#b3262b', '#b3262b', '#b3262b', '#8e1f22', '#f1ece2', '#f1ece2', '#2f4a66', '#c9a04a', '#3a3f45']
-    this.crowd = new THREE.InstancedMesh(seat, cloth, SEATS)
+    // Spectators sit on the seats and look at the pitch.
+    const r = seeded(19), taken = new Set<string>(), COLOURS = ['#b3262b', '#b3262b', '#a92a2c', '#8e1f22', '#c4483f', '#f1ece2', '#e6dccb', '#2f4a66', '#c9a04a', '#3a3f45', '#6f8f7a', '#8fb0c4'], seats: ConstructorParameters<typeof Spectators>[1] = []
     for (let i = 0; i < SEATS; i++) {
-      const row = Math.floor(r() * ROWS), y = 1.1 + row * RISE + 0.12, side = r(), x0 = ix + 0.5 + (row + 0.62) * dx, z0 = iz + 0.5 + (row + 0.62) * dz
-      let x = 0, z = 0
-      if (side < 0.44) { z = z0; x = (r() * 2 - 1) * (x0 - 2) } else if (side < 0.76) { z = -z0; x = (r() * 2 - 1) * (x0 - 2) } else if (side < 0.89) { x = -x0; z = (r() * 2 - 1) * (z0 - 2) } else { x = x0; z = (r() < 0.5 ? -1 : 1) * (GATE + 2 + r() * (z0 - GATE - 3)) }
-      this.crowd.setMatrixAt(i, m.makeRotationY(Math.atan2(-x, -z)).setPosition(x, y, z))
-      this.crowd.setColorAt(i, c.set(COLOURS[Math.floor(r() * COLOURS.length)]))
+      const row = Math.floor(r() * ROWS), y = 1.1 + row * RISE + 0.38, side = r(), x0 = ix + 0.5 + (row + 0.74) * dx, z0 = iz + 0.5 + (row + 0.74) * dz, place = (v: number) => Math.round(v / 0.56) * 0.56
+      let x = 0, z = 0, turn = 0
+      if (side < 0.44) { z = z0; x = place((r() * 2 - 1) * (x0 - 2)); turn = Math.PI } else if (side < 0.76) { z = -z0; x = place((r() * 2 - 1) * (x0 - 2)) } else if (side < 0.89) { x = -x0; z = place((r() * 2 - 1) * (z0 - 2)); turn = Math.PI / 2 } else { x = x0; z = place((r() < 0.5 ? -1 : 1) * (GATE + 2 + r() * (z0 - GATE - 3))); turn = -Math.PI / 2 }
+      if (taken.has(`${x.toFixed(1)},${z.toFixed(1)}`)) { i--; continue } // one person per seat
+      taken.add(`${x.toFixed(1)},${z.toFixed(1)}`)
+      seats.push({ x, z, m: new THREE.Matrix4().makeRotationY(turn + (r() - 0.5) * 0.3).setPosition(x, y, z), c: new THREE.Color(COLOURS[Math.floor(r() * COLOURS.length)]) })
     }
-    this.crowd.count = 0
-    this.crowd.frustumCulled = false
-    this.group.add(this.crowd)
+    this.crowd = new Spectators(this.group, seats, dark.night)
     this.ballMesh = new THREE.Mesh(tinted(new THREE.IcosahedronGeometry(0.13, 2), '#f7f7f4'), solid)
     this.ballMesh.castShadow = true
     this.aim = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.34, 28).rotateY(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd23a', side: THREE.DoubleSide, toneMapped: false, depthTest: false, transparent: true }))
@@ -178,14 +167,11 @@ export class Stadium {
   private lamps: THREE.MeshBasicMaterial
 
   /** full: how many seats are taken, 0 to 1. Ball and aim are positions on the pitch. */
-  draw(o: { eye: Vec; time: number; full: number; cheer: number; ball: { x: number; y: number; z: number } | null; aim: { y: number; z: number } | null; board: string[] }) {
+  draw(o: { eye: Vec & { y: number }; time: number; full: number; cheer: number; ball: { x: number; y: number; z: number } | null; aim: { y: number; z: number } | null; board: string[] }) {
     const p = toLocal(o.eye), near = Math.hypot(p.x, p.z) < 420
     this.group.visible = near
     if (!near) return
-    this.time.value = o.time % 1000
-    this.cheer.value = o.cheer
-    this.crowd.count = Math.hypot(p.x, p.z) < 230 ? Math.round(SEATS * o.full) : 0
-    this.crowd.visible = this.crowd.count > 0
+    this.crowd.draw({ ...p, y: o.eye.y }, o.time, Math.hypot(p.x, p.z) < 230 ? Math.round(SEATS * o.full) : 0, o.cheer, o.ball ?? { x: 0, z: 0 })
     this.lamps.color.set('#c8cfd2').lerp(new THREE.Color('#fffdf2'), dark.night.value)
     this.ballMesh.visible = !!o.ball
     if (o.ball) { this.ballMesh.position.set(o.ball.x, o.ball.y + 0.15, o.ball.z); this.ballMesh.rotation.set(o.ball.z * 6, 0, -o.ball.x * 6) }
