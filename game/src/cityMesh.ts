@@ -14,7 +14,7 @@ const BRICK = ['#b57a60', '#c08a6a', '#a86d56', '#c79c7c']
 const ROOFS = ['#bd8064', '#c6937a', '#b09a88', '#c1b1a0']
 const CLAY = ['#c4805c', '#cf8f68', '#b8734f', '#c99a78']
 const AWNINGS = ['#2f6b4f', '#8e2f22', '#c98a2e', '#2f5575', '#e8dcc2', '#7b3b52']
-const GROUND = { road: '#8b8783', path: '#dccbb0', park: '#8fab66', pave: '#cbc1b4', water: '#4f8a83' }
+const GROUND = { road: '#8b8783', path: '#bdae97', park: '#8fab66', pave: '#aea69b', water: '#4f8a83' }
 const GROUND_LAYER = { road: L.asphalt, path: L.paving, park: L.grass, pave: L.paving, water: L.plain }
 
 class Batch {

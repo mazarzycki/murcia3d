@@ -59,4 +59,4 @@ python mapbuilder/build_city.py build
 
 ## Data
 
-Map data © OpenStreetMap contributors (ODbL). Building data from the Dirección General del Catastro. The game shows these credits in its menu. Check both sets of terms before publishing changes to the data.
+Map data © OpenStreetMap contributors (ODbL). Surface photos by Poly Haven (CC0). Building data from the Dirección General del Catastro. The game shows these credits in its menu. Check both sets of terms before publishing changes to the data.

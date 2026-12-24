@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { seeded } from './city'
+import { M, PHOTO_CODE, photos } from './materials'
 
 /** Every surface of the city is one layer of a single texture, so a whole block is one draw call. */
 export const L = {
@@ -100,7 +101,6 @@ function paint(): Record<number, (p: Painter) => void> {
     },
     [L.brick]: p => {
       p.wall('#fff', 9, 5)
-      for (let y = 0; y < 256; y += 8) { p.r(0, y, 256, 1, 'rgba(255,240,220,.35)'); for (let x = (y % 16) * 1.2; x < 256; x += 20) p.r(x, y, 1, 8, 'rgba(255,240,220,.3)') }
       p.r(0, 240, 256, 16, '#efe8da'); p.window(76, 70, 104, 130, '#f6f3ec', 2, 0.25)
     },
     [L.bay]: p => {
@@ -146,30 +146,13 @@ function paint(): Record<number, (p: Painter) => void> {
       for (let y = 56; y < 256; y += 13) p.r(28, y, 200, 2, 'rgba(0,0,0,.22)')
       p.r(28, 52, 200, 9, 'rgba(0,0,0,.4)')
     },
-    [L.asphalt]: p => { p.wall('#fff', 15, 21); p.grain(7, 22, 3); p.grain(3, 29, 16) },
-    [L.paving]: p => {
-      p.wall('#fff', 5, 23)
-      for (let i = 0; i < 256; i += 32) { p.r(i, 0, 1.5, 256, 'rgba(60,40,20,.22)'); p.r(0, i, 256, 1.5, 'rgba(60,40,20,.22)') }
-      const r = seeded(24)
-      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) p.r(x * 32 + 1, y * 32 + 1, 31, 31, `rgba(${r() > 0.5 ? '255,245,225' : '90,60,30'},${r() * 0.1})`)
-    },
-    [L.grass]: p => { p.wall('#fff', 20, 25); p.grain(12, 26, 4); p.grain(8, 30, 20) },
-    [L.roof]: p => { p.wall('#fff', 8, 27); for (let y = 0; y < 256; y += 16) p.r(0, y, 256, 3, 'rgba(60,20,0,.16)') },
-    [L.tiles]: p => { // rows of curved clay tiles
-      p.wall('#fff', 9, 31)
-      const r = seeded(32)
-      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
-        const g = p.a.createLinearGradient(x * 32, 0, x * 32 + 32, 0), v = 0.05 + r() * 0.2
-        g.addColorStop(0, 'rgba(40,12,4,.62)'); g.addColorStop(0.18, `rgba(60,20,8,${v})`); g.addColorStop(0.45, 'rgba(255,225,190,.28)'); g.addColorStop(0.8, `rgba(70,25,10,${v})`); g.addColorStop(1, 'rgba(40,12,4,.62)')
-        p.a.fillStyle = g
-        p.a.fillRect(x * 32, y * 32, 32, 32)
-        p.r(x * 32, y * 32 + 28, 32, 4, 'rgba(35,10,4,.42)')
-      }
-    },
-    [L.stone]: p => {
-      p.wall('#fff', 7, 28)
-      for (let y = 0; y < 256; y += 32) { p.r(0, y, 256, 2, 'rgba(70,45,15,.2)'); for (let x = (y % 64) ; x < 256; x += 64) p.r(x, y, 2, 32, 'rgba(70,45,15,.2)') }
-    },
+    // The rest gets its look from photographed materials.
+    [L.asphalt]: p => p.wall('#fff', 8, 21),
+    [L.paving]: p => p.wall('#fff', 2, 23),
+    [L.grass]: p => { p.wall('#fff', 6, 25); p.grain(8, 30, 20) },
+    [L.roof]: p => p.wall('#fff', 3, 27),
+    [L.tiles]: p => p.wall('#fff', 3, 31),
+    [L.stone]: p => p.wall('#fff', 3, 28),
   }
 }
 
@@ -218,12 +201,12 @@ export function cityMaterial() {
   const made = cityTexture(), layers = { value: made.t }, lamps = { value: made.g }
   const m = new THREE.MeshLambertMaterial({ vertexColors: true })
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { layers, lamps, night: dark.night, awake: dark.awake, skyHigh: dark.high, skyLow: dark.low, relief: dark.relief })
+    Object.assign(s.uniforms, { layers, lamps, night: dark.night, awake: dark.awake, skyHigh: dark.high, skyLow: dark.low, relief: dark.relief, colours: photos.colours, bumps: photos.bumps })
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 surface;\nvarying vec3 vSurface;\nvarying float vHigh;\nvarying vec2 vPlan;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = surface;\nvHigh = position.y;\nvPlan = position.xz;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 surface;\nvarying vec3 vSurface;\nvarying float vHigh;\nvarying vec2 vPlan;\nvarying vec3 vWorldUp;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = surface;\nvHigh = position.y;\nvPlan = position.xz;\nvWorldUp = normal;')
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray layers, lamps;\nuniform float night, awake, relief;\nuniform vec3 skyHigh, skyLow;\nvarying vec3 vSurface;\nvarying float vHigh;\nvarying vec2 vPlan;\nfloat dice(vec3 p){ p = fract(p * vec3(0.1031, 0.1137, 0.1379)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }')
+      .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray layers, lamps;\nuniform float night, awake, relief;\nuniform vec3 skyHigh, skyLow;\nvarying vec3 vSurface;\nvarying float vHigh;\nvarying vec2 vPlan;\nvarying vec3 vWorldUp;\n' + PHOTO_CODE + '\nfloat dice(vec3 p){ p = fract(p * vec3(0.1031, 0.1137, 0.1379)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }')
       .replace('#include <color_fragment>', `
         float sheet = floor(vSurface.z + 0.5), glass = 0.0, reveal = 0.0;
         vec3 room = vec3(1.0);
@@ -292,11 +275,19 @@ export function cityMaterial() {
         vec4 look = textureGrad(layers, vec3(uv, sheet), ux, uy);
         diffuseColor.rgb *= look.rgb * mix(vec3(1.0), vColor.rgb, look.a);
         diffuseColor.rgb *= 1.0 - reveal * 0.42;
+        vec3 wn = normalize(vWorldUp);
+        vec2 spot_ = onSurface(vec3(vPlan.x, vHigh, vPlan.y), wn);
+        int kind_ = sheet == 3.0 ? ${M.brick} : sheet == 13.0 ? ${M.asphalt} : sheet == 14.0 ? ${M.slabs} : sheet == 15.0 ? ${M.grass} : sheet == 16.0 ? ${M.terrace} : sheet == 17.0 ? ${M.stone} : sheet == 19.0 ? ${M.clay} : abs(wn.y) > 0.8 ? -1 : ${M.plaster};
+        if (sheet == 19.0) spot_ = vec2(vSurface.x * 1.9, vSurface.y * 2.4);
+        float worn = look.a * (1.0 - glass) * (1.0 - reveal * 0.5);
+        if (kind_ >= 0) diffuseColor.rgb *= mix(vec3(1.0), photoOf(kind_, spot_), worn);
         // Large soft stains, so walls, asphalt and paving do not repeat.
         vec2 wide = sheet > 12.5 && sheet < 16.5 ? vPlan * 0.021 : vec2(vPlan.x + vPlan.y, vHigh * 0.7) * 0.03;
         float stain = texture(layers, vec3(wide, 13.0), 5.0).g + texture(layers, vec3(wide * 3.7, 13.0), 5.0).g;
         diffuseColor.rgb *= 1.0 + (stain - 1.86) * 1.5 * (1.0 - glass);
         diffuseColor.rgb = mix(diffuseColor.rgb, room * 0.3, room == vec3(1.0) ? 0.0 : glass);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        if (kind_ >= 0 && relief > 0.5) normal = normalize(mix(normal, normalize(mat3(viewMatrix) * bumpOf(kind_, spot_, wn, 1.0)), worn));`)
       .replace('#include <opaque_fragment>', `
         if (glass > 0.01) { // the sky above and the street below, mirrored in the glass
           vec2 cell = floor(uv * vec2(3.0, 2.0));

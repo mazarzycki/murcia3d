@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { City } from './city'
+import { M, PHOTO_CODE, photos } from './materials'
 import { dark } from './textures'
 
 const STONE = '#e0cba4', TRIM = '#f0e3c8', SHADE = '#c0a67e', DARK = '#4a3b2f', ROOF = '#bd8064', DOME = '#7f8f9c'
@@ -44,9 +45,16 @@ class Kit {
     const g = mergeGeometries(this.parts)!
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
     mat.onBeforeCompile = s => { // floodlights from below after dark
-      s.uniforms.night = dark.night
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHigh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHigh = position.y;')
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float night;\nvarying float vHigh;')
+      Object.assign(s.uniforms, { night: dark.night, relief: dark.relief, colours: photos.colours, bumps: photos.bumps })
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHigh;\nvarying vec3 vSpot, vWorldUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHigh = position.y;\nvSpot = position; vWorldUp = normal;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform float night, relief;\nvarying float vHigh;\nvarying vec3 vSpot, vWorldUp;\n' + PHOTO_CODE)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          vec3 wn = normalize(vWorldUp);
+          vec2 spot_ = onSurface(vSpot, wn);
+          float worn = smoothstep(1.12, 1.4, diffuseColor.r / max(diffuseColor.b, 0.01)); // only the sandstone, not the blue tiles
+          diffuseColor.rgb *= mix(vec3(1.0), photoOf(${M.stone}, spot_), worn);`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          if (relief > 0.5) normal = normalize(mix(normal, normalize(mat3(viewMatrix) * bumpOf(${M.stone}, spot_, wn, 1.0) * faceDirection), worn));`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.72, 0.4) * night * (0.34 + 0.5 * exp(-max(vHigh, 0.0) * 0.03)) * (0.8 + 0.2 * sin(vHigh * 0.55));')
     }
     const m = new THREE.Mesh(g, mat)

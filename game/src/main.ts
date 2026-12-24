@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { BigMap, type Goal } from './bigmap'
+import { loadMaterials } from './materials'
 import { loadCity, seeded, type City } from './city'
 import { buildCity } from './cityMesh'
 import { Collision, RIVER, STREET, WATER_Y } from './collision'
@@ -41,7 +42,7 @@ const QUALITY = {
 
 async function start() {
   translatePage()
-  const city = await loadCity()
+  const [city] = await Promise.all([loadCity(), loadMaterials()])
   const world = new Collision(city)
   const view = $<HTMLCanvasElement>('view')
   const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' })
