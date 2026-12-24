@@ -383,7 +383,8 @@ def build(sample: bool = False) -> dict:
         if line.intersection(river).length > 10:
             bridges.append(longer(line).buffer(width / 2 + 0.4, cap_style="flat"))
     # Lanes and pavements of one bridge are mapped separately: close the slits between them.
-    deck = unary_union(bridges).buffer(2, join_style="mitre").buffer(-2, join_style="mitre").intersection(river)
+    deck = unary_union(bridges).buffer(2, join_style="mitre").buffer(-2, join_style="mitre")
+    deck = deck.intersection(river.buffer(0.5))  # overlaps the bank, a hairline gap would swallow cars
 
     # Mapped streets that run through a building are arches and passages: open them.
     index = STRtree([shape for shape, _ in footprints])

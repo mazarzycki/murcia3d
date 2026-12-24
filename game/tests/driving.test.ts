@@ -123,6 +123,16 @@ test('ground pieces are triangulated without overlaps, which would flicker', () 
   }
   expect(wrong).toBeLessThan(5) // square metres in the whole city
 })
+test('streets are never over water, not even at the seam between bank and bridge', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City, w = new Collision(c)
+  let wet = 0
+  for (const r of c.roads) if (r.c) for (let i = 0; i + 3 < r.p.length; i += 2) {
+    const [ax, az, bx, bz] = r.p.slice(i, i + 4), n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.004)
+    if (!c.river.some(q => q.some((v, k) => k % 2 === 0 && Math.hypot(v - ax, q[k + 1] - az) < 60 + n * 0.004))) continue
+    for (let k = 0; k <= n; k++) if (w.overWater(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n)) wet++
+  }
+  expect(wet).toBe(0)
+}, 60000)
 test('random driving never enters a building in the built city', () => {
   const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
   const w = new Collision(c), v = new Vehicle(c.spawn[0], c.spawn[1], 0, 0)
