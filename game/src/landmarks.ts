@@ -118,7 +118,7 @@ function bridges(city: City) {
 function theatre(city: City) {
   const p = city.places.find(o => o.n === 'Teatro Romea')
   if (!p) return []
-  const b = city.buildings.filter(o => o.s < 0 && Math.abs(o.r[0][0] - p.x) < 60 && Math.abs(o.r[0][1] - p.z) < 60).map(o => {
+  const b = city.buildings.filter(o => o.s === -1 && Math.abs(o.r[0][0] - p.x) < 60 && Math.abs(o.r[0][1] - p.z) < 60).map(o => {
     const xs = o.r[0].filter((_, i) => i % 2 === 0), zs = o.r[0].filter((_, i) => i % 2)
     return { x0: Math.min(...xs), x1: Math.max(...xs), z1: Math.max(...zs), h: o.h, a: (Math.max(...xs) - Math.min(...xs)) * (Math.max(...zs) - Math.min(...zs)) }
   }).filter(o => o.x1 - o.x0 > 15 && o.x0 < p.x + 10 && o.x1 > p.x - 10).sort((q, w) => w.z1 - q.z1)[0] // the part on the square

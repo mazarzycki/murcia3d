@@ -3,8 +3,8 @@ import type { Tune } from './vehicle'
 
 export interface OwnCar { kind: number; colour: number; tune: Tune; damage: number }
 /** Everything that lasts between games, apart from where you stand. */
-export interface Progress { v: 1; money: number; cars: OwnCar[]; cards: string[]; dishes: string[]; rides: number; best: number; done: boolean; deliveries: number; races: Record<string, number>; story: number }
-const fresh = (): Progress => ({ v: 1, money: 20, cars: [], cards: [], dishes: [], rides: 0, best: 0, done: false, deliveries: 0, races: {}, story: 0 })
+export interface Progress { v: 1; money: number; cars: OwnCar[]; cards: string[]; dishes: string[]; rides: number; best: number; done: boolean; deliveries: number; races: Record<string, number>; story: number; penalties: number }
+const fresh = (): Progress => ({ v: 1, money: 20, cars: [], cards: [], dishes: [], rides: 0, best: 0, done: false, deliveries: 0, races: {}, story: 0, penalties: 0 })
 
 export class Wallet {
   p: Progress = fresh()

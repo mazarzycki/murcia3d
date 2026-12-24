@@ -195,6 +195,15 @@ export class Sound {
       o.connect(f); o.start(t); o.stop(t + length + 0.08)
     }
   }
+  /** A stadium full of people: a goal, or only a sigh. */
+  crowd(p: Vec, goal: boolean) {
+    const out = this.exit(p, 330, goal ? 1 : 0.5)
+    if (!out) return
+    this.burst(out, 'bandpass', goal ? 620 : 520, 0.7, 0.8, goal ? 3.4 : 1.3, 0, goal ? 900 : 330)
+    this.burst(out, 'bandpass', goal ? 1100 : 800, 1.1, 0.45, goal ? 2.8 : 1, 0.08, goal ? 1350 : 500)
+  }
+  whistle(p: Vec, long: boolean) { const out = this.exit(p, 260, 0.5); if (out) for (let i = 0; i < (long ? 3 : 1); i++) this.tone(out, 'triangle', 2350, 2420, 0.35, i === 2 ? 0.8 : 0.28, i * 0.4) }
+  kick(p: Vec) { const out = this.exit(p, 90, 1); if (out) this.tone(out, 'sine', 150, 55, 0.6, 0.12) }
   /** Countdown and checkpoints: higher = go. */
   beep(high: boolean) { const out = this.exit(null, 0, 1)!; this.tone(out, 'triangle', high ? 880 : 440, high ? 880 : 440, 0.24, high ? 0.45 : 0.16) }
   coins() { const out = this.exit(null, 0, 1)!; [1320, 1760, 2210].forEach((f, i) => this.tone(out, 'sine', f, f, 0.13, 0.28, i * 0.07)) }

@@ -30,6 +30,8 @@ export class Taxi {
   private metres = 0
   private wait = 0
   private lastPlace = ''
+  /** A place many people want to go to right now. */
+  popular: () => Stop | null = () => null
   say = (_: string) => {}
   onTarget = (_: Stop | null) => {}
   onPaid = (_: Bill) => {}
@@ -70,6 +72,8 @@ export class Taxi {
   }
 
   private choose(car: Vec): Stop | null {
+    const hot = this.rnd() < 0.45 ? this.popular() : null, there = hot && hot.name !== this.lastPlace ? this.net.route(car, hot, true) : null
+    if (hot && there && there.metres > 200 && there.metres < 2200) { this.lastPlace = hot.name; this.metres = there.metres; return hot }
     const real = this.city.places.filter(p => !p.shop && p.k <= 2 && p.n !== this.lastPlace)
     const options: { p: Place; s: Stop; m: number }[] = []
     for (let k = 0; k < 24 && options.length < 4; k++) {

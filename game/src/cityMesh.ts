@@ -121,6 +121,7 @@ export function buildCity(city: City, reflections: THREE.Texture): Scenery {
   const turn = new THREE.Quaternion(), upAxis = new THREE.Vector3(0, 1, 0)
 
   for (const b of [...city.buildings, ...city.outer.buildings]) {
+    if (b.s === -2) continue // the stadium has its own model
     const t = middle(b.r[0]), stone = b.s < 0, seed = Math.max(0, b.s)
     // Tall blocks are mostly modern, low houses mostly traditional.
     const look = stone ? 'stone' : b.h > 20 ? ['modern', 'modern', 'brick', 'small', 'office', 'bay'][seed % 6] : ['classic', 'ornate', 'classic', 'small', 'bay', 'brick', 'modern'][seed % 7]

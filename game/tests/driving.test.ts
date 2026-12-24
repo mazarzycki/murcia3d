@@ -7,6 +7,9 @@ import { Navigation } from '../src/navigation'
 import { Delivery, payment } from '../src/delivery'
 import { medal, Race, tracks } from '../src/races'
 import { Pedestrians } from '../src/pedestrians'
+import { Match } from '../src/match'
+import { Penalties, SHOTS } from '../src/penalties'
+import { addStadium, gate, OUTER, toLocal, toWorld, closeGate } from '../src/stadium'
 import { follow } from '../src/follow'
 import { advance, Daylight } from '../src/daylight'
 import { missing, translate } from '../src/i18n'
@@ -359,7 +362,7 @@ test('the whole story can be played: six missions, a van to follow, police to lo
     }
     expect([m.title, log, story.mission]).toEqual([m.title, [], null])
   }
-  expect([wins, story.finished, story.nextUp]).toEqual([6, true, null])
+  expect([wins, story.finished, story.nextUp]).toEqual([MISSIONS.length, true, null])
   expect(said.length).toBeGreaterThan(20)
   expect(wallet.p.money).toBe(20 + MISSIONS.reduce((n, m) => n + m.prize, 0)) // no bonus for riddles solved with help
   expect(c.name).toBeDefined()
@@ -390,6 +393,38 @@ test('on foot the camera swings behind the player, without spinning when steppin
   expect(after(1.2, 0, 3)).toBe(0) // standing still
   expect(follow(3.1, -3.1, 3, 1)).toBeGreaterThan(3.1) // takes the short way round
 })
+test('the old ground: a full match with goals, fans who arrive, and fair penalties', () => {
+  const p = toWorld(12, -7), q = toLocal(p)
+  expect([Math.round(q.x), Math.round(q.z)]).toEqual([12, -7])
+  const { c, w, net, rnd } = life(9), match = new Match(net, w, rnd), seen = new Set<string>(), centre = toWorld(0, 0)
+  let goals = 0, out = 0
+  match.onGoal = () => { goals++ }
+  for (let i = 0; i < 60 * 1450; i++) { // three matches
+    match.step(1 / 60, centre, true, false, () => true)
+    seen.add(match.phase)
+    if (match.phase === 'play') for (const o of match.players) if (Math.abs(o.x) > 56 || Math.abs(o.z) > 36) out++
+  }
+  expect([...seen].sort()).toEqual(['after', 'before', 'play'])
+  expect([goals, goals >= 1 && goals <= 30, out]).toEqual([goals, true, 0])
+  let total = 0
+  const shoot = new Penalties(rnd)
+  shoot.onDone = n => { total += n }
+  for (let k = 0; k < 40; k++) { shoot.start(); for (let i = 0; i < 60 * 60 && shoot.on; i++) { if ((shoot.stage === 'side' && Math.abs(shoot.aim.z) < 3.3 && rnd() < 0.03) || (shoot.stage === 'height' && shoot.aim.y < 2.2 && rnd() < 0.05)) shoot.tap(); shoot.step(1 / 60) } }
+  expect([total / 40 / SHOTS > 0.45, total / 40 / SHOTS < 0.9]).toEqual([true, true])
+  if (c.sample) return
+  // The real map: you can walk from the street through the gate to the pitch, cars cannot.
+  expect(addStadium(c)).toBe(true)
+  const real = new Collision(c)
+  closeGate(real)
+  const walk = (radius: number) => {
+    const o = { ...toWorld(OUTER.x + 3, 0.85) }, way = toWorld(1, 0), zero = toWorld(0, 0)
+    for (let i = 0; i < 800; i++) { o.x -= (way.x - zero.x) * 0.05; o.z -= (way.z - zero.z) * 0.05; real.push(o, radius) }
+    return toLocal(o).x
+  }
+  expect(walk(0.35)).toBeLessThan(50)
+  expect(walk(0.9)).toBeGreaterThan(65)
+  expect(real.isFree(gate.x, gate.z, 0.4)).toBe(true)
+}, 60000)
 test('random driving never enters a building in the built city', () => {
   const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
   const w = new Collision(c), v = new Vehicle(c.spawn[0], c.spawn[1], 0, 0)

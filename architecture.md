@@ -19,6 +19,7 @@
 | Traffic lights and right of way | Built. Mapped lights plus lights at other big junctions |
 | Taxi job, police, garage, own cars, food | Built |
 | Story: six missions with dialogue, riddles, a van to follow and a chase | Built |
+| La Condomina: stadium, veterans' friendly, fans, penalties, a seventh mission | Built, only in the real city |
 | Photographed plaster, brick, asphalt, paving, stone and roof tiles (Poly Haven, CC0) | Built, 1.2 MB |
 | Rooms behind windows, graphics prepared before play, recovery when the 3D view is lost | Built |
 | Tiled roofs, rooftop details, warm light, clouds, detailed people | Built, all generated in code |
@@ -115,6 +116,9 @@ murcia-open-world/
     │   ├── delivery.ts           Orders, customers, food that cools down, pay
     │   ├── story.ts              Missions as data, and the class that runs them
     │   ├── count.ts              Anonymous event counts (GoatCounter)
+    │   ├── stadium.ts            La Condomina: stands, pitch, spectators, scoreboard
+    │   ├── match.ts              The friendly: players, ball, score, fans in the street
+    │   ├── penalties.ts          Five shots against the keeper
     │   ├── follow.ts             Camera behind the player on foot
     │   ├── materials.ts          Loads the surface photos and holds their shader code
     │   ├── roofs.ts              Sloping tile roofs, and what stands on flat ones
@@ -140,6 +144,7 @@ Rules of the game live in `taxi.ts`, `delivery.ts`, `races.ts`, `story.ts`, `pol
 | Current car | `driving` in `main.ts` | Position and direction |
 | Money, own cars, upgrades, album | `Wallet`, in browser storage | Yes |
 | Wanted level and taxi shift | `Police`, `Taxi` | No |
+| Match and penalties | `Match`, `Penalties` | No; the best penalty score is saved in `Wallet` |
 | Current mission step | `Story` | No; only the number of finished missions is saved in `Wallet` |
 | Delivery round and running race | `Delivery`, `Race` | No; best race times and the number of orders are saved in `Wallet` |
 | Parked cars | `cars` in `main.ts` | No, always start in the same places |

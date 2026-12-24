@@ -70,6 +70,10 @@ export const MISSIONS: Mission[] = [
       { do: 'go', at: CATHEDRAL, who: 'Judge', name: 'The jury', task: 'Bring the paparajotes to the jury', limit: true },
     ],
     outro: [['Judge', '“Crisp, hot, and the cinnamon at the very end. The first prize goes to Lola!”'], ['Gaspar', '“Next year…”'], ['Lola', '“Grandmother would be proud of you. From today you eat for free in every bar on the map.”']] },
+  { title: 'Kick-off', prize: 120,
+    intro: [['Lola', '“Old players of the club meet for a friendly at La Condomina, the ground where Real Murcia played until 2006.”'], ['Lola', '“The real matches are at Nueva Condomina now, but tonight everyone is coming to the old one. And they are hungry!”'], ['Lola', '“Take these paparajotes to Toñín at the gate, hot and whole, before the kick-off.”']],
+    steps: [{ do: 'go', at: [648, -206], who: 'Toñín', name: 'La Condomina', task: 'Take the paparajotes to La Condomina', limit: true, carry: 'Paparajotes', fragile: true }],
+    outro: [['Toñín', '“Just in time! I have opened this gate for forty years, and nobody ever brought me paparajotes.”'], ['Toñín', '“Go in and watch the match. When it is over the pitch is free, so try to beat our keeper from the penalty spot!”']] },
 ]
 const LOOKS: Record<string, Look> = {
   Lola: { shirt: 0xc8372d, trousers: 0x24262b, skin: 0xe0ac84, hair: 0x1d1512, long: true, size: 0.96 },
@@ -79,6 +83,7 @@ const LOOKS: Record<string, Look> = {
   Fina: { shirt: 0x7a4f79, trousers: 0x24262b, skin: 0xf0c8a4, hair: 0xb8b5b0, long: true, size: 0.92 },
   Ginés: { shirt: 0xf3efe4, trousers: 0x8a7458, skin: 0xc98d64, hair: 0x3a2618, long: false, size: 1.04 },
   Gaspar: { shirt: 0x2b2d33, trousers: 0x2b2d33, skin: 0xe0ac84, hair: 0x1d1512, long: false, size: 1.06 },
+  Toñín: { shirt: 0xa3242b, trousers: 0x2b2d33, skin: 0xd9a077, hair: 0xb8b5b0, long: false, size: 0.98 },
   Judge: { shirt: 0x1f2f5a, trousers: 0x24262b, skin: 0xe0ac84, hair: 0x8d8a86, long: false, size: 1 },
 }
 type Target = Vec & { name: string }
@@ -120,6 +125,8 @@ export class Story {
   }
   get done() { return this.wallet.p.story }
   get finished() { return this.done >= MISSIONS.length }
+  /** Lola's reward after the contest: free food. */
+  get freeFood() { return this.done >= 6 }
   get nextUp() { return MISSIONS[this.done] ?? null }
   get now() { return this.mission?.steps[this.at] ?? null }
   get riddle() { return this.now?.do === 'find' && !this.target }

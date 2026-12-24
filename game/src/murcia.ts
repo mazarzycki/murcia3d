@@ -17,6 +17,7 @@ const CARDS: [find: string, title: string, fact: string][] = [
   ['Museo los Molinos del Río', 'Molinos del Río', 'Old watermills beside Puente Viejo that ground grain with the power of the Segura. Now a museum.'],
   ['Museo Ramón Gaya', 'Museo Ramón Gaya', 'Dedicated to the painter Ramón Gaya, who was born in Murcia in 1910.'],
   ['Palacio Episcopal de Murcia', 'Palacio Episcopal', 'The bishop’s palace from the 18th century, facing the Cathedral across Plaza del Cardenal Belluga.'],
+  ['La Condomina', 'La Condomina', 'Real Murcia played here from 1924 to 2006. Today the club plays at Nueva Condomina, in the north of the city, and UCAM Murcia uses the old ground.'],
   ['Muralla de Santa Eulalia', 'Muralla de Santa Eulalia', 'A preserved piece of the wall that protected medieval Murcia.'],
 ]
 export interface Dish { id: string; name: string; price: number; about: string }
