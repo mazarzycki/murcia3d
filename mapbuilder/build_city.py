@@ -1,6 +1,7 @@
 """Turn open map data into game/public/world/city.json.
 
   python mapbuilder/build_city.py fetch    download OpenStreetMap + Catastro into data/raw
+  python mapbuilder/build_city.py current  succeeds if the saved download is up to date
   python mapbuilder/build_city.py build    data/raw -> city.json (no network)
   python mapbuilder/build_city.py sample   invented test city -> city.json (no network)
 
@@ -79,6 +80,9 @@ def overpass_query() -> str:
         'way["landuse"="grass"]', 'node["natural"="tree"]',
         'way["building:part"]', 'relation["building:part"]',
         'nwr["historic"]["name"]', 'nwr["tourism"~"^(museum|attraction|gallery)$"]["name"]',
+        'node["highway"~"^(traffic_signals|give_way|stop|bus_stop|street_lamp)$"]',
+        'node["amenity"~"^(bench|fountain|taxi)$"]', 'nwr["amenity"="police"]["name"]',
+        'nwr["shop"="car_repair"]', 'nwr["amenity"="fuel"]', 'nwr["natural"="tree_row"]',
         'nwr["amenity"~"^(place_of_worship|theatre|townhall|marketplace|university)$"]["name"]',
     ]
     bounds = f"({SOUTH},{WEST},{NORTH},{EAST})"
@@ -135,6 +139,16 @@ def fetch_catastro(client: httpx.Client, folder: Path) -> None:
             raise ConnectionError(f"part {i + 1}: {error}")
 
 
+def is_current() -> bool:
+    """True if the saved map was downloaded with the present query and area."""
+    stamp = RAW / "query.txt"
+    return (RAW / "osm.json").exists() and stamp.exists() and stamp.read_text() == query_id()
+
+
+def query_id() -> str:
+    return hashlib.md5(overpass_query().encode()).hexdigest()
+
+
 def fetch() -> None:
     """Replaces data/raw only when the new download is usable."""
     new = RAW.with_name("raw_new")
@@ -150,6 +164,7 @@ def fetch() -> None:
             print(f"WARNING: Catastro failed. {exc}", file=sys.stderr)
             for saved in RAW.glob("catastro_*.gml"):
                 shutil.copy(saved, new)  # buildings from an earlier download still fit
+    (new / "query.txt").write_text(query_id())
     shutil.rmtree(RAW, ignore_errors=True)
     new.rename(RAW)
 
@@ -740,10 +755,12 @@ def write_sample() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("command", choices=["fetch", "build", "sample"])
+    parser.add_argument("command", choices=["fetch", "current", "build", "sample"])
     command = parser.parse_args().command
     if command == "fetch":
         fetch()
+    elif command == "current":  # used by the publishing workflow
+        raise SystemExit(0 if is_current() else 1)
     elif command == "build":
         build()
     else:
