@@ -18,6 +18,7 @@
 | Eight car models, moving traffic, pedestrians | Built |
 | Traffic lights and right of way | Built. Mapped lights plus lights at other big junctions |
 | Taxi job, police, garage, own cars, food | Built |
+| Story: six missions with dialogue, riddles, a van to follow and a chase | Built |
 | Food delivery, three races with medals, measured frame rate in Settings | Built |
 | Real surroundings, 300 m around the map | Built, only to look at. Traffic drives out there |
 | Main page with city flight, settings, help and About | Built |
@@ -108,6 +109,7 @@ murcia-open-world/
     │   ├── signals.ts            Traffic lights
     │   ├── taxi.ts               Passengers, fares and tips
     │   ├── delivery.ts           Orders, customers, food that cools down, pay
+    │   ├── story.ts              Missions as data, and the class that runs them
     │   ├── races.ts              Race routes on the street network, gates, medal times
     │   ├── police.ts             Wanted level, chases and arrests
     │   ├── wallet.ts             Money, own cars and album, saved
@@ -120,7 +122,7 @@ murcia-open-world/
     └── tests/driving.test.ts
 ```
 
-Rules of the game live in `taxi.ts`, `delivery.ts`, `races.ts`, `police.ts`, `signals.ts` and `murcia.ts`. `main.ts` connects them to the screen.
+Rules of the game live in `taxi.ts`, `delivery.ts`, `races.ts`, `story.ts`, `police.ts`, `signals.ts` and `murcia.ts`. `main.ts` connects them to the screen.
 
 ## 5. Where state lives
 
@@ -130,6 +132,7 @@ Rules of the game live in `taxi.ts`, `delivery.ts`, `races.ts`, `police.ts`, `si
 | Current car | `driving` in `main.ts` | Position and direction |
 | Money, own cars, upgrades, album | `Wallet`, in browser storage | Yes |
 | Wanted level and taxi shift | `Police`, `Taxi` | No |
+| Current mission step | `Story` | No; only the number of finished missions is saved in `Wallet` |
 | Delivery round and running race | `Delivery`, `Race` | No; best race times and the number of orders are saved in `Wallet` |
 | Parked cars | `cars` in `main.ts` | No, always start in the same places |
 | Controls | `Input` | No |
@@ -161,7 +164,7 @@ Saves belong to one browser. The game starts at the normal spawn point if a new 
 | 4 | Driving feels good | You want to keep driving with no missions |
 | 5 | Landmarks | **Mostly done:** Cathedral, Puente Viejo, Puente Nuevo, Teatro Romea |
 | 6 | Living city | **Done:** traffic, pedestrians and sound |
-| 7 | Game | **Done:** taxi job, delivery, races, police, money and album |
+| 7 | Game | **Done:** taxi job, delivery, races, story, police, money and album |
 | 8 | Offline install | Starts in flight mode on Android |
 
 ## 8. Risks

@@ -15,6 +15,7 @@ import { Beacons, furniture } from './street'
 import { Taxi } from './taxi'
 import { Delivery, SPACE } from './delivery'
 import { medal, PRIZES, Race, tracks, type Track } from './races'
+import { MISSIONS, Story } from './story'
 import { euro, Wallet } from './wallet'
 import { keepOut, Pedestrians } from './pedestrians'
 import { Crowd, HERO } from './people'
@@ -97,6 +98,8 @@ async function start() {
     const o = Math.max(0, roads.spot(t.start, true).w / 2 - 1.2)
     places.push({ name: `Race: ${t.id}`, kind: 'race', id: t.id, x: t.start.x - Math.cos(t.start.heading) * o, z: t.start.z + Math.sin(t.start.heading) * o })
   }
+  const story = new Story(roads, world, cars, wallet)
+  city.places.push({ n: 'Lola', x: Math.round(story.home.x), z: Math.round(story.home.z), k: 1, shop: true })
   const beacons = new Beacons(scene)
   city.places.push(...asPlaces(places))
   const smoke = new Copies(scene, tinted(new THREE.IcosahedronGeometry(0.3, 1), '#77736e'), new THREE.MeshBasicMaterial({ color: '#8b8680', transparent: true, opacity: 0.45, depthWrite: false }), 40, false)
@@ -123,6 +126,7 @@ async function start() {
   $('reset').onclick = () => {
     endRace()
     delivery.stop()
+    story.stop()
     driving = null
     police.clear(true)
     ;[player.x, player.z, player.heading] = city.spawn
@@ -154,11 +158,12 @@ async function start() {
     $('cleargoal').hidden = !goal
     $('picked').textContent = tr(goal
       ? `${goal.name}: ${route ? metres(route.metres) : 'no route found'}${driving ? ' by car' : ' on foot'}`
-      : 'Tap a place to get a route')
+      : story.riddle ? story.now!.task : 'Tap a place to get a route')
   }
   function plan() {
+    if (!goal && story.target) goal = story.target
     if (!goal) return
-    const job = goal === taxi.target || goal === delivery.target || race.running
+    const job = goal === story.target || goal === taxi.target || goal === delivery.target || race.running
     const at = driving ?? player
     if (race.running) {
       const points = race.ahead(at)
@@ -245,6 +250,27 @@ async function start() {
     })
   }
 
+  story.say = say
+  story.onTarget = t => { goal = t; route = null; planWait = 0 }
+  story.onTask = (task, riddle) => { waiting.length = toastTime = 0; toast(riddle ? 'Riddle' : 'Your task', task, riddle ? 12 : 5) }
+  story.onAlarm = () => { police.crime(55) }
+  story.onTalk = (lines, then) => {
+    const m = story.mission
+    openPanel(m ? m.title : 'Lola', () => lines.map(([who, text], i) => ({ title: who, text, ...(i === lines.length - 1 ? { button: 'Continue', act: closePanel } : {}) })))
+    $('cash').hidden = true
+    after = then
+  }
+  story.onFail = (why, m) => {
+    sound?.no()
+    openPanel(why, () => [
+      { title: m.title, text: 'You can try again right now, or come back to Lola later.', button: 'Try again', act: () => { closePanel(); story.begin(driving ?? player, true) } },
+    ])
+  }
+  story.onWin = (m, prize) => {
+    sound?.coins()
+    toast(`${m.title}: done, +${euro(prize)}`, story.finished ? 'That was the whole story. Thank you for playing!' : 'Lola has more work for you when you are ready.', 8)
+  }
+
   signals.onRed = () => {
     taxi.complain('“Hey, that was red!”', 0.15)
     if (driving && driving.kind !== POLICE && police.witness(driving)) { police.crime(12); say('The police saw you run a red light') }
@@ -268,12 +294,15 @@ async function start() {
     Object.assign(player, { x: s.x, z: s.z, y: 0, vy: 0, pace: 0 })
     world.push(player, 0.35)
     sound?.no()
-    toast('Arrested', `You paid a fine of ${euro(fine)} and walk out of the police headquarters.`)
+    const lost = story.mission
+    story.stop()
+    toast('Arrested', `You paid a fine of ${euro(fine)} and walk out of the police headquarters.${lost ? ' Lola is waiting for you to try again.' : ''}`)
   }
   function lawAndOrder() {
     if (!driving) return
     if (driving.jolt > 5) {
       taxi.complain('“Careful!”', Math.min(0.4, driving.jolt * 0.025))
+      story.shake(Math.min(0.3, driving.jolt * 0.016))
       delivery.shake(Math.min(0.25, driving.jolt * 0.014))
       const other = cars.find(c => c !== driving && Math.hypot(c.x - driving!.x, c.z - driving!.z) < 5.5)
       if (other && (other.kind === POLICE || traffic.has(other))) police.crime(other.kind === POLICE ? 14 : 5)
@@ -324,10 +353,13 @@ async function start() {
     }
     refresh()
   }
-  let backToMenu = false
+  let backToMenu = false, after: (() => void) | null = null
   function closePanel() {
     $('panel').hidden = true
     if (backToMenu) { backToMenu = false; $('menu').hidden = false } else play()
+    const then = after
+    after = null
+    then?.()
   }
   $('closepanel').onclick = closePanel
 
@@ -366,8 +398,8 @@ async function start() {
   }
   function eat(at: { name: string }) {
     openPanel(at.name, () => DISHES.map(d => ({
-      title: d.name + (wallet.p.dishes.includes(d.id) ? ' ✓' : ''), text: d.about, button: euro(d.price), off: wallet.p.money < d.price,
-      act: () => { if (!wallet.pay(d.price)) return; energy = 120; if (!wallet.p.dishes.includes(d.id)) wallet.p.dishes.push(d.id); wallet.save(); closePanel(); finish() || toast(`¡Qué rico!`, 'Full of energy: you run faster for two minutes.', 4) },
+      title: d.name + (wallet.p.dishes.includes(d.id) ? ' ✓' : ''), text: d.about, button: story.finished ? 'Free' : euro(d.price), off: !story.finished && wallet.p.money < d.price,
+      act: () => { if (!wallet.pay(story.finished ? 0 : d.price)) return; energy = 120; if (!wallet.p.dishes.includes(d.id)) wallet.p.dishes.push(d.id); wallet.save(); closePanel(); finish() || toast(`¡Qué rico!`, 'Full of energy: you run faster for two minutes.', 4) },
     })))
   }
   function finish() {
@@ -424,6 +456,12 @@ async function start() {
       try { localStorage.setItem(`${SAVE}-sound`, soundOn ? 'on' : 'off') } catch { /* not remembered */ }
     } },
   ])
+  $('story').onclick = () => page('Story', () => [
+    ...(story.mission ? [{ title: 'Your task', text: story.now?.task ?? story.mission.title, button: 'Stop mission', act: () => story.stop() }]
+      : story.nextUp ? [{ title: 'Lola needs a driver', text: 'She is waiting near Plaza de las Flores.', button: 'Show the way', act: () => { goal = { ...story.home.road, name: 'Lola' }; planWait = 0; backToMenu = false; closePanel() } }]
+        : [{ title: 'The story is complete', text: 'You eat for free in every bar on the map.' }]),
+    ...MISSIONS.map((m, i) => ({ title: `${i + 1}. ${i <= story.done ? tr(m.title) : '…'}`, text: i < story.done ? 'Done' : i === story.done ? (story.mission ? 'In progress' : 'Next') : 'Not yet' })),
+  ])
   $('album').onclick = () => {
     page('Album', () => [
       { title: `${wallet.p.cards.length} of ${postcards.length} postcards, ${wallet.p.dishes.length} of ${DISHES.length} dishes`, text: `${wallet.p.rides} taxi rides, best shift ${euro(wallet.p.best)}` },
@@ -437,16 +475,20 @@ async function start() {
   function chance(): { label: string; go: () => void } | null {
     const at = driving ?? player
     if (at.y < 0) return null
+    const calmNow = !story.mission && taxi.state === 'off' && !delivery.active && !race.running
+    if (story.nextUp && calmNow && (driving ? Math.abs(driving.speed) < 2 && Math.hypot(story.home.road.x - at.x, story.home.road.z - at.z) < 8 : Math.hypot(story.home.x - at.x, story.home.z - at.z) < 4))
+      return { label: 'Talk to Lola', go: () => { if (police.stars) say('Lose the police first'); else story.begin(at) } }
     for (const p of places) {
       const d = Math.hypot(p.x - at.x, p.z - at.z)
       if (p.kind === 'food' && !driving && d < 4) return { label: 'Eat something', go: () => eat(p) }
-      const slow = !!driving && Math.abs(driving.speed) < 2, busy = taxi.state !== 'off' || delivery.active || race.running
+      const slow = !!driving && Math.abs(driving.speed) < 2, busy = taxi.state !== 'off' || delivery.active || race.running || !!story.mission
       if (p.kind === 'delivery' && slow && !busy && d < 7) return { label: `Load ${SPACE[driving!.kind]} orders`, go: () => delivery.start(driving!) }
       if (p.kind === 'race' && slow && !busy && d < 7) return { label: 'Race here', go: () => { const t = courses.find(o => o.id === p.id); if (t) lineUp(t) } }
       if (p.kind === 'garage' && !race.running && d < (driving ? 7 : 5) && (!driving || Math.abs(driving.speed) < 2)) return { label: 'Open garage', go: () => garage(p) }
     }
     if (race.running) return race.held ? null : { label: 'Quit race', go: endRace }
     if (delivery.active) return driving && Math.abs(driving.speed) < 3 ? { label: 'Stop delivering', go: () => delivery.stop() } : null
+    if (story.mission) return story.riddle ? { label: 'Show the way', go: () => story.help() } : null
     if (driving?.kind === TAXI && taxi.state === 'off') return { label: 'Start work', go: () => { taxi.start(driving!); say('Pick up your passenger') } }
     if (driving && (taxi.state === 'pickup' || taxi.state === 'leaving')) return { label: 'Stop work', go: () => taxi.stop() }
     return null
@@ -523,7 +565,10 @@ async function start() {
     walkers.resize(s.people)
     resize()
   }
+  let greeted = false
   function play() {
+    if (!greeted && !story.done && !story.mission) toast('Lola needs a driver', 'She is waiting near Plaza de las Flores. Look for the white light, or open Story in the menu.', 9)
+    greeted = true
     running = true
     begun = true
     camera.clearViewOffset()
@@ -574,6 +619,7 @@ async function start() {
   function nearestCar() {
     let best: Vehicle | null = null, reach = 3.4
     for (const c of cars) {
+      if (c === story.van) continue
       const d = Math.hypot(c.x - player.x, c.z - player.z)
       if (d < reach && c.y === 0 && Math.abs(c.speed) < 3) { reach = d; best = c }
     }
@@ -623,6 +669,7 @@ async function start() {
         world.push(player, 0.35, RIVER)
         driving = null
         endRace()
+        if (story.carry && story.mission) story.fail('Your load is in the river')
         say('Your car is sinking! Swim to the bank.')
       }
     } else {
@@ -661,15 +708,17 @@ async function start() {
     taxi.night = late
     signals.step(STEP, driving)
     traffic.guest = driving
-    const people = [...walkers.list, ...police.units.flatMap(u => u.officer ?? []), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people]
+    const people = [...walkers.list, ...police.units.flatMap(u => u.officer ?? []), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk]
     traffic.step(STEP, me, driving ? people : [...people, player], hidden)
     lawAndOrder()
     police.step(STEP, me, driving, hidden)
     delivery.step(STEP, driving)
     race.step(STEP, driving)
+    story.step(STEP, driving, me, police.stars, hidden)
     taxi.step(STEP, driving?.kind === TAXI ? driving : null, me)
     walkers.step(STEP, me, !driving && player.y === 0, cars, hidden)
     const led = new Set([...traffic.pilots, ...police.units].map(p => p.car))
+    if (story.van) led.add(story.van)
     for (const c of cars) if (c !== driving && c.moving && !led.has(c)) {
       c.step(STEP, IDLE, world)
       if (c.wet > 9) c.recover()
@@ -771,6 +820,8 @@ async function start() {
       ...postcards.filter(c => !wallet.p.cards.includes(c.id)).map(c => ({ x: c.x, z: c.z, colour: '#39d07a', size: 1.3 })),
 ...(race.running ? [] : places.map(p => ({ x: p.x, z: p.z, colour: { garage: '#3aa0ff', food: '#ff9d3a', delivery: '#19c9b0', race: '#ff4f8b' }[p.kind], size: p.kind === 'food' ? 1.6 : 2.6 }))),
     ]
+    if (story.nextUp && !story.mission && !race.running) marks.push({ x: story.home.road.x, z: story.home.road.z, colour: '#ffffff', size: 2.2 })
+    if (story.target) marks.push({ x: story.target.x, z: story.target.z, colour: '#ffffff', size: story.now?.do === 'follow' ? 1.5 : 2.6 })
     if (taxi.target) marks.push({ x: taxi.target.x, z: taxi.target.z, colour: taxi.state === 'ride' ? '#b05cff' : '#ffd94d', size: 3 })
     for (const o of delivery.orders) if (o.done < 0) marks.push({ x: o.x, z: o.z, colour: '#b05cff', size: 2.6 })
     if (race.track) race.track.gates.slice(race.gate, race.gate + 3).forEach((g, i) => marks.push({ x: g.p.x, z: g.p.z, colour: i ? '#ffb3cc' : '#ff4f8b', size: i ? g.w * 0.35 : g.w * 0.55 + 1 }))
@@ -778,12 +829,22 @@ async function start() {
     const sway = player.y <= AFLOAT + 0.05 ? Math.sin(now / 500) * 0.05 : 0
     figures.length = 0
     if (!driving) figures.push({ ...player, y: player.y + sway })
-    crowd.draw([...figures, ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...police.units.flatMap(u => u.officer ?? []), ...walkers.list], eye)
+    crowd.draw([...figures, ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...police.units.flatMap(u => u.officer ?? []), ...walkers.list], eye)
     splash.update(dt)
     renderer.render(scene, camera)
   }
   function say(text: string) { notice = tr(text); noticeTime = 4 }
   function metres(m: number) { return m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toLocaleString(language, { maximumFractionDigits: 1 })} km` }
+  /** The line under the street name during a mission. */
+  function mission() {
+    const s = story.now
+    if (!s) return ''
+    const parts = [tr(s.do === 'find' ? 'Solve the riddle' : s.task)]
+    if (goal && route) parts.push(metres(route.metres))
+    if (story.left !== null) parts.push(`${Math.floor(story.left / 60)}:${String(Math.floor(story.left % 60)).padStart(2, '0')}`)
+    if (story.whole < 1) parts.push(`${tr(story.carry)} ${Math.round(story.whole * 100)}%`)
+    return parts.join(', ')
+  }
   let hudWait = 0, planWait = 0
   let edgeWait = 0
   function hud(dt: number) {
@@ -803,7 +864,7 @@ async function start() {
     $('street').textContent = at.y < 0 ? 'Río Segura' : streetAt(city, at.x, at.z)
     $('notice').hidden = noticeTime <= 0
     $('notice').textContent = notice
-    $('goal').textContent = race.track ? tr(`Gate ${Math.min(race.gate + 1, race.track.gates.length)} of ${race.track.gates.length}, ${secs(race.time)} s`) : delivery.active && route ? tr(`Delivery, ${metres(route.metres)}, food ${Math.round(delivery.warm * 100)}% warm`) : goal && route ? `${goal === taxi.target && taxi.state === 'pickup' ? tr('Passenger') : goal.name}, ${metres(route.metres)}${taxi.state === 'ride' ? `, ${taxi.left > 0 ? `${Math.floor(taxi.left / 60)}:${String(Math.floor(taxi.left % 60)).padStart(2, '0')}` : tr('late')}` : ''}` : ''
+    $('goal').textContent = race.track ? tr(`Gate ${Math.min(race.gate + 1, race.track.gates.length)} of ${race.track.gates.length}, ${secs(race.time)} s`) : story.mission ? mission() : delivery.active && route ? tr(`Delivery, ${metres(route.metres)}, food ${Math.round(delivery.warm * 100)}% warm`) : goal && route ? `${goal === taxi.target && taxi.state === 'pickup' ? tr('Passenger') : goal.name}, ${metres(route.metres)}${taxi.state === 'ride' ? `, ${taxi.left > 0 ? `${Math.floor(taxi.left / 60)}:${String(Math.floor(taxi.left % 60)).padStart(2, '0')}` : tr('late')}` : ''}` : ''
     $('money').textContent = euro(wallet.p.money)
     $('clock').textContent = clock(now24())
     $('stars').textContent = police.stars ? '★'.repeat(police.stars) + '☆'.repeat(3 - police.stars) : ''
@@ -864,7 +925,7 @@ async function start() {
   }
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, set pitch(v: number) { pitch = v },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); renderer.render(scene, camera) },

@@ -27,7 +27,7 @@ export class Lights {
   private beams: Copies
   private beam: THREE.MeshBasicMaterial
   /** The only real light: the headlights of the player's own car. */
-  private head = new THREE.SpotLight('#fff1d0', 0, 48, 0.62, 0.7, 1.1)
+  private head = new THREE.SpotLight('#fff1d0', 0, 52, 0.5, 1, 0.35)
 
   constructor(scene: THREE.Scene, city: City, world: Collision, net: Navigation) {
     const spots = this.spots // x, z, direction to the street, reach
@@ -119,13 +119,13 @@ export class Lights {
       m.makeRotationY(c.heading).setPosition(c.x, c.y, c.z)
       this.front.add(l.makeTranslation(0, high, nose).premultiply(m))
       this.back.add(l.makeTranslation(0, tail, -nose).premultiply(m))
-      if (c.y === 0) this.beams.add(m)
+      if (c.y === 0 && c !== own) this.beams.add(m) // the own car has a real light
     }
     all.forEach(c => c.end())
-    this.head.intensity = own && own.y > -1 ? on * 95 : 0
+    this.head.intensity = own && own.y > -1 ? on * 20 : 0
     if (own) {
       const sx = Math.sin(own.heading), sz = Math.cos(own.heading)
-      this.head.position.set(own.x + sx * 1.9, own.y + 0.95, own.z + sz * 1.9)
+      this.head.position.set(own.x + sx * 1.9, own.y + 1.1, own.z + sz * 1.9)
       this.head.target.position.set(own.x + sx * 20, own.y + 0.2, own.z + sz * 20)
     }
   }

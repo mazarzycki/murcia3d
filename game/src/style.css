@@ -106,5 +106,5 @@ h1{margin:0;font:400 1em/1 "Yeseva One",Georgia,serif;--t:clamp(46px,min(11vw,15
 .stack div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:4px 18px;padding:9px 0;border-top:1px solid #14264a22}
 .keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 18px}.keys div{display:flex;gap:10px;align-items:baseline}
 #text .keys dt{min-width:64px;text-align:center;border:1.5px solid var(--cobalt);border-radius:4px;padding:1px 6px;color:var(--cobalt);font-size:14px}
-@media(max-width:560px){#toast{width:calc(100% - 28px);bottom:250px}#info{right:72px}#street{font-size:15px}#purse{top:126px;right:14px}#notice{top:204px}.stack div{grid-template-columns:1fr}}
+@media(max-width:560px){#toast{width:calc(100% - 28px);top:182px;bottom:auto}#hud:has(#toast:not([hidden])) #notice{top:auto;bottom:250px}#info{right:72px}#street{font-size:15px}#purse{top:126px;right:14px}#notice{top:204px}.stack div{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

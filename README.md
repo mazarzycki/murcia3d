@@ -42,6 +42,7 @@ python mapbuilder/build_city.py build
 | Prices and abilities of cars | `STATS` in `game/src/vehicle.ts` |
 | Fares and tips | `bill` in `game/src/taxi.ts` |
 | Pay and space for orders | `payment`, `SPACE` in `game/src/delivery.ts` |
+| Story missions, texts and prizes | `MISSIONS` in `game/src/story.ts`, Spanish texts in `i18n.ts` |
 | Race routes, medal times and prizes | `ROUTES`, `tracks`, `PRIZES` in `game/src/races.ts` |
 | Main page, help and About text | `game/index.html`, in both languages |
 | Spanish texts | `game/src/i18n.ts` |

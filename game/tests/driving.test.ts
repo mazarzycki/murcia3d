@@ -12,6 +12,7 @@ import { missing, translate } from '../src/i18n'
 import { cards, DISHES, spots } from '../src/murcia'
 import { Police } from '../src/police'
 import { Signals } from '../src/signals'
+import { MISSIONS, Story } from '../src/story'
 import { surfaceAt, surroundings } from '../src/sound'
 import { bill, Taxi } from '../src/taxi'
 import { steerTo, Traffic } from '../src/traffic'
@@ -247,7 +248,7 @@ test('Spanish texts keep every changing part and never fall back for known sente
   for (const k of cards(c, net)) translate(k.fact)
   for (const s of STATS) translate(s.name)
   // Every quoted sentence in the code that is shown to the player.
-  for (const f of ['main', 'taxi', 'delivery']) for (const m of readFileSync(`src/${f}.ts`, 'utf8').matchAll(/(?:say|toast|tr|complain)\('([^'$]+)'|(?:title|text|label|button): '([^'$]+)'/g)) translate(m[1] ?? m[2])
+  for (const f of ['main', 'taxi', 'delivery', 'story']) for (const m of readFileSync(`src/${f}.ts`, 'utf8').matchAll(/(?:say|toast|tr|complain|fail)\('([^'$]+)'|(?:title|text|label|button): '([^'$]+)'/g)) translate(m[1] ?? m[2])
   expect([...missing]).toEqual(['¡Qué rico!'].filter(t => missing.has(t)))
 })
 test('it gets dark at night and the sun always lights from above', () => {
@@ -320,6 +321,65 @@ test('races: three courses with fair medals, checkpoints in order and a clean fi
     expect([t.id, time > 0, medal(t, time) >= 1]).toEqual([t.id, true, true])
   }
 }, 60000)
+test('the whole story can be played: six missions, a van to follow, police to lose', () => {
+  const { c, w, cars, net, t } = life(6), wallet = new Wallet('test3'), story = new Story(net, w, cars, wallet), me = { x: story.home.x, y: 0, z: story.home.z }
+  const car = new Vehicle(story.home.road.x, story.home.road.z, 0, 0, 1), log: string[] = [], said: string[] = []
+  cars.push(car)
+  t.resize(14)
+  let path: { x: number; z: number }[] = [], i = 0, still = 0, back = 0, stars = 0, wins = 0, clock = 0
+  story.onFail = (why, m) => log.push(`${m.title}: ${why}`)
+  story.onWin = () => { wins++ }
+  story.onAlarm = () => { stars = 2; clock = 0 }
+  story.onTalk = (l, then) => { said.push(...l.map(x => x[1])); then() }
+  for (const m of MISSIONS) {
+    story.begin(car)
+    expect(story.mission).toBe(m)
+    for (let k = 0; k < 60 * 600 && story.mission; k++) {
+      clock += 1 / 60
+      if (stars && clock > 5) stars = 0
+      const s = story.now!, follow = s.do === 'follow'
+      const hop = !!s.foot
+      if (story.riddle) story.help()
+      if (hop) { me.x = story.target!.x; me.z = story.target!.z } else { me.x = car.x; me.z = car.z }
+      story.step(1 / 60, hop ? null : car, me, stars, () => true)
+      t.guest = car
+      t.step(1 / 60, me, [], () => true)
+      if (!story.target) continue
+      if (k % 60 === 0) { path = net.route(car, story.target, true)?.points ?? [story.target]; i = 0 }
+      while (i < path.length - 1 && Math.hypot(path[i].x - car.x, path[i].z - car.z) < 6) i++
+      const d = Math.hypot(story.target.x - car.x, story.target.z - car.z)
+      still = d > 14 && Math.abs(car.speed) < 0.3 && !follow ? still + 1 : 0
+      if (still > 90) { still = 0; back = 80 }
+      if (back-- > 0) { car.step(1 / 60, { throttle: -1, steer: 0.6, handbrake: false }, w); continue }
+      const v = follow ? (d < 24 ? 0 : Math.min(13, (d - 20) * 0.5)) : d < 8 ? 0 : Math.min(13, 2 + d * 0.5, i < path.length - 1 ? 13 : 6)
+      const p = path[i] ?? car, n = path[i + 1]
+      const turn = n ? Math.abs(Math.atan2(Math.sin(Math.atan2(n.x - p.x, n.z - p.z) - car.heading), Math.cos(Math.atan2(n.x - p.x, n.z - p.z) - car.heading))) : 0
+      steerTo(car, p, Math.min(v, Math.sqrt((9 - Math.min(5, turn * 4)) ** 2 + 13 * Math.max(0, Math.hypot(p.x - car.x, p.z - car.z) - 4))), 1 / 60, w, 2.6)
+    }
+    expect([m.title, log, story.mission]).toEqual([m.title, [], null])
+  }
+  expect([wins, story.finished, story.nextUp]).toEqual([6, true, null])
+  expect(said.length).toBeGreaterThan(20)
+  expect(wallet.p.money).toBe(20 + MISSIONS.reduce((n, m) => n + m.prize, 0)) // no bonus for riddles solved with help
+  expect(c.name).toBeDefined()
+}, 90000)
+test('story people stand on dry, free ground, and every story text has a Spanish version', () => {
+  const { c, w, cars, net } = life(), story = new Story(net, w, cars, new Wallet('test4'))
+  expect(w.isFree(story.home.x, story.home.z, 0.4)).toBe(true)
+  const place = (story as unknown as { place(at: [number, number], who: string): { x: number; z: number; road: { x: number; z: number } } }).place.bind(story)
+  for (const m of MISSIONS) for (const s of m.steps) if (s.at) {
+    const p = place(s.at, 'Lola')
+    expect([s.who, w.clear(p.road, p, 0.5), Math.hypot(p.x - p.road.x, p.z - p.road.z) > 1]).toEqual([s.who, 1, true]) // beside the road, not inside a house
+  }
+  const others = c.sample ? [] : spots(c, net)
+  for (const s of [story.home.road, ...MISSIONS.flatMap(m => m.steps.flatMap(q => (q.at ? [net.spot({ x: q.at[0], z: q.at[1] }, true)] : [])))]) for (const q of others) expect([q.name, Math.hypot(q.x - s.x, q.z - s.z) > 12]).toEqual([q.name, true]) // lights do not overlap
+  const before = missing.size
+  for (const m of MISSIONS) {
+    for (const x of [m.title, ...m.intro.flat(), ...m.outro.flat(), ...m.steps.flatMap(s => [s.task, s.name ?? '', s.who ?? '', s.carry ?? '', ...(s.talk ?? []).flat()])]) translate(x)
+    for (const s of m.steps) if (s.at) expect(net.route(story.home.road, net.spot({ x: s.at[0], z: s.at[1] }, true), true)).not.toBeNull()
+  }
+  expect([...missing].slice(before)).toEqual([])
+})
 test('random driving never enters a building in the built city', () => {
   const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
   const w = new Collision(c), v = new Vehicle(c.spawn[0], c.spawn[1], 0, 0)

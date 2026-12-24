@@ -37,7 +37,7 @@ export class Delivery {
     for (let k = 0; k < 160 && this.orders.length < SPACE[car.kind]; k++) {
       const a = this.rnd() * 6.3, d = 130 + this.rnd() * 260, s = this.net.spot({ x: car.x + Math.cos(a) * d, z: car.z + Math.sin(a) * d }, true)
       const o = s.w / 2 + 1.3, x = s.x - Math.cos(s.heading) * o, z = s.z + Math.sin(s.heading) * o
-      if (!this.world.isFree(x, z, 0.5) || this.orders.some(q => Math.hypot(q.x - s.x, q.z - s.z) < 90)) continue
+      if (!this.world.isFree(x, z, 0.5) || this.world.clear(s, { x, z }, 0.5) < 1 || this.orders.some(q => Math.hypot(q.x - s.x, q.z - s.z) < 90)) continue
       const there = this.net.route(car, s, true), leg = this.net.route(last, s, true), back = this.net.route(s, car, true)
       if (!there || !leg || !back || there.metres < 120 || there.metres > 1500) continue
       const customer = new Person(randomLook(this.rnd))

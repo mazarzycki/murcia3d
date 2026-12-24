@@ -57,7 +57,7 @@ export class Taxi {
     for (let k = 0; k < 60; k++) {
       const a = this.rnd() * 6.3, d = 80 + this.rnd() * 170, s = this.net.spot({ x: car.x + Math.cos(a) * d, z: car.z + Math.sin(a) * d }, true)
       const o = s.w / 2 + 1.3, x = s.x - Math.cos(s.heading) * o, z = s.z + Math.sin(s.heading) * o, r = this.net.route(car, s, true)
-      if (!r || r.metres < 60 || (r.metres > 420 && k < 45) || !this.world.isFree(x, z, 0.5)) continue
+      if (!r || r.metres < 60 || (r.metres > 420 && k < 45) || !this.world.isFree(x, z, 0.5) || this.world.clear(s, { x, z }, 0.5) < 1) continue
       const p = new Person(randomLook(this.rnd))
       p.x = x; p.z = z; p.heading = s.heading + Math.PI / 2; p.wave = 1
       this.passenger = p
