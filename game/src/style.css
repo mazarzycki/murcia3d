@@ -20,7 +20,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:var(--cream);opacity:.85}
 #pedals{right:18px;bottom:30px;display:grid;grid-template-columns:74px 74px;gap:12px;direction:rtl}
 #pedals button{direction:ltr}
-#hud #use{background:var(--sun);color:var(--ink);grid-column:1}
+#hud #use{background:var(--sun);color:var(--ink);grid-column:1;grid-row:1}
+#horn{grid-column:2;grid-row:1}
 #gas,#run{grid-column:1;grid-row:2}#brake{grid-column:2;grid-row:2}
 @media(hover:hover) and (pointer:fine){#stick,#gas,#brake,#run{display:none!important}}
 #bigmap{position:fixed;inset:0;background:#c9b48d;color:var(--ink)}
@@ -36,6 +37,6 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 h1{font-size:clamp(38px,9vw,60px);line-height:1;margin:0 0 14px;text-wrap:balance}
 #menu button{padding:14px 30px;border-radius:10px;background:var(--sun);color:var(--ink);font-size:19px;margin:0 8px 8px 0;min-height:48px}
 #menu button:disabled{opacity:.5}
-#menu #reset,#menu #quality{background:var(--cream)}
+#menu #reset,#menu #quality,#menu #sound{background:var(--cream)}
 dl{margin:18px 0;font-weight:400}dl div{margin-bottom:10px}dt{font-weight:700}dd{margin:0}
 small{display:block;font-weight:400;font-size:13px}

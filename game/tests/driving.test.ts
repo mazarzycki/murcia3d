@@ -5,6 +5,7 @@ import { seeded, type City } from '../src/city'
 import { Collision, RIVER, WATER_Y } from '../src/collision'
 import { Navigation } from '../src/navigation'
 import { Pedestrians } from '../src/pedestrians'
+import { surfaceAt, surroundings } from '../src/sound'
 import { Traffic } from '../src/traffic'
 import { Vehicle } from '../src/vehicle'
 
@@ -133,6 +134,14 @@ test('streets are never over water, not even at the seam between bank and bridge
   }
   expect(wet).toBe(0)
 }, 60000)
+test('a knock is remembered for the crash sound, and footsteps know the ground', () => {
+  const w = new Collision(city([{ h: 10, s: 0, r: [square(-20, 50, 40)], e: [] }])), v = new Vehicle(0, 0, 0, 0)
+  for (let i = 0; i < 300; i++) v.step(1 / 60, gas, w)
+  expect(v.impact).toBeGreaterThan(5)
+  const c: City = { ...city(), surfaces: [{ k: 'park', r: [square(0, 0, 10)] }], ...{ river: [square(0, 100, 50)], trees: [5, 5] } }
+  expect([surfaceAt(c, 5, 5), surfaceAt(c, 20, 5)]).toEqual(['grass', 'hard'])
+  expect(surroundings(c, 10, 80).river).toBeCloseTo(20)
+})
 test('random driving never enters a building in the built city', () => {
   const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
   const w = new Collision(c), v = new Vehicle(c.spawn[0], c.spawn[1], 0, 0)

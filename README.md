@@ -37,6 +37,7 @@ python mapbuilder/build_city.py build
 | Street widths | `ROADS` in `mapbuilder/build_city.py` |
 | Building colours | `game/src/cityMesh.ts` |
 | Windows, shops and ground | `game/src/textures.ts` |
+| Sounds and their volume | `game/src/sound.ts` |
 | Car designs | `DESIGNS` in `game/src/carModels.ts` |
 | Cathedral model | `game/src/landmarks.ts` |
 | Start position and church heights | `START`, `TALL` in `mapbuilder/build_city.py` |

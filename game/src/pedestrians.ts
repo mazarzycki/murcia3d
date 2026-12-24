@@ -14,6 +14,7 @@ export class Person implements Figure {
 /** People walk along pavements, squares and footpaths near the player. */
 export class Pedestrians {
   list: Person[] = []
+  onFall = (_: Person) => {}
   constructor(private net: Navigation, private world: Collision, private rnd: () => number, count: number) { this.resize(count) }
   resize(n: number) {
     while (this.list.length < n) { const p = new Person(randomLook(this.rnd)); p.x = 1e6; this.list.push(p) }
@@ -42,6 +43,14 @@ export class Pedestrians {
       return
     }
     p.x = 1e6 // no room now, try again next time
+  }
+
+  /** Someone honks: people in front of the car hurry away. */
+  honk(c: Vehicle) {
+    for (const p of this.list) {
+      const dx = p.x - c.x, dz = p.z - c.z
+      if (Math.hypot(dx, dz) < 16 && dx * Math.sin(c.heading) + dz * Math.cos(c.heading) > 0) p.scared = 2.5
+    }
   }
 
   step(dt: number, me: { x: number; z: number; y: number }, onFoot: boolean, cars: Vehicle[], hidden: (x: number, z: number) => boolean) {
@@ -80,6 +89,7 @@ export class Pedestrians {
             p.vx = c.vx * 0.75 + (side > 0 ? cos : -cos) * 1.5; p.vz = c.vz * 0.75 - (side > 0 ? sin : -sin) * 1.5
             p.lying = 3 + this.rnd() * 1.5
             p.heading = c.heading + Math.PI
+            this.onFall(p)
           }
         } else if (along > 0 && along < 3 + v * 0.9 && Math.abs(side) < 1.9 && v > 3) { // jump out of the way
           want = Math.atan2(side > 0 ? cos : -cos, side > 0 ? -sin : sin)

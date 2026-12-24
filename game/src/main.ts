@@ -11,6 +11,7 @@ import { Crowd, HERO } from './people'
 import { sky, SUN } from './sky'
 import { Traffic } from './traffic'
 import { Navigation, type Route } from './navigation'
+import { Sound, surfaceAt, surroundings } from './sound'
 import { Splash } from './splash'
 import { IDLE, Vehicle } from './vehicle'
 
@@ -70,7 +71,7 @@ async function start() {
 
   // ---- interface
   const map = new Minimap($<HTMLCanvasElement>('map'), city)
-  const input = new Input(view, $('stick'), { gas: $('gas'), brake: $('brake'), run: $('run'), use: $('use') })
+  const input = new Input(view, $('stick'), { gas: $('gas'), brake: $('brake'), run: $('run'), use: $('use'), horn: $('horn') })
   input.onUse = use
   input.onPause = () => (big.open ? closeMap() : running ? pause() : play())
   const big = new BigMap($('bigmap'), $<HTMLCanvasElement>('bigview'), city, map)
@@ -98,6 +99,7 @@ async function start() {
 
   function openMap() {
     running = false
+    hear(false)
     $('hud').hidden = true
     plan()
     shareMap()
@@ -121,9 +123,56 @@ async function start() {
     route = roads.route(at, goal, !!driving) ?? roads.route(at, goal, false)
     if (Math.hypot(at.x - goal.x, at.z - goal.z) < 15 || (route && route.metres < 15)) {
       notice = `You have arrived: ${goal.name}`
+      sound?.arrive()
       noticeTime = 5
       goal = route = null
     }
+  }
+
+  // ---- sound
+  let audio: AudioContext | null = null, sound: Sound | null = null, soundOn = true, place = { river: 999, green: 0 }, placeWait = 0, hush = 0
+  try { soundOn = localStorage.getItem(`${SAVE}-sound`) !== 'off' } catch { /* on */ }
+  /** Browsers only allow sound after a tap, so this is called from buttons. */
+  function hear(on: boolean) {
+    clearTimeout(hush)
+    if (on && soundOn) {
+      try {
+        audio ??= new AudioContext({ latencyHint: 'interactive' })
+        sound ??= new Sound(audio, city)
+        void audio.resume()
+        sound.volume(0.9)
+      } catch { sound = null /* no audio on this device: play silently */ }
+    } else if (audio && sound) {
+      sound.volume(0)
+      hush = window.setTimeout(() => void audio?.suspend(), 350)
+    }
+  }
+  const showSound = () => { $('sound').textContent = `Sound: ${soundOn ? 'on' : 'off'}` }
+  showSound()
+  $('sound').onclick = () => {
+    soundOn = !soundOn
+    showSound()
+    if (!soundOn) hear(false)
+    try { localStorage.setItem(`${SAVE}-sound`, soundOn ? 'on' : 'off') } catch { /* not remembered */ }
+  }
+  traffic.onHonk = c => sound?.horn(c, 0.3 + dice() * 0.3, 0.86 + ((c.colour * 7) % 9) * 0.035)
+  walkers.onFall = p => sound?.thud(p)
+  input.onHorn = () => {
+    if (!running || !driving) return
+    sound?.horn(null)
+    walkers.honk(driving)
+  }
+  function listen(dt: number) {
+    if (!sound) return
+    const at = driving ?? player
+    if ((placeWait -= dt) < 0) { placeWait = 0.4; place = surroundings(city, at.x, at.z) }
+    for (const c of cars) { if (c.impact > 1.2 && c.x < 1e5) sound.crash(c, c.impact); c.impact = 0 }
+    sound.update({
+      x: at.x, z: at.z, yaw, ...place,
+      car: driving && driving.y > -1 ? { speed: driving.speed, throttle: input.gas ? 1 : 0, slip: driving.slip } : null,
+      traffic: cars.filter(c => c !== driving && Math.abs(c.speed) > 0.3 || traffic.has(c)).map(c => ({ id: c, x: c.x, z: c.z, speed: c.speed })),
+      people: walkers.list.filter(p => Math.abs(p.x - at.x) < 28 && Math.abs(p.z - at.z) < 28).length,
+    }, dt)
   }
 
   // ---- quality
@@ -148,12 +197,14 @@ async function start() {
 
   function play() {
     running = true
+    hear(true)
     $('menu').hidden = true
     $('hud').hidden = false
     view.focus()
   }
   function pause() {
     running = false
+    hear(false)
     save()
     $('menu').hidden = false
     $('hud').hidden = true
@@ -205,8 +256,10 @@ async function start() {
       if (!p) return
       player.x = p.x; player.z = p.z; player.heading = driving.heading
       driving = null
+      sound?.door()
     } else {
       driving = nearestCar()
+      if (driving) sound?.door()
       if (driving && traffic.has(driving)) {
         traffic.release(driving)
         traffic.resize(QUALITY[quality].traffic)
@@ -221,7 +274,7 @@ async function start() {
       const throttle = (input.gas ? 1 : 0) - (input.brake ? 1 : 0)
       const before = driving.y
       driving.step(STEP, { throttle, steer: input.moveX, handbrake: input.handbrake }, world)
-      if (before > WATER_Y && driving.y <= WATER_Y) splash.at(driving.x, driving.z, 1.8)
+      if (before > WATER_Y && driving.y <= WATER_Y) { splash.at(driving.x, driving.z, 1.8); sound?.splash(driving, 1.8) }
       if (driving.wet > 0.7) { // the driver floats out of the sinking car
         Object.assign(player, { x: driving.x, z: driving.z, y: AFLOAT, vy: 0, pace: 0, heading: driving.heading })
         world.push(player, 0.35, RIVER)
@@ -237,7 +290,7 @@ async function start() {
         const before = player.y
         player.vy -= 20 * STEP
         player.y = Math.max(AFLOAT, player.y + player.vy * STEP)
-        if (before > WATER_Y && player.y <= WATER_Y) { splash.at(player.x, player.z, 1); say('Swim to a bank to climb out') }
+        if (before > WATER_Y && player.y <= WATER_Y) { splash.at(player.x, player.z, 1); sound?.splash(player, 1); say('Swim to a bank to climb out') }
       }
       const flat = swims && target ? 1 : 0
       player.flat += (flat - player.flat) * 0.07
@@ -250,7 +303,10 @@ async function start() {
       player.z += Math.cos(player.heading) * player.pace * STEP
       if (player.y === 0) for (const c of cars) keepOut(player, c)
       world.push(player, 0.35, player.y < -0.6 ? RIVER : STREET)
+      const beat = Math.floor((player.stride + 1.2) / Math.PI)
       player.stride += player.pace * STEP * 2.3 + (swims ? 0.02 : 0)
+      if (Math.floor((player.stride + 1.2) / Math.PI) !== beat && player.pace > 0.6 && (swims || !inRiver))
+        sound?.step(swims ? 'water' : surfaceAt(city, player.x, player.z), player.pace)
     }
     const me = driving ?? player
     traffic.step(STEP, me, driving ? walkers.list : [...walkers.list, player], hidden)
@@ -292,7 +348,7 @@ async function start() {
     dist = allowed < dist ? allowed : dist + (allowed - dist) * (1 - Math.exp(-4 * dt))
     camera.position.set(
       t.x - Math.sin(yaw) * Math.cos(tilt) * dist,
-      Math.max(low, eye + Math.sin(tilt) * dist),
+      Math.max(low, eye + Math.sin(tilt) * dist + (driving ? Math.max(0, 3.4 - dist) * 0.55 : 0)),
       t.z - Math.cos(yaw) * Math.cos(tilt) * dist)
     camera.lookAt(t.x, eye + Math.tan(up) * dist, t.z)
     camera.fov = (camera.aspect < 1 ? 74 : 60) + fast * 12
@@ -336,7 +392,7 @@ async function start() {
     map.draw(at.x, at.z, yaw, at.heading, cars, goal, route)
     $('street').textContent = at.y < 0 ? 'Río Segura' : streetAt(city, at.x, at.z)
     $('goal').textContent = noticeTime > 0 ? notice : goal && route ? `${goal.name}, ${metres(route.metres)}` : ''
-    $('speed').hidden = $('gas').hidden = $('brake').hidden = !driving
+    $('speed').hidden = $('gas').hidden = $('brake').hidden = $('horn').hidden = !driving
     $('run').hidden = !!driving
     if (driving) $('speed').firstElementChild!.textContent = String(Math.round(Math.abs(driving.speed) * 3.6))
     const wading = player.y < 0 && !driving
@@ -367,6 +423,7 @@ async function start() {
       input.read()
       for (debt += dt; debt >= STEP; debt -= STEP) step()
       hud(dt)
+      listen(dt)
       // Lower the resolution if the phone cannot hold about 40 frames per second.
       slow += dt
       if (++frames === 90) {
@@ -380,7 +437,7 @@ async function start() {
   }
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, set pitch(v: number) { pitch = v },
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); renderer.render(scene, camera) },
     show: (dt = 0.016) => { input.read(); moveCamera(dt); hudWait = 0; hud(dt); draw(dt) } } })

@@ -17,6 +17,7 @@ export class Vehicle {
   y = 0
   vy = 0
   wet = 0 // seconds in the river
+  impact = 0 // hardest knock since it was last read, for the crash sound
   lean = { pitch: 0, roll: 0 } // body movement, only for looks
   private last = 0
   private home: [number, number, number]
@@ -45,6 +46,8 @@ export class Vehicle {
 
   /** Speed along the nose in m/s, negative when reversing. */
   get speed() { return this.vx * Math.sin(this.heading) + this.vz * Math.cos(this.heading) }
+  /** Sideways sliding in m/s. */
+  get slip() { return Math.abs(-this.vx * Math.cos(this.heading) + this.vz * Math.sin(this.heading)) }
   get moving() { return this.y < 0 || Math.abs(this.vx) + Math.abs(this.vz) + Math.abs(this.spin) > 0.05 }
 
   step(dt: number, c: Controls, world: Collision) {
@@ -91,6 +94,7 @@ export class Vehicle {
       this.heading += ((d.x * fz - d.z * fx) / end) * 0.4
       const nx = d.x / len, nz = d.z / len
       const into = this.vx * nx + this.vz * nz
+      this.impact = Math.max(this.impact, -into)
       if (into < 0) { this.vx -= nx * into * 1.2; this.vz -= nz * into * 1.2 }
     }
   }
@@ -109,6 +113,7 @@ export class Vehicle {
       o.x += nx * gap; o.z += nz * gap
       const hit = (this.vx - o.vx) * nx + (this.vz - o.vz) * nz
       if (hit <= 0) continue
+      this.impact = Math.max(this.impact, hit)
       this.vx -= nx * hit * 0.6; this.vz -= nz * hit * 0.6
       o.vx += nx * hit * 0.6; o.vz += nz * hit * 0.6
       o.spin += (nx * Math.cos(o.heading) - nz * Math.sin(o.heading)) * Math.sign(b) * hit * 0.12

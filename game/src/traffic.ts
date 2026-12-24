@@ -9,6 +9,7 @@ interface Pilot { car: Vehicle; a: number; e: Edge; next: Edge; lane: number; wa
 /** Cars with drivers. They use the same physics as the player's car. */
 export class Traffic {
   pilots: Pilot[] = []
+  onHonk = (_: Vehicle) => {}
   private starts: { a: number; e: Edge }[] = []
   constructor(private net: Navigation, private world: Collision, private cars: Vehicle[], private rnd: () => number, private make: () => { colour: number; kind: number }) {
     net.nodes.forEach((n, a) => { if (net.main.car.has(a)) for (const e of n.to) if (e.car && net.main.car.has(e.n) && e.d > 6) this.starts.push({ a, e }) })
@@ -93,7 +94,12 @@ export class Traffic {
     if (--p.look < 0) { p.look = 5; p.aim = this.clearSpeed(c, people, p.hurry > 0) }
     const goal = Math.min(cruise, Math.sqrt(corner * corner + 7 * Math.max(0, left - 2)), p.aim, Math.abs(err) > 0.5 ? 3 : 99), v = c.speed
     // After waiting a while for another car, squeeze past instead of blocking the street forever.
-    if (p.aim < 0.5) { p.wait += dt; if (p.wait > 5 + p.lane * 4) { p.hurry = 3; p.wait = 0 } } else p.wait = Math.max(0, p.wait - dt)
+    if (p.aim < 0.5) {
+      const before = p.wait
+      p.wait += dt
+      if (before < 3.2 && p.wait >= 3.2 && this.rnd() < 0.6) this.onHonk(c)
+      if (p.wait > 5 + p.lane * 4) { p.hurry = 3; p.wait = 0 }
+    } else p.wait = Math.max(0, p.wait - dt)
     p.stuck = Math.abs(v) < 0.4 ? p.stuck + dt : 0
     const stop = goal < 0.4
     if (stop && Math.abs(v) < 0.8) return c.step(dt, { ...IDLE, steer: 0 }, this.world)

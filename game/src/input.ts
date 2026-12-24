@@ -11,6 +11,7 @@ export class Input {
   onUse = () => {}
   onPause = () => {}
   onMap = () => {}
+  onHorn = () => {}
   private keys = new Set<string>()
   private stickId = -1
   private lookId = -1
@@ -18,7 +19,7 @@ export class Input {
   private last = { x: 0, y: 0 }
   private held: Record<'gas' | 'brake' | 'run', boolean> = { gas: false, brake: false, run: false }
 
-  constructor(view: HTMLElement, stick: HTMLElement, buttons: Record<'gas' | 'brake' | 'run' | 'use', HTMLElement>) {
+  constructor(view: HTMLElement, stick: HTMLElement, buttons: Record<'gas' | 'brake' | 'run' | 'use' | 'horn', HTMLElement>) {
     const knob = stick.firstElementChild as HTMLElement
     const centre = { x: 0, y: 0 }
     const place = (e: PointerEvent) => {
@@ -65,10 +66,12 @@ export class Input {
       for (const t of ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave']) b.addEventListener(t, () => set(false))
     }
     buttons.use.addEventListener('click', () => this.onUse())
+    buttons.horn.addEventListener('pointerdown', () => this.onHorn())
     addEventListener('contextmenu', e => e.preventDefault())
     addEventListener('keydown', e => {
       if (e.repeat) return
       if (e.code === 'KeyE') this.onUse()
+      if (e.code === 'KeyH') this.onHorn()
       if (e.code === 'KeyM') this.onMap()
       if (e.code === 'Escape') this.onPause()
       this.keys.add(e.code)

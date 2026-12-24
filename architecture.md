@@ -17,6 +17,7 @@
 | Shadows, sky, varied facades, balconies, four kinds of trees | Built |
 | Five car models, moving traffic, pedestrians | Built. No traffic lights or priority rules yet |
 | Graphics setting: high or low | Built, in the menu |
+| Sound: engine, traffic, steps, crashes, horn, river, birds, Cathedral bells | Built, made in code without audio files |
 | Frame rate on a real phone | Not measured |
 
 ## 2. What changed from the first plan
@@ -87,6 +88,7 @@ murcia-open-world/
     │   ├── landmarks.ts          Cathedral model
     │   ├── splash.ts             Water splash
     │   ├── textures.ts           All facades and ground, painted in code
+    │   ├── sound.ts              All sounds, made from tones and noise
     │   ├── sky.ts                Sky picture and sun direction
     │   ├── trees.ts              Orange, palm, plane and cypress trees
     │   ├── carModels.ts          Car designs, drawn in bulk
@@ -98,7 +100,7 @@ murcia-open-world/
     └── tests/driving.test.ts
 ```
 
-Planned later: `police.ts`, `missions.ts` and sound.
+Planned later: `police.ts` and `missions.ts`.
 
 ## 5. Where state lives
 
@@ -134,7 +136,7 @@ Saves belong to one browser. The game starts at the normal spawn point if a new 
 | 3 | Fix the map | Blocked passages, wrong widths and odd buildings are corrected |
 | 4 | Driving feels good | You want to keep driving with no missions |
 | 5 | Landmarks | Cathedral, Moneo building and Puente Viejo are recognisable |
-| 6 | Living city | Traffic and pedestrians (**done**), then sound |
+| 6 | Living city | **Done:** traffic, pedestrians and sound |
 | 7 | Game | Police, then missions |
 | 8 | Offline install | Starts in flight mode on Android |
 
