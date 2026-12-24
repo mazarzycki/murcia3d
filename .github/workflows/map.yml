@@ -1,63 +1,22 @@
 name: Download map data
-
-# Push a branch called map-area-something to fetch the data for a new area without publishing the game.
-# The land registry refuses some machines, so several try and one success is enough.
 on:
   push:
     branches: ['map-area**']
-
-concurrency:
-  group: map
-  cancel-in-progress: true
-
-permissions:
-  contents: write
-
+concurrency: { group: map, cancel-in-progress: true }
+permissions: { contents: write }
 jobs:
-  osm:
+  wide:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: '3.13' }
       - run: pip install -r mapbuilder/requirements.txt
-      - run: python mapbuilder/build_city.py osm
-      - uses: actions/upload-artifact@v5
-        with: { name: osm, path: data/raw }
-  catastro:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { n: 1, os: ubuntu-latest }
-          - { n: 2, os: ubuntu-24.04-arm }
-          - { n: 4, os: windows-latest }
-          - { n: 5, os: ubuntu-latest }
-    runs-on: ${{ matrix.os }}
-    continue-on-error: true
-    timeout-minutes: 20
-    defaults: { run: { shell: bash } }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with: { python-version: '3.13' }
-      - run: pip install -r mapbuilder/requirements.txt
-      - run: python mapbuilder/build_city.py catastro
-      - uses: actions/upload-artifact@v5
-        with: { name: 'catastro-${{ matrix.n }}', path: data/raw }
-  save:
-    needs: [osm, catastro]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v6
-        with: { path: got }
+      - run: PYTHONPATH=mapbuilder python mapbuilder/fetch_wide.py
       - run: |
-          mkdir -p map/raw && cp got/osm/* map/raw/
-          C=$(ls -d got/catastro-* | head -1)
-          cp "$C"/catastro_*.gml map/raw/ && ls -la map/raw && ls map/raw/catastro_8.gml
-          cd map
-          printf '# Map data\n\nraw/osm.json: (c) OpenStreetMap contributors, ODbL.\nraw/catastro_*.gml: Direccion General del Catastro.\n' > README.md
-          git init -q -b map-data && git add -A
+          gzip -9 wide/osm.json && ls -la wide && cd wide
+          printf 'osm.json.gz: (c) OpenStreetMap contributors, ODbL.\n' > README.md
+          git init -q -b map-wide && git add -A
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Map data"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" map-data
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" map-wide
