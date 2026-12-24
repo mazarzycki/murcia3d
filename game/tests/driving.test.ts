@@ -8,6 +8,8 @@ import { Delivery, payment } from '../src/delivery'
 import { medal, Race, tracks } from '../src/races'
 import { Pedestrians } from '../src/pedestrians'
 import { Match } from '../src/match'
+import { Interiors } from '../src/interiors'
+import { Sidewalks } from '../src/sidewalks'
 import { Penalties, SHOTS } from '../src/penalties'
 import { addStadium, gate, OUTER, toLocal, toWorld, closeGate } from '../src/stadium'
 import { follow } from '../src/follow'
@@ -396,7 +398,7 @@ test('on foot the camera swings behind the player, without spinning when steppin
 test('the old ground: a full match with goals, fans who arrive, and fair penalties', () => {
   const p = toWorld(12, -7), q = toLocal(p)
   expect([Math.round(q.x), Math.round(q.z)]).toEqual([12, -7])
-  const { c, w, net, rnd } = life(9), match = new Match(net, w, rnd), seen = new Set<string>(), centre = toWorld(0, 0)
+  const { c, w, net, rnd } = life(9), match = new Match(net, new Sidewalks(net, w), w, rnd), seen = new Set<string>(), centre = toWorld(0, 0)
   let goals = 0, out = 0
   match.onGoal = () => { goals++ }
   for (let i = 0; i < 60 * 1450; i++) { // three matches
@@ -425,6 +427,40 @@ test('the old ground: a full match with goals, fans who arrive, and fair penalti
   expect(walk(0.9)).toBeGreaterThan(65)
   expect(real.isFree(gate.x, gate.z, 0.4)).toBe(true)
 }, 60000)
+test('people keep to pavements and cross only where streets meet', () => {
+  const { c, w, net, rnd } = life(5), ped = new Pedestrians(net, w, rnd, 70), s = net.spot({ x: -298, z: -200 }, true)
+  let road = 0, all = 0
+  for (let i = 0; i < 60 * 60; i++) {
+    ped.step(1 / 60, { ...s, y: 0 }, false, [], () => true)
+    if (i > 300 && i % 30 === 0) for (const p of ped.list) if (p.x < 1e5) { all++; if (!p.crossing && net.onRoad(p.x, p.z, -0.5)) road++ }
+  }
+  expect(all).toBeGreaterThan(3000)
+  expect(road / all).toBeLessThan(c.sample ? 0.08 : 0.05)
+}, 60000)
+test('every open building has a door on the street, room to walk and a way out', () => {
+  // Pictures need a browser, so here the drawing is a stand-in.
+  const g = new Proxy({}, { get: (_, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true })
+  ;(globalThis as { document?: unknown }).document ??= { createElement: () => ({ getContext: () => g }) }
+  const { c, w, cars, net } = life(), story = new Story(net, w, cars, new Wallet('test7')), inside = new Interiors(null, c, w, net, story.home)
+  expect(inside.rooms.map(q => q.id)).toEqual(c.sample ? ['Casa Lola'] : ['Casa Lola', 'Cathedral', 'Mercado de Verónicas', 'Real Casino'])
+  for (const q of inside.rooms) {
+    expect([q.id, w.isFree(q.door.x, q.door.z, 0.4), w.isFree(q.start.x, q.start.z, 0.4)]).toEqual([q.id, true, true])
+    expect([q.id, inside.nearDoor(q.door)?.id]).toEqual([q.id, q.id])
+    inside.inside = q
+    expect(inside.atExit(q.start)).toBe(true)
+    // From the entrance you can reach the bar, or at least ten steps, without passing through anything.
+    const seen = new Set(['0,0']), todo: [number, number][] = [[0, 0]]
+    let counter = !q.counter
+    while (todo.length && seen.size < 9000) {
+      const [i, k] = todo.shift()!
+      if (inside.atCounter({ x: q.start.x + i * 0.4, z: q.start.z + k * 0.4 })) counter = true
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = `${i + a},${k + b}`, x = q.start.x + 0.07 + (i + a) * 0.4, z = q.start.z - 0.07 + (k + b) * 0.4; if (!seen.has(n) && w.isFree(x, z, 0.33)) { seen.add(n); todo.push([i + a, k + b]) } }
+    }
+    expect([q.id, counter, seen.size > 120, seen.size < 9000]).toEqual([q.id, true, true, true]) // and the walls have no holes
+    for (const p of q.people) expect([q.id, w.isFree(p.x, p.z, 0.2)]).toEqual([q.id, true])
+    inside.inside = null
+  }
+})
 test('random driving never enters a building in the built city', () => {
   const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
   const w = new Collision(c), v = new Vehicle(c.spawn[0], c.spawn[1], 0, 0)

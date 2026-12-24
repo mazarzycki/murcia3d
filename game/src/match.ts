@@ -1,6 +1,7 @@
 import type { Collision, Vec } from './collision'
 import type { Navigation } from './navigation'
 import { Person } from './pedestrians'
+import type { Sidewalks } from './sidewalks'
 import { randomLook } from './people'
 import { gate, headingOf, OUTER, PITCH, toWorld } from './stadium'
 
@@ -27,7 +28,7 @@ export class Match {
   private pause = 0
   private spawn = 0
 
-  constructor(private net: Navigation, private world: Collision, private rnd: () => number) {
+  constructor(private net: Navigation, private walks: Sidewalks, private world: Collision, private rnd: () => number) {
     for (const team of [0, 1] as const) PLACES.forEach(([x, z], i) => {
       const look = { ...randomLook(rnd), long: false, shirt: i === 0 ? (team ? 0x2b2d33 : 0xe0a526) : team ? 0xf1efe8 : 0xa3242b, trousers: team ? 0x2f4a66 : 0xe9e4da, hair: rnd() < 0.6 ? 0x9a9894 : 0x3a2618 } // veterans
       const s = team ? -1 : 1
@@ -132,12 +133,9 @@ export class Match {
     if ((this.spawn -= dt) < 0 && this.fans.length < 18 && (this.phase !== 'play' || this.time < 25) && !(home && this.time > 45)) {
       this.spawn = 0.8
       const a = this.rnd() * 6.3, d = 70 + this.rnd() * 90, far = this.net.spot({ x: gate.x + Math.cos(a) * d, z: gate.z + Math.sin(a) * d }, false)
-      const way = this.net.route(far, gate, false)
-      if (way && way.metres < 260 && (home || hidden(far.x, far.z) || Math.hypot(far.x - me.x, far.z - me.z) > 90)) {
-        const o = (this.rnd() - 0.5) * 2.4, path = [...way.points.map((p, i, l) => {
-          const n = l[Math.min(l.length - 1, i + 1)], q = l[Math.max(0, i - 1)], len = Math.hypot(n.x - q.x, n.z - q.z) || 1
-          return { x: p.x - ((n.z - q.z) / len) * o, z: p.z + ((n.x - q.x) / len) * o }
-        }), gate, inside]
+      const way = this.walks.route(far, gate, 260)
+      if (way && way.length > 1 && (home || hidden(way[0].x, way[0].z) || Math.hypot(way[0].x - me.x, way[0].z - me.z) > 90)) {
+        const o = (this.rnd() - 0.5) * 0.7, path = [...way.map(p => ({ x: p.x + o, z: p.z + o })), gate, inside]
         if (home) path.reverse()
         const p = new Person({ ...randomLook(this.rnd), shirt: this.rnd() < 0.8 ? 0xb3262b : 0xf1ece2 })
         Object.assign(p, path[0], { wish: 1.35 + this.rnd() * 0.5 })

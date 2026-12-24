@@ -19,6 +19,7 @@
 | Traffic lights and right of way | Built. Mapped lights plus lights at other big junctions |
 | Taxi job, police, garage, own cars, food | Built |
 | Story: six missions with dialogue, riddles, a van to follow and a chase | Built |
+| Interiors: Casa Lola, Cathedral, market and Casino. Pavement network for pedestrians | Built |
 | La Condomina: stadium, veterans' friendly, fans, penalties, a seventh mission | Built, only in the real city |
 | Photographed plaster, brick, asphalt, paving, stone and roof tiles (Poly Haven, CC0) | Built, 1.2 MB |
 | Rooms behind windows, graphics prepared before play, recovery when the 3D view is lost | Built |
@@ -116,6 +117,8 @@ murcia-open-world/
     │   ├── delivery.ts           Orders, customers, food that cools down, pay
     │   ├── story.ts              Missions as data, and the class that runs them
     │   ├── count.ts              Anonymous event counts (GoatCounter)
+    │   ├── interiors.ts          Buildings you can enter, each a room far outside the map
+    │   ├── sidewalks.ts          Pavements, corners and crossings for people on foot
     │   ├── stadium.ts            La Condomina: stands, pitch, spectators, scoreboard
     │   ├── spectators.ts         People in the stands, in three levels of detail
     │   ├── match.ts              The friendly: players, ball, score, fans in the street

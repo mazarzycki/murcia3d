@@ -56,7 +56,7 @@ export class Navigation {
 
   private cells = new Map<string, Edge2[]>()
   /** Is this point on the roadway of any car street (or within `margin` of it)? For paths, only their middle counts. */
-  onStreet(x: number, z: number, margin = 0.35) {
+  onStreet(x: number, z: number, margin = 0.35, onlyCars = false) {
     if (!this.cells.size) for (const e of this.edges) {
       const a = this.nodes[e.a], b = this.nodes[e.b], t = a.to.find(o => o.n === e.b)!, half = t.road ? t.w / 2 : Math.min(0.6, t.w / 4), n = Math.ceil(t.d / 8)
       const line = { ax: a.x, az: a.z, bx: b.x, bz: b.z, half, road: t.road }, seen = new Set<string>()
@@ -70,10 +70,14 @@ export class Navigation {
       }
     }
     return (this.cells.get(`${Math.floor(x / 15)},${Math.floor(z / 15)}`) ?? []).some(e => {
+      if (onlyCars && !e.road) return false
       const dx = e.bx - e.ax, dz = e.bz - e.az, t = Math.max(0, Math.min(1, ((x - e.ax) * dx + (z - e.az) * dz) / (dx * dx + dz * dz || 1)))
       return Math.hypot(x - e.ax - dx * t, z - e.az - dz * t) < e.half + (e.road ? margin : 0)
     })
   }
+
+  /** Is this point on the asphalt? */
+  onRoad(x: number, z: number, margin = 0) { return this.onStreet(x, z, margin, true) }
 
   /** Junctions: how many different car streets meet at a point. */
   arms(n: number) { return this.nodes[n].to.filter(e => e.road).length }

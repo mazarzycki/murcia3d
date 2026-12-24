@@ -9,6 +9,8 @@ export const STREET = 1, RIVER = 2
 /** Added for traffic that may leave the map. */
 export const OUTSIDE = 4
 
+/** Rooms you can enter lie beyond this line, far outside the map. */
+export const INDOORS = 3000
 /** The city is flat, so walls are lines on the ground looked up through a grid. */
 export class Collision {
   private grid = new Map<number, Wall[]>()
@@ -29,6 +31,8 @@ export class Collision {
     }
   }
 
+  /** Walls and furniture of a room. */
+  addRoom(r: number[], h: number) { this.addLine(r, h, STREET, true) }
   /** A solid post, such as a bollard. */
   addPost(x: number, z: number, s = 0.12) { this.addLine([x - s, z - s, x + s, z - s, x + s, z + s, x - s, z + s], 1, STREET, true) }
   /** At the border of the map? */
@@ -86,7 +90,7 @@ export class Collision {
       }
       if (!hit) break
     }
-    if (level & OUTSIDE) return { x: p.x - sx, z: p.z - sz }
+    if (level & OUTSIDE || p.x > INDOORS) return { x: p.x - sx, z: p.z - sz }
     const [x0, z0, x1, z1] = this.bounds
     p.x = Math.max(x0 + radius, Math.min(x1 - radius, p.x))
     p.z = Math.max(z0 + radius, Math.min(z1 - radius, p.z))
