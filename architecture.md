@@ -19,6 +19,7 @@
 | Traffic lights and right of way | Built. Mapped lights plus lights at other big junctions |
 | Taxi job, police, garage, own cars, food | Built |
 | Story: six missions with dialogue, riddles, a van to follow and a chase | Built |
+| Curved car bodies, leafy trees, recessed windows with reflections, kerbs, contact shade | Built, all generated in code |
 | Food delivery, three races with medals, measured frame rate in Settings | Built |
 | Real surroundings, 300 m around the map | Built, only to look at. Traffic drives out there |
 | Main page with city flight, settings, help and About | Built |

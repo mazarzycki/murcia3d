@@ -25,10 +25,12 @@ class Batch {
   vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, c: THREE.Color, u: number, v: number, layer: number, dim = 1) {
     this.pos.push(x, y, z); this.nor.push(nx, ny, nz); this.col.push(c.r * dim, c.g * dim, c.b * dim); this.sur.push(u, v, layer)
   }
-  quad(p: number[][], n: number[], c: THREE.Color, layer = 0) {
+  /** both: seen from either side. */
+  quad(p: number[][], n: number[], c: THREE.Color, layer = 0, both = false) {
     const i = this.count
     for (const q of p) this.vert(q[0], q[1], q[2], n[0], n[1], n[2], c, 0.1, 0.1, layer)
     this.idx.push(i, i + 1, i + 2, i, i + 2, i + 3)
+    if (both) this.idx.push(i, i + 2, i + 1, i, i + 3, i + 2)
   }
   wall(ax: number, az: number, bx: number, bz: number, y0: number, y1: number, c: THREE.Color, layer: number, u: number, v: number, dim = 1) {
     const len = Math.hypot(bx - ax, bz - az)
@@ -67,6 +69,11 @@ class Batch {
   }
 }
 
+/** Is this line on the border of the map? */
+const onEdge = (city: City, ax: number, az: number, bx: number, bz: number) => {
+  const [x0, z0, x1, z1] = city.bounds, same = (a: number, b: number, c: number) => Math.abs(a - c) < 0.4 && Math.abs(b - c) < 0.4
+  return same(ax, bx, x0) || same(ax, bx, x1) || same(az, bz, z0) || same(az, bz, z1)
+}
 /** Balconies and awnings are only shown close by. */
 export interface Scenery { water: THREE.MeshStandardMaterial; group: THREE.Group; near: { x: number; z: number; mesh: THREE.InstancedMesh }[] }
 
@@ -140,6 +147,51 @@ export function buildCity(city: City, reflections: THREE.Texture): Scenery {
       }
     }
     t.flat(b.r, b.h, tint.set(ROOFS[(b.s >> 3) & 3]), L.roof)
+  }
+
+  // Soft shade where walls meet the ground, and kerbs along the streets.
+  const shade: number[] = [], dimness: number[] = []
+  for (const b of city.buildings) {
+    let e = 0
+    for (const r of b.r) for (let i = 0; i < r.length; i += 2) {
+      if (b.e[e++] > 0) continue
+      const j = (i + 2) % r.length, ax = r[i], az = r[i + 1], bx = r[j], bz = r[j + 1], len = Math.hypot(bx - ax, bz - az)
+      if (len < 0.4) continue
+      const nx = (-(bz - az) / len) * 1.5, nz = ((bx - ax) / len) * 1.5, y = 0.016
+      shade.push(ax, y, az, bx, y, bz, bx + nx, y, bz + nz, ax, y, az, bx + nx, y, bz + nz, ax + nx, y, az + nz)
+      for (const v of [0.42, 0.42, 0, 0.42, 0, 0]) dimness.push(0.05, 0.04, 0.03, v)
+    }
+  }
+  const soft = new THREE.BufferGeometry()
+  soft.setAttribute('position', new THREE.Float32BufferAttribute(shade, 3))
+  soft.setAttribute('color', new THREE.Float32BufferAttribute(dimness, 4))
+  const contact = new THREE.Mesh(soft, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }))
+  contact.matrixAutoUpdate = false
+  group.add(contact)
+  const streets = city.surfaces.filter(s => s.k === 'road').map(s => {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity
+    for (let i = 0; i < s.r[0].length; i += 2) { x0 = Math.min(x0, s.r[0][i]); x1 = Math.max(x1, s.r[0][i]); z0 = Math.min(z0, s.r[0][i + 1]); z1 = Math.max(z1, s.r[0][i + 1]) }
+    return { r: s.r, x0, z0, x1, z1 }
+  })
+  const isStreet = (x: number, z: number) => streets.some(s => {
+    if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) return false
+    let inside = false
+    for (const r of s.r) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) inside = !inside
+    return inside
+  })
+  const kerb = new THREE.Color('#c9c2b6'), riser = new THREE.Color('#7d7870'), KERB = 0.09
+  for (const s of streets) for (const r of s.r) for (let i = 0; i < r.length; i += 2) {
+    const j = (i + 2) % r.length, len = Math.hypot(r[j] - r[i], r[j + 1] - r[i + 1])
+    if (len < 0.05 || onEdge(city, r[i], r[i + 1], r[j], r[j + 1])) continue
+    const dx = (r[j] - r[i]) / len, dz = (r[j + 1] - r[i + 1]) / len, n = Math.max(1, Math.round(len / 3))
+    for (let k = 0; k < n; k++) { // in short pieces, because a side street may join halfway
+      const ax = r[i] + (dx * len * k) / n, az = r[i + 1] + (dz * len * k) / n, bx = r[i] + (dx * len * (k + 1)) / n, bz = r[i + 1] + (dz * len * (k + 1)) / n, mx = (ax + bx) / 2, mz = (az + bz) / 2
+      const left = isStreet(mx + dz * 0.35, mz - dx * 0.35), right = isStreet(mx - dz * 0.35, mz + dx * 0.35)
+      if (left === right) continue
+      const o = left ? -1 : 1, ox = dz * o * 0.2, oz = -dx * o * 0.2, t = tileAt(mx, mz) // away from the street
+      t.quad([[ax, KERB, az], [bx, KERB, bz], [bx + ox, KERB, bz + oz], [ax + ox, KERB, az + oz]], [0, 1, 0], kerb, L.plain, true)
+      t.quad([[ax, 0, az], [bx, 0, bz], [bx, KERB, bz], [ax, KERB, az]], [-ox * 5, 0, -oz * 5], riser, L.plain, true)
+    }
   }
 
   const water = new Batch()

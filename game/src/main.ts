@@ -557,6 +557,7 @@ async function start() {
     quality = q
     const s = QUALITY[q]
     ratio = Math.min(devicePixelRatio, s.ratio)
+    dark.relief.value = q === 'high' ? 1 : 0
     const shadows = s.shadow > 0
     if (renderer.shadowMap.enabled !== shadows) scene.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) m.needsUpdate = true })
     renderer.shadowMap.enabled = sun.castShadow = shadows
@@ -788,6 +789,7 @@ async function start() {
     fill.color.copy(daylight.sky); fill.groundColor.copy(daylight.earth); fill.intensity = daylight.fill
     sun.color.copy(daylight.sun); sun.intensity = daylight.power
     dark.night.value = daylight.night
+    dark.high.value.copy(daylight.top); dark.low.value.copy(daylight.low)
     dark.awake.value = h > 12 ? Math.max(0.12, 0.62 - Math.max(0, h - 21.5) * 0.17) : h < 5 ? 0.1 : 0.3 // people go to bed
     fleet.shine(1 - daylight.night * 0.86)
     scenery.water.envMapIntensity = 0.8 - daylight.night * 0.68

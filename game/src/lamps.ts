@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { City } from './city'
 import type { Collision } from './collision'
 import type { Navigation } from './navigation'
-import { box, Copies, join, tinted } from './shapes'
+import { Copies, join, tinted } from './shapes'
 import type { Vehicle } from './vehicle'
 
 /** Soft round or long spot of light, drawn on the ground. */
@@ -97,9 +97,9 @@ export class Lights {
         g.fillRect(0, 0, 64, 128)
       }
     })
-    const lens = (w: number, h: number) => join([-0.57, 0.57].map(x => box(w, h, 0.05, x, 0, 0, '#fff')))
-    this.front = new Copies(scene, lens(0.4, 0.15), new THREE.MeshBasicMaterial({ color: '#fff6dc', toneMapped: false }), 90, false)
-    this.back = new Copies(scene, lens(0.32, 0.2), new THREE.MeshBasicMaterial({ color: '#ff2a1c', toneMapped: false }), 90, false)
+    const lens = (w: number, h: number) => join([-0.6, 0.6].map(x => tinted(new THREE.SphereGeometry(0.5, 12, 8).scale(w, h, 0.05).translate(x, 0, -0.02))))
+    this.front = new Copies(scene, lens(0.2, 0.13), new THREE.MeshBasicMaterial({ color: '#fff6dc', toneMapped: false }), 90, false)
+    this.back = new Copies(scene, lens(0.4, 0.13), new THREE.MeshBasicMaterial({ color: '#ff2a1c', toneMapped: false }), 90, false)
     this.beams = new Copies(scene, new THREE.PlaneGeometry(7, 14).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(0, 0.07, 9), this.beam, 90, false)
     this.beams.mesh.renderOrder = 1
     scene.add(this.head, this.head.target)

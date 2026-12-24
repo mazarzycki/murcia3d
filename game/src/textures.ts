@@ -7,7 +7,8 @@ export const L = {
   shopAwning: 8, shopGlass: 9, portal: 10, cafe: 11, garage: 12,
   asphalt: 13, paving: 14, grass: 15, roof: 16, stone: 17, side: 18,
 }
-const SIZE = 256
+const SIZE = 512, DRAWN = 256 // painted on a 256 grid, at twice the resolution
+const FLAT = 128 // height of the wall in the relief map: lower is set back, higher stands out
 
 /** Draws colour and, separately, where the building's own colour shows through. */
 class Painter {
@@ -17,28 +18,27 @@ class Painter {
   a: CanvasRenderingContext2D
   b: CanvasRenderingContext2D
   n: CanvasRenderingContext2D
+  speck: [amount: number, seed: number, size: number][] = []
+  private level = -1 // relief while a window is being drawn
   constructor() {
     this.c.width = this.c.height = this.m.width = this.m.height = this.l.width = this.l.height = SIZE
     this.n = this.l.getContext('2d', { willReadFrequently: true })!
     this.a = this.c.getContext('2d', { willReadFrequently: true })!
     this.b = this.m.getContext('2d', { willReadFrequently: true })!
+    for (const g of [this.a, this.b, this.n]) g.scale(SIZE / DRAWN, SIZE / DRAWN)
   }
   wall(colour = '#fff', noise = 5, seed = 1) {
     this.a.fillStyle = colour
     this.a.fillRect(0, 0, SIZE, SIZE)
     this.b.fillStyle = '#fff'
     this.b.fillRect(0, 0, SIZE, SIZE)
-    this.n.fillStyle = '#000'
+    this.n.fillStyle = `rgb(0,0,${FLAT})`
     this.n.fillRect(0, 0, SIZE, SIZE)
-    this.grain(noise, seed)
+    this.speck = []
+    this.grain(noise, seed, 1)
   }
   grain(amount: number, seed: number, size = 2) {
-    const r = seeded(seed)
-    for (let y = 0; y < SIZE; y += size) for (let x = 0; x < SIZE; x += size) {
-      const v = r() * 2 - 1
-      this.a.fillStyle = v > 0 ? `rgba(255,255,255,${(v * amount) / 100})` : `rgba(0,0,0,${(-v * amount) / 100})`
-      this.a.fillRect(x, y, size, size)
-    }
+    this.speck.push([amount, seed, size]) // added when the texture is put together
   }
   /** tint = true keeps the building's colour below this shape. */
   r(x: number, y: number, w: number, h: number, colour: string, tint = false) {
@@ -47,35 +47,35 @@ class Painter {
     if (colour.startsWith('rgba')) return
     this.b.fillStyle = tint ? '#fff' : '#000'
     this.b.fillRect(x, y, w, h)
-    this.shine(x, y, w, h, 0)
+    this.shine(x, y, w, h, 0, this.level >= 0 ? this.level : tint ? 160 : FLAT)
   }
   /** How strongly this part shines when someone has the lights on. */
-  shine(x: number, y: number, w: number, h: number, v: number) {
-    this.n.fillStyle = `rgb(${v * 255},0,0)`
+  shine(x: number, y: number, w: number, h: number, v: number, level = FLAT) {
+    this.n.fillStyle = `rgb(${v * 255},0,${level})`
     this.n.fillRect(x, y, w, h)
   }
   /** A window with frame, reflection of the sky and shadow under the lintel. */
   window(x: number, y: number, w: number, h: number, frame: string, panes = 2, blind = 0, blindColour = '#d9cfbd') {
     this.r(x - 5, y - 5, w + 10, h + 9, '#f4efe6', true)
+    this.level = 26
     this.r(x, y, w, h, frame)
     const pw = (w - 4 * (panes + 1)) / panes
     for (let i = 0; i < panes; i++) {
       const px = x + 4 + i * (pw + 4), g = this.a.createLinearGradient(px, y, px + pw, y + h)
-      g.addColorStop(0, '#8fb0c2'); g.addColorStop(0.45, '#4d6878'); g.addColorStop(0.5, '#6f8d9d'); g.addColorStop(1, '#2c3b46')
+      g.addColorStop(0, '#3b4a52'); g.addColorStop(1, '#1d262c')
       this.a.fillStyle = g
       this.a.fillRect(px, y + 4, pw, h - 8)
       const lamp = this.n.createLinearGradient(0, y, 0, y + h)
-      lamp.addColorStop(0, 'rgb(255,0,0)'); lamp.addColorStop(1, 'rgb(120,0,0)')
+      lamp.addColorStop(0, 'rgb(255,255,0)'); lamp.addColorStop(1, 'rgb(120,255,0)')
       this.n.fillStyle = lamp
       this.n.fillRect(px, y + 4, pw, h - 8)
     }
     if (blind) {
       this.r(x, y, w, h * blind, blindColour)
-      this.shine(x, y, w, h * blind, 0.12)
+      this.shine(x, y, w, h * blind, 0.12, 44)
       for (let l = 4; l < h * blind; l += 5) this.r(x, y + l, w, 1, 'rgba(0,0,0,.18)')
     }
-    this.r(x, y, w, 7, 'rgba(0,0,0,.35)')
-    this.r(x, y, 4, h, 'rgba(0,0,0,.2)')
+    this.level = -1
   }
   shutters(x: number, y: number, w: number, h: number, colour: string) {
     for (const sx of [x - 24, x + w + 4]) {
@@ -146,14 +146,14 @@ function paint(): Record<number, (p: Painter) => void> {
       for (let y = 56; y < 256; y += 13) p.r(28, y, 200, 2, 'rgba(0,0,0,.22)')
       p.r(28, 52, 200, 9, 'rgba(0,0,0,.4)')
     },
-    [L.asphalt]: p => { p.wall('#fff', 13, 21); p.grain(6, 22, 8) },
+    [L.asphalt]: p => { p.wall('#fff', 15, 21); p.grain(7, 22, 3); p.grain(3, 29, 16) },
     [L.paving]: p => {
       p.wall('#fff', 5, 23)
       for (let i = 0; i < 256; i += 32) { p.r(i, 0, 1.5, 256, 'rgba(60,40,20,.22)'); p.r(0, i, 256, 1.5, 'rgba(60,40,20,.22)') }
       const r = seeded(24)
       for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) p.r(x * 32 + 1, y * 32 + 1, 31, 31, `rgba(${r() > 0.5 ? '255,245,225' : '90,60,30'},${r() * 0.1})`)
     },
-    [L.grass]: p => { p.wall('#fff', 16, 25); p.grain(12, 26, 10) },
+    [L.grass]: p => { p.wall('#fff', 20, 25); p.grain(12, 26, 4); p.grain(8, 30, 20) },
     [L.roof]: p => { p.wall('#fff', 8, 27); for (let y = 0; y < 256; y += 16) p.r(0, y, 256, 3, 'rgba(60,20,0,.16)') },
     [L.stone]: p => {
       p.wall('#fff', 7, 28)
@@ -163,27 +163,32 @@ function paint(): Record<number, (p: Painter) => void> {
 }
 
 export function cityTexture() {
-  const lights = new Uint8Array(SIZE * SIZE * Object.keys(L).length)
+  const lights = new Uint8Array(SIZE * SIZE * 4 * Object.keys(L).length)
   const painters = paint(), n = Object.keys(L).length, data = new Uint8Array(SIZE * SIZE * 4 * n), p = new Painter()
   for (let layer = 0; layer < n; layer++) {
     painters[layer](p)
     const c = p.a.getImageData(0, 0, SIZE, SIZE).data, m = p.b.getImageData(0, 0, SIZE, SIZE).data, l = p.n.getImageData(0, 0, SIZE, SIZE).data
-    const at = layer * SIZE * SIZE * 4
+    const at = layer * SIZE * SIZE * 4, noise = new Float32Array(SIZE * SIZE)
+    for (const [amount, seed, size] of p.speck) {
+      const r = seeded(seed), n = Math.ceil(SIZE / size), g = new Float32Array(n * n).map(() => (r() * 2 - 1) * amount * 0.01)
+      for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) noise[y * SIZE + x] += g[Math.floor(y / size) * n + Math.floor(x / size)]
+    }
     for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) { // upside down, as WebGL expects
       const s = ((SIZE - 1 - y) * SIZE + x) * 4, d = at + (y * SIZE + x) * 4
-      data[d] = c[s]; data[d + 1] = c[s + 1]; data[d + 2] = c[s + 2]; data[d + 3] = m[s]
-      lights[layer * SIZE * SIZE + y * SIZE + x] = l[s]
+      const k = l[s + 1] > 100 ? 1 : 1 + noise[s / 4] // no grain on glass
+      data[d] = Math.min(255, c[s] * k); data[d + 1] = Math.min(255, c[s + 1] * k); data[d + 2] = Math.min(255, c[s + 2] * k); data[d + 3] = m[s]
+      lights[d] = l[s]; lights[d + 1] = l[s + 1]; lights[d + 2] = l[s + 2]
     }
   }
   const t = new THREE.DataArrayTexture(data, SIZE, SIZE, n), g = new THREE.DataArrayTexture(lights, SIZE, SIZE, n)
   t.format = THREE.RGBAFormat
   t.colorSpace = THREE.SRGBColorSpace
-  g.format = THREE.RedFormat
+  g.format = THREE.RGBAFormat
   g.wrapS = g.wrapT = THREE.RepeatWrapping
   g.minFilter = THREE.LinearMipmapLinearFilter
   g.magFilter = THREE.LinearFilter
   g.generateMipmaps = true
-  g.unpackAlignment = 1
+  g.anisotropy = 4
   g.needsUpdate = true
   t.wrapS = t.wrapT = THREE.RepeatWrapping
   t.minFilter = THREE.LinearMipmapLinearFilter
@@ -195,24 +200,76 @@ export function cityTexture() {
 }
 
 /** Shared by everything that changes after dark: night 0 to 1, and the share of flats with the lights on. */
-export const dark = { night: { value: 0 }, awake: { value: 0.5 } }
+export const dark = { night: { value: 0 }, awake: { value: 0.5 }, high: { value: new THREE.Color('#5b8fd0') }, low: { value: new THREE.Color('#d3dcd8') }, relief: { value: 1 } }
 
 /** Lit material that picks a texture layer per surface. Alpha says how much of the tint to use. */
 export function cityMaterial() {
   const made = cityTexture(), layers = { value: made.t }, lamps = { value: made.g }
   const m = new THREE.MeshLambertMaterial({ vertexColors: true })
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { layers, lamps, night: dark.night, awake: dark.awake })
+    Object.assign(s.uniforms, { layers, lamps, night: dark.night, awake: dark.awake, skyHigh: dark.high, skyLow: dark.low, relief: dark.relief })
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 surface;\nvarying vec3 vSurface;\nvarying float vHigh;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = surface;\nvHigh = position.y;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 surface;\nvarying vec3 vSurface;\nvarying float vHigh;\nvarying vec2 vPlan;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = surface;\nvHigh = position.y;\nvPlan = position.xz;')
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray layers, lamps;\nuniform float night, awake;\nvarying vec3 vSurface;\nvarying float vHigh;\nfloat dice(vec3 p){ p = fract(p * vec3(0.1031, 0.1137, 0.1379)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }')
-      .replace('#include <color_fragment>', 'vec4 look = texture(layers, vec3(vSurface.xy, floor(vSurface.z + 0.5)));\ndiffuseColor.rgb *= look.rgb * mix(vec3(1.0), vColor.rgb, look.a);')
+      .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray layers, lamps;\nuniform float night, awake, relief;\nuniform vec3 skyHigh, skyLow;\nvarying vec3 vSurface;\nvarying float vHigh;\nvarying vec2 vPlan;\nfloat dice(vec3 p){ p = fract(p * vec3(0.1031, 0.1137, 0.1379)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }')
+      .replace('#include <color_fragment>', `
+        float sheet = floor(vSurface.z + 0.5), glass = 0.0, reveal = 0.0;
+        vec2 uv = vSurface.xy, ux = dFdx(uv), uy = dFdy(uv);
+        vec3 facing = normalize(vNormal), toEye = normalize(vViewPosition);
+        bool front = sheet > 0.5 && sheet < 12.5;
+        if (front) {
+          // Windows and doors are set back: walk along the view ray until it meets the wall or the glass.
+          float near = relief * (1.0 - smoothstep(35.0, 60.0, vViewPosition.z));
+          if (near > 0.0) {
+            vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, facing), r2 = cross(facing, px);
+            float det = dot(px, r1);
+            if (abs(det) > 1e-9) {
+              vec2 along = vec2(dot((ux.x * r1 + uy.x * r2) / det, toEye), dot((ux.y * r1 + uy.y * r2) / det, toEye)) / max(0.22, dot(facing, toEye));
+              float deep = 0.0;
+              vec2 at = uv;
+              for (int i = 1; i <= 6; i++) {
+                float d = float(i) / 6.0 * 0.2 * near;
+                vec2 q = uv - along * d;
+                float floor_ = (0.5 - textureGrad(lamps, vec3(q, sheet), ux, uy).b) * 0.5 * near;
+                if (floor_ < d - 0.012) {
+                  float far = d;
+                  for (int j = 0; j < 4; j++) { // close in on the corner, so the edge stays straight
+                    float half_ = (deep + far) * 0.5;
+                    vec2 h = uv - along * half_;
+                    if ((0.5 - textureGrad(lamps, vec3(h, sheet), ux, uy).b) * 0.5 * near < half_ - 0.012) far = half_; else { deep = half_; at = h; }
+                  }
+                  if (deep > 0.03 && (0.5 - textureGrad(lamps, vec3(uv - along * far, sheet), ux, uy).b) * 0.5 * near < 0.1) { reveal = 1.0; at = uv - along * far; }
+                  break;
+                }
+                deep = d; at = q;
+              }
+              uv = at;
+            }
+          }
+          glass = smoothstep(0.4, 0.6, textureGrad(lamps, vec3(uv, sheet), ux, uy).g) * (1.0 - reveal);
+        }
+        vec4 look = textureGrad(layers, vec3(uv, sheet), ux, uy);
+        diffuseColor.rgb *= look.rgb * mix(vec3(1.0), vColor.rgb, look.a);
+        diffuseColor.rgb *= 1.0 - reveal * 0.42;
+        // Large soft stains, so walls, asphalt and paving do not repeat.
+        vec2 wide = sheet > 12.5 && sheet < 16.5 ? vPlan * 0.021 : vec2(vPlan.x + vPlan.y, vHigh * 0.7) * 0.03;
+        float stain = texture(layers, vec3(wide, 13.0), 5.0).g + texture(layers, vec3(wide * 3.7, 13.0), 5.0).g;
+        diffuseColor.rgb *= 1.0 + (stain - 1.86) * 1.5 * (1.0 - glass);`)
+      .replace('#include <opaque_fragment>', `
+        if (glass > 0.01) { // the sky above and the street below, mirrored in the glass
+          vec2 cell = floor(uv * vec2(3.0, 2.0));
+          vec3 wobble = (vec3(dice(vec3(cell, 3.0)), dice(vec3(cell, 7.0)), 0.5) - 0.5) * 0.07;
+          vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), ray = reflect(-toEye, normalize(facing + wobble));
+          float rise = dot(ray, up), edge = pow(1.0 - max(dot(facing, toEye), 0.0), 4.0);
+          vec3 seen = mix(mix(vec3(0.2, 0.17, 0.14), skyLow * 0.55, smoothstep(-0.12, 0.2, rise)), mix(skyLow, skyHigh, clamp(rise * 1.5, 0.0, 1.0)), smoothstep(0.05, 0.3, rise));
+          outgoingLight = mix(outgoingLight, seen, glass * clamp(0.3 + 0.7 * edge, 0.0, 1.0) * (1.0 - night * 0.75));
+        }
+        #include <opaque_fragment>`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if (night > 0.01) {
-          float layer = floor(vSurface.z + 0.5), seed = floor((vSurface.z - layer) * 100.0);
-          float shine = texture(lamps, vec3(vSurface.xy, layer)).r;
+          float layer = sheet, seed = floor((vSurface.z - layer) * 100.0);
+          float shine = textureGrad(lamps, vec3(uv, layer), ux, uy).r;
           vec3 flat_ = vec3(floor(vSurface.xy) + 7.0, seed + layer * 3.0 + 1.0);
           float chance = dice(flat_), on = step(chance, layer >= 8.0 ? min(0.85, awake * 1.5) : awake);
           vec3 warm = mix(vec3(1.0, 0.62, 0.28), vec3(1.0, 0.86, 0.62), dice(flat_ + 5.0));
