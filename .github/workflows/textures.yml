@@ -1,0 +1,22 @@
+name: Download materials
+
+on:
+  push:
+    branches: ['texture-candidates**']
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tools/fetch_textures.py
+      - run: |
+          mkdir /tmp/t && cp -r textures /tmp/t/ && cd /tmp/t && du -sh .
+          echo 'Materials from polyhaven.com, licence CC0.' > README.md
+          git init -q -b texture-data && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Materials"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" texture-data
