@@ -1,7 +1,9 @@
 import * as THREE from 'three'
-import { seeded, type City, type Ring } from './city'
+import { groupRings, seeded, type City, type Ring } from './city'
+import { WATER_Y } from './collision'
+import { buildLandmarks } from './landmarks'
 
-const TILE = 200, BASE = 4, WATER_Y = -3.2
+const TILE = 200, BASE = 4
 const WALLS = ['#e9d3a6', '#dfae78', '#e8c4a8', '#cf8f6a', '#f0e2c6', '#d9b98c', '#c9785a', '#ece3d4', '#e3bf7a', '#d8c9b4']
 const ROOFS = ['#b56a48', '#c27a55', '#a9907a', '#b8a48e']
 const GROUND = { road: '#5b5a5e', path: '#cdb591', park: '#7fa253', pave: '#bdb0a0', water: '#4f8a83' }
@@ -26,17 +28,17 @@ class Batch {
     this.vert(bx, y1, bz, nx, 0, nz, c, u, v); this.vert(ax, y1, az, nx, 0, nz, c, 0, v)
     this.idx.push(n, n + 1, n + 2, n, n + 2, n + 3)
   }
-  flat(rings: Ring[], y: number, c: THREE.Color) {
+  flat(rings: Ring[], y: number, c: THREE.Color, down = false) {
     const pts = rings.map(r => {
       const out: THREE.Vector2[] = []
       for (let i = 0; i < r.length; i += 2) out.push(new THREE.Vector2(r[i], r[i + 1]))
       return out
     })
     const n = this.count, all = pts.flat()
-    for (const p of all) this.vert(p.x, y, p.y, 0, 1, 0, c, p.x / 4, p.y / 4)
+    for (const p of all) this.vert(p.x, y, p.y, 0, down ? -1 : 1, 0, c, p.x / 4, p.y / 4)
     for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(pts[0], pts.slice(1))) {
       const a = all[i], b = all[j], d = all[k]
-      const up = (b.y - a.y) * (d.x - a.x) - (b.x - a.x) * (d.y - a.y) > 0
+      const up = (b.y - a.y) * (d.x - a.x) - (b.x - a.x) * (d.y - a.y) > 0 !== down
       this.idx.push(n + i, n + (up ? j : k), n + (up ? k : j))
     }
   }
@@ -106,6 +108,15 @@ export function buildCity(city: City): THREE.Group {
 
   for (const b of city.buildings) {
     const t = middle(b.r[0]), wall = new THREE.Color(WALLS[b.s % WALLS.length])
+    if (b.s < 0) { // churches and other monuments
+      wall.set('#d8bd8c')
+      for (const r of b.r) for (let i = 0; i < r.length; i += 2) {
+        const j = (i + 2) % r.length
+        t.plain.wall(r[i], r[i + 1], r[j], r[j + 1], 0, b.h, wall, 4, 4)
+      }
+      t.plain.flat(b.r, b.h, tint.set('#b97a54'))
+      continue
+    }
     const split = Math.min(BASE + 0.1, b.h)
     for (const r of b.r) for (let i = 0; i < r.length; i += 2) {
       const j = (i + 2) % r.length
@@ -121,6 +132,17 @@ export function buildCity(city: City): THREE.Group {
     tileAt(r[i], r[i + 1]).plain.wall(r[j], r[j + 1], r[i], r[i + 1], WATER_Y, 0, tint, 4, 4)
   }
 
+  tint.set('#c9b597')
+  for (const line of city.rails) for (let i = 0; i + 3 < line.length; i += 2) {
+    const [ax, az, bx, bz] = line.slice(i, i + 4), b = tileAt(ax, az).plain
+    const len = Math.hypot(bx - ax, bz - az) || 1, nx = (-(bz - az) / len) * 0.12, nz = ((bx - ax) / len) * 0.12
+    b.wall(ax + nx, az + nz, bx + nx, bz + nz, -0.7, 0.95, tint, 4, 4)
+    b.wall(bx - nx, bz - nz, ax - nx, az - nz, -0.7, 0.95, tint, 4, 4)
+    b.flat([[ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, ax - nx, az - nz]], 0.95, tint)
+  }
+  tint.set('#8d7c69')
+  for (const rings of groupRings(city.deck)) middle(rings[0]).plain.flat(rings, -0.6, tint, true)
+
   // Open ground around the map, so the city does not end in mid-air.
   const [x0, z0, x1, z1] = city.bounds, far = 900, edge = new Batch()
   tint.set('#c4b08a')
@@ -135,7 +157,7 @@ export function buildCity(city: City): THREE.Group {
     for (const [batch, mat] of [[t.upper, upperMat], [t.base, baseMat], [t.plain, plainMat]] as const)
       if (batch.count) group.add(batch.mesh(mat))
 
-  group.add(roadLines(city), ...trees(city))
+  group.add(roadLines(city), ...trees(city), ...buildLandmarks(city))
   return group
 }
 

@@ -1,4 +1,4 @@
-import type { Collision, Vec } from './collision'
+import { RIVER, STREET, WATER_Y, type Collision, type Vec } from './collision'
 
 /** Change these numbers to tune how driving feels. */
 export const HANDLING = {
@@ -14,15 +14,41 @@ export class Vehicle {
   vz = 0
   steer = 0
   spin = 0 // from being hit
-  constructor(public x: number, public z: number, public heading: number, public colour: number) {}
+  y = 0
+  vy = 0
+  wet = 0 // seconds in the river
+  private home: [number, number, number]
+  constructor(public x: number, public z: number, public heading: number, public colour: number) {
+    this.home = [x, z, heading]
+  }
+
+  /** Back to its parking place, used after it sank. */
+  recover() {
+    [this.x, this.z, this.heading] = this.home
+    this.y = this.vy = this.vx = this.vz = this.spin = this.steer = this.wet = 0
+  }
+
+  private fall(dt: number, world: Collision) {
+    if (this.y > WATER_Y - 0.4) this.vy -= 20 * dt
+    else {
+      this.wet += dt
+      this.vy += (-0.7 - this.vy) * Math.min(1, dt * 4)
+      this.vx *= Math.exp(-2.5 * dt); this.vz *= Math.exp(-2.5 * dt)
+    }
+    this.y += this.vy * dt
+    this.x += this.vx * dt
+    this.z += this.vz * dt
+    this.hit(world, this.y < -0.6 ? RIVER : STREET)
+  }
 
   /** Speed along the nose in m/s, negative when reversing. */
   get speed() { return this.vx * Math.sin(this.heading) + this.vz * Math.cos(this.heading) }
-  get moving() { return Math.abs(this.vx) + Math.abs(this.vz) + Math.abs(this.spin) > 0.05 }
+  get moving() { return this.y < 0 || Math.abs(this.vx) + Math.abs(this.vz) + Math.abs(this.spin) > 0.05 }
 
   step(dt: number, c: Controls, world: Collision) {
+    if (this.y < 0 || world.overWater(this.x, this.z)) return this.fall(dt, world)
     const H = HANDLING
-    let fx = Math.sin(this.heading), fz = Math.cos(this.heading)
+    const fx = Math.sin(this.heading), fz = Math.cos(this.heading)
     let along = this.vx * fx + this.vz * fz
     let side = -this.vx * fz + this.vz * fx // positive to the right
 
@@ -45,10 +71,13 @@ export class Vehicle {
     this.heading += (-turn + this.spin) * dt
     this.x += this.vx * dt
     this.z += this.vz * dt
+    this.hit(world, STREET)
+  }
 
+  private hit(world: Collision, level: number) {
     for (const end of [AXLE, -AXLE]) {
-      fx = Math.sin(this.heading); fz = Math.cos(this.heading)
-      const d = world.push({ x: this.x + fx * end, z: this.z + fz * end }, RADIUS)
+      const fx = Math.sin(this.heading), fz = Math.cos(this.heading)
+      const d = world.push({ x: this.x + fx * end, z: this.z + fz * end }, RADIUS, level)
       const len = Math.hypot(d.x, d.z)
       if (len < 1e-6) continue
       this.x += d.x
@@ -62,6 +91,7 @@ export class Vehicle {
 
   /** Cars push each other as pairs of circles. */
   bump(o: Vehicle) {
+    if (Math.abs(this.y - o.y) > 1) return
     if (Math.abs(o.x - this.x) + Math.abs(o.z - this.z) > 8) return
     for (const a of [AXLE, -AXLE]) for (const b of [AXLE, -AXLE]) {
       const dx = o.x + Math.sin(o.heading) * b - this.x - Math.sin(this.heading) * a

@@ -14,6 +14,7 @@ function shadow(parent: THREE.Object3D, w: number, d: number) {
   s.scale.set(w, d, 1)
   s.position.y = 0.04
   parent.add(s)
+  return s
 }
 
 const glass = mat('#27343c'), tyre = mat('#1d1b1c'), hub = mat('#c9c5bd'), lamp = mat('#fff3c4'), tail = mat('#a3201b'), dark = mat('#2c2a2b')
@@ -49,8 +50,7 @@ export function carModel(colour: number) {
     g.add(w)
     wheels.push(w)
   }
-  shadow(g, 1.15, 2.35)
-  return { group: g, wheels }
+  return { group: g, wheels, shade: shadow(g, 1.15, 2.35) }
 }
 
 export function personModel() {
@@ -73,6 +73,6 @@ export function personModel() {
     limb(-0.12, 0.8, 0.72, 0.17, jeans, shoe, true), limb(0.12, 0.8, 0.72, 0.17, jeans, shoe, true),
     limb(0.31, 1.4, 0.52, 0.13, shirt, skin, false), limb(-0.31, 1.4, 0.52, 0.13, shirt, skin, false),
   ]
-  shadow(g, 0.42, 0.42)
-  return { group: g, limbs }
+  g.rotation.order = 'YXZ'
+  return { group: g, limbs, shade: shadow(g, 0.42, 0.42) }
 }

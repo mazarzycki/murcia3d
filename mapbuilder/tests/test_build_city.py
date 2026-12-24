@@ -41,7 +41,7 @@ def test_courtyards_stay_open(city):
 
 
 def test_spawn_is_on_a_road_and_outside_buildings(city):
-    p = Point(city["spawn"])
+    p = Point(city["spawn"][:2])
     assert any(poly(s["r"]).contains(p) for s in city["surfaces"] if s["k"] == "road")
     assert not any(poly(b["r"]).buffer(1).contains(p) for b in city["buildings"])
 
@@ -60,3 +60,42 @@ def test_falls_back_to_osm_buildings(tmp_path, monkeypatch, city):
     result = bc.build()
     assert result["buildingSource"] == "osm"
     assert result["buildings"][0]["h"] == pytest.approx(19.6)
+
+
+def test_bridges_cross_the_water_with_rails_on_both_sides(city):
+    assert len(city["deck"]) == 3  # one per crossing street
+    assert len(city["rails"]) == 6
+
+
+def test_a_bridge_listed_as_a_building_does_not_block_the_way(monkeypatch, city):
+    original = bc.parse_catastro
+    deck = Polygon(list(zip(city["deck"][0][::2], [-z for z in city["deck"][0][1::2]])))
+    monkeypatch.setattr(bc, "parse_catastro", lambda c: {**original(c), "bridge": (deck, 1)})
+    built = bc.build(sample=True)
+    assert len(built["buildings"]) == len(city["buildings"])
+
+
+def test_streets_meet_at_shared_points(city):
+    ends = {}
+    for i, r in enumerate(city["roads"]):
+        for x, z in zip(r["p"][::2], r["p"][1::2]):
+            ends.setdefault((x, z), set()).add(i)
+    assert any(len(v) > 1 for v in ends.values())
+
+
+def test_start_direction_uses_the_compass():
+    # east on the compass must face +x, which is heading pi/2 in the game
+    assert bc.spawn(None, [], (0, 0, 90))[2] == pytest.approx(1.571, abs=0.001)
+
+
+def test_a_bridge_mapped_too_short_still_reaches_the_bank(city):
+    import json
+    data = json.loads((bc.RAW / "osm.json").read_text())
+    full = len(city["rails"])
+    for el in data["elements"]:
+        if el.get("tags", {}).get("bridge"):  # cut the bridge 1 m inside the south bank
+            a, b = el["geometry"]
+            f = 1 - 21 / 120
+            el["geometry"][1] = {k: a[k] + (b[k] - a[k]) * f for k in ("lat", "lon")}
+    (bc.RAW / "osm.json").write_text(json.dumps(data))
+    assert len(bc.build(sample=True)["rails"]) >= full  # build() itself fails if a rail blocks a street

@@ -11,10 +11,12 @@
 <body>
 <canvas id="view" aria-label="Game view"></canvas>
 <div id="hud" hidden>
-  <canvas id="map" width="160" height="160" aria-label="Minimap"></canvas>
+  <canvas id="map" width="240" height="240" role="button" aria-label="Open the full map"></canvas>
   <p id="street"></p>
   <p id="speed" hidden><b>0</b> km/h</p>
+  <p id="goal"></p>
   <button id="pause" aria-label="Pause">II</button>
+  <button id="openmap">Map</button>
   <div id="stick"><i></i></div>
   <div id="pedals">
     <button id="use" hidden>Get in</button>
@@ -23,14 +25,21 @@
     <button id="run">Run</button>
   </div>
 </div>
+<section id="bigmap" hidden>
+  <canvas id="bigview" aria-label="Map of the city. Tap to choose a destination."></canvas>
+  <p id="picked"></p>
+  <button id="closemap">Close</button>
+  <button id="cleargoal" hidden>Remove route</button>
+  <div id="zoom"><button id="zoomin" aria-label="Zoom in">+</button><button id="zoomout" aria-label="Zoom out">−</button></div>
+</section>
 <section id="menu">
   <h1>Murcia Open World</h1>
   <p id="note">Loading the city…</p>
   <button id="play" disabled>Play</button>
   <button id="reset" hidden>Back to start</button>
   <dl>
-    <div><dt>Touch</dt><dd>Left side moves or steers. Drag on the right to look around.</dd></div>
-    <div><dt>Keyboard</dt><dd>WASD or arrows, E to get in or out, Shift to run, Space for handbrake, Esc to pause.</dd></div>
+    <div><dt>Touch</dt><dd>Left side moves or steers. Drag on the right to look around. Tap the small map to open the full one.</dd></div>
+    <div><dt>Keyboard</dt><dd>WASD or arrows, E to get in or out, M for the map, Shift to run, Space for handbrake, Esc to pause.</dd></div>
   </dl>
   <small id="credits"></small>
 </section>

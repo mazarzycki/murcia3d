@@ -8,11 +8,12 @@
 
 | Part | State |
 |---|---|
-| Walking, driving, parked cars, camera, touch and keyboard | Built and tested in the test city |
-| Minimap, street names, saved position | Built |
-| Map builder | Built, tested with an invented city in the same file formats |
-| Real map of Murcia | Not yet run: happens in the first publishing run |
-| Publishing workflow | Written, not yet run on GitHub |
+| Real centre of Murcia, online | Live at https://mazarzycki.github.io/murcia3d/ |
+| Building shapes and heights | From the Catastro. Church heights are estimates |
+| Walking, driving, parked cars | Built |
+| Solid trees, falling into the river, swimming, sinking cars | Built |
+| Cathedral | First hand-made model, simplified |
+| Full map with routes by car or on foot | Built. One-way streets are ignored |
 | Frame rate on a real phone | Not measured |
 
 ## 2. What changed from the first plan
@@ -25,7 +26,7 @@
 | You run a download script | GitHub downloads the map while publishing | No manual data work |
 | Separate config files | Settings at the top of each source file | Few settings so far |
 
-The physics choice has a limit: ramps, jumps, hills and flyovers would need a real physics engine. `vehicle.ts` and `collision.ts` are the only files that would have to be replaced.
+The physics choice has a limit: ramps, jumps, hills and flyovers would need a real physics engine. Falling into the river is a special case in `vehicle.ts` and `main.ts`.
 
 ## 3. How it connects
 
@@ -47,7 +48,7 @@ Everything up to GitHub Pages runs inside one GitHub Actions workflow. There is 
 
 | From | To | Through | When |
 |---|---|---|---|
-| Workflow | OpenStreetMap | HTTPS, Overpass query | First run or manual refresh |
+| Workflow | OpenStreetMap | HTTPS, Overpass query | First run or manual refresh, then saved in the `map-data` branch |
 | Workflow | Catastro | HTTP, WFS request in four parts | First run or manual refresh |
 | Map builder | Game | `game/public/world/city.json` | Every publish |
 | Player | GitHub Pages | HTTPS | Opening the game |
@@ -78,6 +79,10 @@ murcia-open-world/
     │   ├── vehicle.ts            Driving and crashes
     │   ├── input.ts              Touch, mouse and keyboard
     │   ├── minimap.ts            Minimap and street names
+    │   ├── bigmap.ts             Full map: pan, zoom, labels, destination
+    │   ├── navigation.ts         Shortest route along the streets
+    │   ├── landmarks.ts          Cathedral model
+    │   ├── splash.ts             Water splash
     │   ├── models.ts             Car and character shapes
     │   └── style.css
     └── tests/driving.test.ts
@@ -95,7 +100,8 @@ Planned later: `traffic.ts`, `pedestrians.ts`, `police.ts`, `missions.ts`, and a
 | Controls | `Input` | No |
 | Camera | `main.ts` | No |
 | City | Read once from `city.json` | Browser cache |
-| Map downloads | GitHub Actions cache | GitHub may remove it, then it downloads again |
+| Destination and route | `goal`, `route` in `main.ts` | No |
+| Map downloads | `map-data` branch | Yes |
 
 Saves belong to one browser. The game starts at the normal spawn point if a new map puts the saved position inside a wall.
 
@@ -114,7 +120,7 @@ Saves belong to one browser. The game starts at the normal spawn point if a new 
 | # | Milestone | Done when |
 |---|---|---|
 | 1 | Playable test city | **Done** |
-| 2 | Real Murcia online | The public link shows the real streets and you can drive along Gran Vía |
+| 2 | Real Murcia online (**done**) | The public link shows the real streets and you can drive along Gran Vía |
 | 3 | Fix the map | Blocked passages, wrong widths and odd buildings are corrected |
 | 4 | Driving feels good | You want to keep driving with no missions |
 | 5 | Landmarks | Cathedral, Moneo building and Puente Viejo are recognisable |
@@ -126,7 +132,7 @@ Saves belong to one browser. The game starts at the normal spawn point if a new 
 
 | Risk | What we do |
 |---|---|
-| Catastro refuses requests from GitHub | OpenStreetMap buildings, or you run `fetch` at home once |
+| Catastro refuses requests from GitHub | It retries, and keeps the last good download |
 | Real data has shapes the test city lacks | Milestone 3 |
 | Old town too narrow for cars | Extend the area along the wider avenues |
 | Slow on older phones | Resolution drops by itself, then shorten the view distance |

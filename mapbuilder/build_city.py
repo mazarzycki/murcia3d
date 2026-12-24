@@ -16,6 +16,7 @@ import re
 import shutil
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 import httpx
@@ -54,6 +55,16 @@ ROADS = {
     "pedestrian": (5, False), "footway": (2.5, False), "path": (2, False),
     "cycleway": (2.5, False), "steps": (2.5, False),
 }
+
+# Buildings the land registry counts as one or two floors although they are tall.
+# Heights are estimates, by OpenStreetMap tag.
+TALL = {"cathedral": 15, "church": 14, "place_of_worship": 13, "theatre": 15, "marketplace": 9}
+
+# Hand-modelled buildings (game/src/landmarks.ts), positions in metres east/north of the origin.
+LANDMARKS = {
+    27865525: {"k": "cathedral", "x": -52.5, "z": -11.0, "a": 17.0, "tower": [-6.0, -62.0]},
+}
+START = (-98.0, 6.0, 83.0)  # Plaza del Cardenal Belluga: east, north, compass direction
 
 
 # ---------------------------------------------------------------- download
@@ -246,9 +257,15 @@ def build(sample: bool = False) -> dict:
 
     drive, walk, water, parks, plazas = [], [], [], [], []
     bridges, passages, osm_buildings, trees, roads, river_lines = [], [], [], [], [], []
+    lines, places, tall, landmarks, models = [], [], [], [], []
+
+    # Points shared by several streets are junctions. Routes need them, so they are never simplified away.
+    used = Counter((p["lat"], p["lon"]) for el in osm if el.get("tags", {}).get("highway") in ROADS
+                   for p in el.get("geometry", []) if p)
 
     for el in osm:
         tags = el.get("tags", {})
+        add_place(places, el, tags, bounds)
         if el["type"] == "node":
             if tags.get("natural") == "tree":
                 trees.append(Point(to_local(el["lon"], el["lat"])))
@@ -268,18 +285,24 @@ def build(sample: bool = False) -> dict:
                 width = max(width, number(tags["lanes"], 1) * 3.1)
             width = min(max(number(tags.get("width"), width), 1.5), 24)
             line = LineString(pts)
+            lines.append((line, width, cars))
             shape = line.buffer(width / 2, cap_style="round", join_style="round", quad_segs=3)
             (drive if cars else walk).append(shape)
             if tags.get("bridge") not in (None, "no"):
-                bridges.append(line.buffer(width / 2 + (1.8 if cars else 0.4), cap_style="flat"))
+                bridges.append(longer(line).buffer(width / 2 + (1.8 if cars else 0.4), cap_style="flat"))
             if passage:
                 passages.append(line.buffer(max(width, 3) / 2, cap_style="square"))
-            clipped = line.intersection(bounds)
+            junctions = [i for i, g in enumerate(p for p in el["geometry"] if p)
+                         if used[g["lat"], g["lon"]] > 1 or i in (0, len(pts) - 1)]
+            kept: list = []
+            for a, b in zip(junctions, junctions[1:]):
+                kept += list(LineString(pts[a:b + 1]).simplify(0.3).coords)[1 if kept else 0:]
+            clipped = LineString(kept).intersection(bounds)
             for part in getattr(clipped, "geoms", [clipped]):
                 if isinstance(part, LineString) and part.length > 1:
                     roads.append({
                         "n": tags.get("name", ""), "w": round(width, 1), "c": int(cars),
-                        "p": [round(v, 1) for x, y in part.simplify(0.3).coords for v in (x, -y)],
+                        "p": [round(v, 1) for x, y in part.coords for v in (x, -y)],
                     })
             continue
         if tags.get("waterway") == "river":
@@ -292,6 +315,13 @@ def build(sample: bool = False) -> dict:
             continue
         if "building" in tags:
             osm_buildings.append((area, tags))
+            if el["id"] in LANDMARKS and not sample:
+                landmarks.append(LANDMARKS[el["id"]])
+                models.append(area)
+            for tag in (tags["building"], tags.get("amenity")):
+                if tag in TALL:
+                    tall.append((area, TALL[tag]))
+                    break
         elif tags.get("natural") == "water" or tags.get("waterway") == "riverbank":
             if area.area > 400:  # smaller ones are fountains, not something to fall into
                 water.append(area)
@@ -321,26 +351,60 @@ def build(sample: bool = False) -> dict:
             floors = number(tags.get("building:levels"), 4)
             footprints.append((shape, number(tags.get("height"), floors * 3.1 + 1)))
 
+    # A street without a bridge tag that crosses the river is still a bridge.
+    for line, width, cars in lines:
+        if line.intersection(river).length > 10:
+            bridges.append(longer(line).buffer(width / 2 + 0.4, cap_style="flat"))
+    # Lanes and pavements of one bridge are mapped separately: close the slits between them.
+    deck = unary_union(bridges).buffer(2, join_style="mitre").buffer(-2, join_style="mitre").intersection(river)
+
+    # Mapped streets that run through a building are arches and passages: open them.
+    index = STRtree([shape for shape, _ in footprints])
+    for line, width, cars in lines:
+        if cars:  # always leave room for a car, also where the two sources disagree by a metre
+            lane = line.buffer(1.7, cap_style="flat")
+            if len(index.query(lane, predicate="intersects")):
+                passages.append(lane)
+        for i in index.query(line, predicate="intersects"):
+            inside = line.intersection(footprints[i][0])
+            if inside.length > 1 and (cars or inside.length < 40):
+                passages.append(inside.buffer(min(max(width, 3.2), 6) / 2, cap_style="square"))
     openings = unary_union(passages)
+
     buildings, solid = [], []
+    model_area = unary_union(models)
+    for area in models:  # the hand-made parts stand on a plain base with the real outline
+        for poly in polygons(area):
+            buildings.append({"h": TALL["cathedral"], "s": -1, "r": rings(poly)})
+            solid.append(poly)
+    tall_index = STRtree([a for a, _ in tall])
     for shape, height in footprints:
+        if shape.intersection(deck).area > 0.4 * shape.area:
+            continue  # the registry lists some bridges as buildings
+        if not model_area.is_empty:
+            shape = shape.difference(model_area.buffer(0.3))
         if not openings.is_empty and shape.intersects(openings):
             shape = shape.difference(openings)
         for poly in polygons(shape.simplify(0.15)):
             c = poly.representative_point()
             if poly.area < 4 or not bounds.contains(c):
                 continue
-            seed = hashlib.md5(f"{c.x:.0f},{c.y:.0f}".encode()).digest()[0]
-            buildings.append({"h": round(min(height, 100), 1), "s": seed, "r": rings(poly)})
+            style = hashlib.md5(f"{c.x:.0f},{c.y:.0f}".encode()).digest()[0]
+            h = height
+            for i in tall_index.query(c, predicate="within"):
+                style = -1  # plain stone, no flats and shops
+                if height < 8:
+                    h = tall[i][1]
+            buildings.append({"h": round(min(h, 100), 1), "s": style, "r": rings(poly)})
             solid.append(poly)
 
     # Ground: cut into pieces that never overlap, otherwise surfaces flicker on phones.
-    deck = unary_union(bridges)
-    river = river.difference(deck)
-    road = unary_union(drive).intersection(bounds).difference(river)
-    path = unary_union(walk + plazas).intersection(bounds).difference(road).difference(river)
-    park = unary_union(parks).intersection(bounds).difference(road).difference(path).difference(river)
-    taken = unary_union([river, road, path, park])
+    # Water continues below the bridges, so it is a layer of its own.
+    open_water = river.difference(deck)
+    road = unary_union(drive).intersection(bounds).difference(open_water)
+    path = unary_union(walk + plazas).intersection(bounds).difference(road).difference(open_water)
+    park = unary_union(parks).intersection(bounds).difference(road).difference(path).difference(open_water)
+    taken = unary_union([open_water, road, path, park])
     pave = bounds.difference(taken)
 
     surfaces = []
@@ -368,17 +432,20 @@ def build(sample: bool = False) -> dict:
     tree_xy = []
     for t in trees:
         blocked = index is not None and len(index.query(t.buffer(0.8), predicate="intersects"))
-        if bounds.contains(t) and not blocked and not road.contains(t) and not river.contains(t):
+        if bounds.contains(t) and not blocked and not road.contains(t) and not river.contains(t) \
+                and not (path.contains(t) and any_near(lines, t)):
             tree_xy += [round(t.x, 1), round(-t.y, 1)]
 
     city = {
-        "formatVersion": 1, "name": "Sample city" if sample else "Murcia", "sample": sample,
+        "formatVersion": 2, "name": "Sample city" if sample else "Murcia", "sample": sample,
         "buildingSource": source,
         "bounds": [round(bx0, 1), round(-by1, 1), round(bx1, 1), round(-by0, 1)],
-        "spawn": spawn(road, solid),
+        "spawn": spawn(road, solid, None if sample else START),
         "buildings": buildings, "surfaces": surfaces,
         "river": [r for p in polygons(river) for r in rings(p)],
-        "roads": roads, "trees": tree_xy,
+        "deck": [r for p in polygons(deck) for r in rings(p)],
+        "rails": bridge_rails(river, deck),
+        "roads": roads, "trees": tree_xy, "landmarks": landmarks, "places": pick_places(places),
         "attribution": [] if sample else (["© OpenStreetMap contributors"] + (
             ["Building data: Dirección General del Catastro"] if source == "catastro" else [])),
     }
@@ -390,8 +457,77 @@ def build(sample: bool = False) -> dict:
     return city
 
 
-def spawn(road, solid: list[Polygon]) -> list[float]:
-    """Closest roomy piece of road to the origin."""
+def longer(line: LineString, by: float = 5) -> LineString:
+    """Mapped bridges can stop just short of the bank, so both ends reach a little further."""
+    pts = list(line.coords)
+
+    def beyond(end, before):
+        d = math.dist(end, before) or 1
+        return end[0] + (end[0] - before[0]) / d * by, end[1] + (end[1] - before[1]) / d * by
+
+    return LineString([beyond(pts[0], pts[1]), *pts, beyond(pts[-1], pts[-2])])
+
+
+def any_near(lines, tree: Point) -> bool:
+    """A tree right on the middle of a footpath would block it."""
+    return any(line.distance(tree) < 0.6 for line, _, _ in lines)
+
+
+def bridge_rails(river, deck) -> list[list[float]]:
+    """Bridge edges above open water, as [x, z, x, z...] lines."""
+    edges = deck.boundary.intersection(river.buffer(-0.05)) if not deck.is_empty else deck
+    result = []
+    for line in getattr(edges, "geoms", [edges]):
+        if isinstance(line, LineString) and line.length > 0.5:
+            result.append([round(v, 2) for x, y in line.coords for v in (x, -y)])
+    return result
+
+
+def add_place(places: list, el: dict, tags: dict, bounds) -> None:
+    """Named sights for the full map. Lower rank = shown first."""
+    name = tags.get("name")
+    if not name or tags.get("tourism") in ("hotel", "hostel", "apartment"):
+        return
+    if tags.get("building") == "cathedral":
+        rank = 0
+    elif tags.get("tourism") in ("attraction", "museum") or tags.get("amenity") in (
+            "theatre", "townhall", "marketplace"):
+        rank = 1
+    elif tags.get("amenity") == "place_of_worship" or tags.get("place") == "square":
+        rank = 2
+    elif tags.get("historic") or tags.get("amenity") == "university":
+        rank = 3
+    else:
+        return
+    if el["type"] == "node":
+        p = Point(to_local(el["lon"], el["lat"]))
+        rank += 1
+    else:
+        area = osm_area(el)
+        if area is None or area.is_empty:
+            pts = [to_local(q["lon"], q["lat"]) for q in el.get("geometry", []) if q]
+            if len(pts) < 2:
+                return
+            p = LineString(pts).interpolate(0.5, normalized=True)
+        else:
+            p = area.representative_point()
+    if bounds.contains(p):
+        places.append({"n": name, "x": round(p.x), "z": round(-p.y), "k": rank})
+
+
+def pick_places(places: list) -> list:
+    best: dict = {}
+    for p in sorted(places, key=lambda p: p["k"]):
+        best.setdefault(p["n"], p)
+    return list(best.values())
+
+
+def spawn(road, solid: list[Polygon], wanted=None) -> list[float]:
+    """The chosen start if it is clear, otherwise the closest roomy piece of road. [x, z, heading]"""
+    if wanted:
+        p = Point(wanted[:2])
+        if all(b.distance(p) > 2 for b in solid):
+            return [wanted[0], -wanted[1], round(math.pi - math.radians(wanted[2]), 3)]
     roomy = road.buffer(-2.4)
     if roomy.is_empty:
         roomy = road
@@ -403,7 +539,7 @@ def spawn(road, solid: list[Polygon]) -> list[float]:
     near = min((p for p in pieces if p.area > 5), default=pieces[0],
                key=lambda p: p.distance(Point(0, 0)))
     p = near.representative_point()
-    return [round(p.x, 1), round(-p.y, 1)]
+    return [round(p.x, 1), round(-p.y, 1), 0]
 
 
 def check(city: dict) -> None:
@@ -414,6 +550,11 @@ def check(city: dict) -> None:
         problems.append("fewer than 10 streets")
     if not any(r["c"] for r in city["roads"]):
         problems.append("no road for cars")
+    rails = [LineString(list(zip(r[::2], r[1::2]))) for r in city["rails"]]
+    for road in city["roads"]:
+        line = LineString(list(zip(road["p"][::2], road["p"][1::2])))
+        if road["c"] and any(line.crosses(rail) for rail in rails):
+            problems.append(f"a rail blocks {road['n'] or 'a street'}")
     if problems:
         raise SystemExit("City check failed: " + ", ".join(problems))
 
@@ -459,20 +600,20 @@ def write_sample() -> None:
         if crosses:
             way([(x, -620), (x, -330)], highway=kind, name=name, width=width)
             way([(x, -330), (x, -210)], highway=kind, name=name, width=width, bridge="yes")
-            way([(x, -210), (x, 620)], highway=kind, name=name, width=width)
+            way([(x, -210), *((x, y) for y in ys if y > -210), (x, 620)], highway=kind, name=name, width=width)
         else:
             way([(x, -620), (x, -375)], highway=kind, name=name, width=width)
-            way([(x, -165), (x, 620)], highway=kind, name=name, width=width)
+            way([*((x, y) for y in ys if y > -210), (x, 620)], highway=kind, name=name, width=width)
     for j, y in enumerate(ys):
         major = y in (-375, -165, 215)
-        way([(-660, y), (660, y)], highway="secondary" if major else "residential",
+        way([(-660, y), *((x, y) for x in xs), (660, y)], highway="secondary" if major else "residential",
             name="Paseo del Río" if y == -165 else f"Calle {j + 1}", width="11" if major else "6.5")
     river = [(x, bank(x) + 26) for x in range(-680, 681, 40)]
     river += [(x, bank(x) - 26) for x in range(680, -681, -40)]
     way(river + river[:1], natural="water")
     park, plaza = (350, 20, 470, 110), (10, 20, 120, 110)
     for (a, b, c, d), tags in ((park, {"leisure": "park"}), (plaza, {"place": "square"})):
-        way([(a, b), (c, b), (c, d), (a, d), (a, b)], **tags)
+        way([(a, b), (c, b), (c, d), (a, d), (a, b)], name="Plaza Mayor" if a == 10 else "Parque", **tags)
     way([(355, 25), (465, 105)], highway="footway")
     for a in range(-650, 650, 14):
         lon_lat = geom([(a, -176)])[0]

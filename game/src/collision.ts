@@ -1,26 +1,38 @@
-import type { City } from './city'
+import type { City, Ring } from './city'
 
 export interface Vec { x: number; z: number }
-interface Wall { ax: number; az: number; bx: number; bz: number; h: number }
+interface Wall { ax: number; az: number; bx: number; bz: number; h: number; level: number }
 const CELL = 10
+export const WATER_Y = -3.2
+/** Walls count for people and cars on the street, down in the river, or both. */
+export const STREET = 1, RIVER = 2
 
 /** The city is flat, so walls are lines on the ground looked up through a grid. */
 export class Collision {
   private grid = new Map<number, Wall[]>()
   private bounds: City['bounds']
+  private river: Ring[]
+  private deck: Ring[]
 
   constructor(city: City) {
     this.bounds = city.bounds
-    for (const b of city.buildings) for (const r of b.r) this.addRing(r, b.h)
-    for (const r of city.river) this.addRing(r, 1) // river edge: blocks movement, not the camera
+    this.river = city.river
+    this.deck = city.deck
+    for (const b of city.buildings) for (const r of b.r) this.addLine(r, b.h, STREET | RIVER, true)
+    for (const r of city.river) this.addLine(r, 0, RIVER, true) // banks: you can fall in, not walk out
+    for (const r of city.rails) this.addLine(r, 1, STREET, false)
+    for (let i = 0; i < city.trees.length; i += 2) { // trunks, as small squares
+      const x = city.trees[i], z = city.trees[i + 1], s = 0.22
+      this.addLine([x - s, z - s, x + s, z - s, x + s, z + s, x - s, z + s], 1, STREET, true)
+    }
   }
 
   private key(cx: number, cz: number) { return (cx + 5000) * 10000 + cz + 5000 }
 
-  private addRing(r: number[], h: number) {
-    for (let i = 0; i < r.length; i += 2) {
+  private addLine(r: number[], h: number, level: number, closed: boolean) {
+    for (let i = 0; i < r.length - (closed ? 0 : 2); i += 2) {
       const j = (i + 2) % r.length
-      const w = { ax: r[i], az: r[i + 1], bx: r[j], bz: r[j + 1], h }
+      const w = { ax: r[i], az: r[i + 1], bx: r[j], bz: r[j + 1], h, level }
       const n = Math.max(1, Math.ceil(Math.hypot(w.bx - w.ax, w.bz - w.az) / (CELL / 4)))
       let last = NaN
       for (let k = 0; k <= n; k++) {
@@ -46,11 +58,12 @@ export class Collision {
   }
 
   /** Moves a circle out of walls and returns how far it was pushed. */
-  push(p: Vec, radius: number): Vec {
+  push(p: Vec, radius: number, level = STREET): Vec {
     const sx = p.x, sz = p.z
     for (let pass = 0; pass < 3; pass++) {
       let hit = false
       for (const w of this.near(p.x, p.z, radius + 1)) {
+        if (!(w.level & level)) continue
         const dx = w.bx - w.ax, dz = w.bz - w.az
         const t = Math.max(0, Math.min(1, ((p.x - w.ax) * dx + (p.z - w.az) * dz) / (dx * dx + dz * dz || 1)))
         const nx = p.x - w.ax - dx * t, nz = p.z - w.az - dz * t
@@ -71,15 +84,33 @@ export class Collision {
 
   isFree(x: number, z: number, radius: number) {
     const moved = this.push({ x, z }, radius)
-    return moved.x === 0 && moved.z === 0
+    return moved.x === 0 && moved.z === 0 && !this.overWater(x, z)
+  }
+
+  onBridge(x: number, z: number) { return within(this.deck, x, z) }
+  overWater(x: number, z: number) { return within(this.river, x, z) && !within(this.deck, x, z) }
+
+  /** Where someone in the river can climb out, or null if no bank is close. */
+  climbSpot(p: Vec): Vec | null {
+    let reach = 1.6, spot: Vec | null = null
+    for (const w of this.near(p.x, p.z, reach)) {
+      if (w.level !== RIVER) continue
+      const dx = w.bx - w.ax, dz = w.bz - w.az
+      const t = Math.max(0, Math.min(1, ((p.x - w.ax) * dx + (p.z - w.az) * dz) / (dx * dx + dz * dz || 1)))
+      const x = w.ax + dx * t, z = w.az + dz * t, d = Math.hypot(x - p.x, z - p.z)
+      if (d >= reach || d < 1e-6) continue
+      const s = { x: x + ((x - p.x) / d) * 0.8, z: z + ((z - p.z) / d) * 0.8 }
+      if (this.isFree(s.x, s.z, 0.35)) { reach = d; spot = s }
+    }
+    return spot
   }
 
   /** Share of the line from a to b (0 to 1) that is clear of walls taller than `height`. */
-  clear(a: Vec, b: Vec, height: number): number {
+  clear(a: Vec, b: Vec, height: number, level = STREET): number {
     const rx = b.x - a.x, rz = b.z - a.z
     let best = 1
     for (const w of this.near((a.x + b.x) / 2, (a.z + b.z) / 2, Math.hypot(rx, rz) / 2 + 1)) {
-      if (w.h < height) continue
+      if (w.h < height || !(w.level & level)) continue
       const sx = w.bx - w.ax, sz = w.bz - w.az
       const den = rx * sz - rz * sx
       if (Math.abs(den) < 1e-9) continue
@@ -89,4 +120,12 @@ export class Collision {
     }
     return best
   }
+}
+
+function within(rings: Ring[], x: number, z: number) {
+  let inside = false
+  for (const r of rings)
+    for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2)
+      if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) inside = !inside
+  return inside
 }

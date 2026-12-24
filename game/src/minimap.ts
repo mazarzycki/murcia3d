@@ -1,11 +1,14 @@
 import type { City } from './city'
+import { arrow, drawRoute, pin } from './bigmap'
+import type { Vec } from './collision'
+import type { Route } from './navigation'
 import type { Vehicle } from './vehicle'
 
 /** Draws the whole map once, then shows a turning window onto it. */
 export class Minimap {
-  private map = document.createElement('canvas')
+  readonly map = document.createElement('canvas')
   private g: CanvasRenderingContext2D
-  private k = 1.2 // map pixels per metre
+  private k = 2.4 // map pixels per metre
   constructor(private view: HTMLCanvasElement, private city: City) {
     const [x0, z0, x1, z1] = city.bounds, k = this.k
     this.map.width = (x1 - x0) * k
@@ -28,28 +31,25 @@ export class Minimap {
     this.g = view.getContext('2d')!
   }
 
-  draw(x: number, z: number, yaw: number, heading: number, cars: Vehicle[]) {
-    const g = this.g, s = this.view.width, [x0, z0] = this.city.bounds, k = this.k
+  draw(x: number, z: number, yaw: number, heading: number, cars: Vehicle[], goal: Vec | null, route: Route | null) {
+    const g = this.g, s = this.view.width, [x0, z0, x1, z1] = this.city.bounds, k = 1.2
     g.setTransform(1, 0, 0, 1, 0, 0)
     g.fillStyle = '#c9b48d'
     g.fillRect(0, 0, s, s)
     g.translate(s / 2, s / 2)
     g.rotate(yaw + Math.PI) // the direction you look at is up
-    g.drawImage(this.map, -(x - x0) * k, -(z - z0) * k)
+    g.drawImage(this.map, -(x - x0) * k, -(z - z0) * k, (x1 - x0) * k, (z1 - z0) * k)
+    if (route && goal) drawRoute(g, route, goal, (px, pz) => [(px - x) * k, (pz - z) * k], 5)
     g.fillStyle = '#2f5d8a'
     for (const c of cars) {
       const dx = (c.x - x) * k, dz = (c.z - z) * k
-      if (dx || dz) if (dx * dx + dz * dz < s * s / 4) { g.beginPath(); g.arc(dx, dz, 3, 0, 7); g.fill() }
+      if ((dx || dz) && dx * dx + dz * dz < (s * s) / 4) { g.beginPath(); g.arc(dx, dz, 3, 0, 7); g.fill() }
     }
-    g.rotate(-heading)
-    g.fillStyle = '#b8452b'
-    g.strokeStyle = '#fff'
-    g.lineWidth = 2
-    g.beginPath()
-    g.moveTo(0, 11); g.lineTo(7, -7); g.lineTo(0, -3); g.lineTo(-7, -7)
-    g.closePath()
-    g.fill()
-    g.stroke()
+    if (goal) { // keep the destination visible at the rim
+      const dx = (goal.x - x) * k, dz = (goal.z - z) * k, f = Math.min(1, (s / 2 - 12) / (Math.hypot(dx, dz) || 1))
+      pin(g, dx * f, dz * f, 1.1)
+    }
+    arrow(g, 0, 0, heading, 1)
   }
 }
 

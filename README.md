@@ -8,7 +8,7 @@ A small open-world driving game set in the centre of Murcia. It runs in the brow
 2. In the repository, open **Settings > Pages** and set **Source** to **GitHub Actions**.
 3. Open **Actions**, choose **Build Murcia and publish**, then **Run workflow**.
 
-The workflow downloads the real map, builds the city, runs the tests and publishes the game. The address appears in the finished run. If you pushed before step 2, that first run fails at the publishing step. Run it again.
+The workflow downloads the real map (once, then it is kept in the `map-data` branch), builds the city, runs the tests and publishes the game. The address appears in the finished run. If you pushed before step 2, that first run fails at the publishing step. Run it again.
 
 To download newer map data later, run the workflow with **Download fresh map data** ticked.
 
@@ -36,6 +36,8 @@ python mapbuilder/build_city.py build
 | Map area | `SOUTH, WEST, NORTH, EAST` in `mapbuilder/build_city.py` |
 | Street widths | `ROADS` in `mapbuilder/build_city.py` |
 | Building colours and windows | `game/src/cityMesh.ts` |
+| Cathedral model | `game/src/landmarks.ts` |
+| Start position and church heights | `START`, `TALL` in `mapbuilder/build_city.py` |
 | Number of parked cars | `CARS` in `game/src/main.ts` |
 
 ## Data

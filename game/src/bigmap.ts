@@ -1,0 +1,202 @@
+import type { City, Place } from './city'
+import type { Vec } from './collision'
+import type { Minimap } from './minimap'
+import type { Route } from './navigation'
+import type { Vehicle } from './vehicle'
+
+export interface MapState { me: Vec & { heading: number }; cars: Vehicle[]; goal: Goal | null; route: Route | null }
+export interface Goal extends Vec { name: string }
+
+/** The full map: drag to move, pinch or scroll to zoom, tap to choose a destination. */
+export class BigMap {
+  private g: CanvasRenderingContext2D
+  private x = 0
+  private z = 0
+  private scale = 1 // screen pixels per metre
+  private touches = new Map<number, { x: number; y: number }>()
+  private moved = 0
+  private streets: { n: string; x: number; z: number; a: number; len: number }[]
+  open = false
+  state: MapState = { me: { x: 0, z: 0, heading: 0 }, cars: [], goal: null, route: null }
+  onPick = (_: Goal) => {}
+
+  constructor(private root: HTMLElement, private canvas: HTMLCanvasElement, private city: City, private base: Minimap) {
+    this.g = canvas.getContext('2d')!
+    // One label per street, on its longest straight piece.
+    const best = new Map<string, { n: string; x: number; z: number; a: number; len: number }>()
+    for (const r of city.roads) if (r.n) for (let i = 0; i + 3 < r.p.length; i += 2) {
+      const [ax, az, bx, bz] = r.p.slice(i, i + 4), len = Math.hypot(bx - ax, bz - az)
+      if (len <= (best.get(r.n)?.len ?? 0)) continue
+      let a = Math.atan2(bz - az, bx - ax)
+      if (Math.abs(a) > Math.PI / 2) a += Math.PI
+      best.set(r.n, { n: r.n, x: (ax + bx) / 2, z: (az + bz) / 2, a, len })
+    }
+    this.streets = [...best.values()].sort((a, b) => b.len - a.len)
+
+    canvas.addEventListener('pointerdown', e => {
+      canvas.setPointerCapture(e.pointerId)
+      this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      this.moved = this.touches.size > 1 ? 99 : 0
+    })
+    canvas.addEventListener('pointermove', e => {
+      const p = this.touches.get(e.pointerId)
+      if (!p) return
+      const other = [...this.touches].find(([id]) => id !== e.pointerId)?.[1]
+      const dx = e.clientX - p.x, dy = e.clientY - p.y
+      if (other) {
+        const before = Math.hypot(p.x - other.x, p.y - other.y), now = Math.hypot(e.clientX - other.x, e.clientY - other.y)
+        this.zoom(now / (before || 1), (e.clientX + other.x) / 2, (e.clientY + other.y) / 2)
+      }
+      this.moved += Math.abs(dx) + Math.abs(dy)
+      const share = other ? 0.5 : 1
+      this.x -= (dx * share) / this.scale
+      this.z -= (dy * share) / this.scale
+      p.x = e.clientX; p.y = e.clientY
+      this.draw()
+    })
+    canvas.addEventListener('pointerup', e => {
+      if (this.touches.delete(e.pointerId) && !this.touches.size && this.moved < 12) this.pick(e.clientX, e.clientY)
+    })
+    canvas.addEventListener('pointercancel', e => this.touches.delete(e.pointerId))
+    canvas.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); this.draw() }, { passive: false })
+    addEventListener('resize', () => this.open && this.draw())
+  }
+
+  show() {
+    this.open = true
+    this.root.hidden = false
+    this.scale = Math.max(this.least() * 1.25, 1.1)
+    this.x = this.state.me.x
+    this.z = this.state.me.z
+    this.draw()
+  }
+  hide() {
+    this.open = false
+    this.root.hidden = true
+    this.touches.clear()
+  }
+  step(factor: number) { this.zoom(factor, innerWidth / 2, innerHeight / 2); this.draw() }
+
+  private least() {
+    const [x0, z0, x1, z1] = this.city.bounds
+    return Math.min(innerWidth / (x1 - x0), innerHeight / (z1 - z0))
+  }
+  private zoom(f: number, sx: number, sy: number) {
+    const next = Math.max(this.least(), Math.min(6, this.scale * f)), k = 1 / this.scale - 1 / next
+    this.x += (sx - innerWidth / 2) * k
+    this.z += (sy - innerHeight / 2) * k
+    this.scale = next
+  }
+  private pick(sx: number, sy: number) {
+    const x = this.x + (sx - innerWidth / 2) / this.scale, z = this.z + (sy - innerHeight / 2) / this.scale
+    const [x0, z0, x1, z1] = this.city.bounds
+    if (x < x0 || x > x1 || z < z0 || z > z1) return
+    const near = this.shown.map(p => ({ p, d: Math.hypot(p.x - x, p.z - z) * this.scale })).filter(o => o.d < 34).sort((a, b) => a.d - b.d)[0]?.p
+    this.onPick(near ? { x: near.x, z: near.z, name: near.n } : { x, z, name: '' })
+    this.draw()
+  }
+
+  private shown: Place[] = []
+  draw() {
+    const g = this.g, w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio, 3), s = this.scale
+    const [x0, z0, x1, z1] = this.city.bounds
+    this.x = Math.max(x0, Math.min(x1, this.x))
+    this.z = Math.max(z0, Math.min(z1, this.z))
+    if (this.canvas.width !== Math.round(w * r) || this.canvas.height !== Math.round(h * r)) {
+      this.canvas.width = Math.round(w * r)
+      this.canvas.height = Math.round(h * r)
+    }
+    const at = (x: number, z: number): [number, number] => [w / 2 + (x - this.x) * s, h / 2 + (z - this.z) * s]
+    g.setTransform(r, 0, 0, r, 0, 0)
+    g.fillStyle = '#c9b48d'
+    g.fillRect(0, 0, w, h)
+    const [bx, by] = at(x0, z0)
+    g.imageSmoothingQuality = 'high'
+    g.drawImage(this.base.map, bx, by, (x1 - x0) * s, (z1 - z0) * s)
+
+    const { me, cars, goal, route } = this.state
+    if (route && goal) drawRoute(g, route, goal, at, 6)
+    g.fillStyle = '#2f5d8a'
+    for (const c of cars) if (c.y === 0) { const [x, y] = at(c.x, c.z); g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill() }
+
+    // Labels: the important ones first, each only if there is room.
+    const used: [number, number, number, number][] = [[0, 0, w, 64]]
+    const fits = (x: number, y: number, hw: number, hh: number) => {
+      const b: [number, number, number, number] = [x - hw, y - hh, x + hw, y + hh]
+      if (b[2] < 0 || b[0] > w || b[3] < 0 || b[1] > h) return false
+      if (used.some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1])) return false
+      used.push(b)
+      return true
+    }
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.lineJoin = 'round'
+    this.shown = []
+    for (const p of this.city.places) {
+      if (p.k >= 2 && s < 1.6 || p.k >= 4 && s < 2.6) continue
+      const [x, y] = at(p.x, p.z)
+      g.font = `700 ${p.k < 1 ? 16 : 14}px "Trebuchet MS",system-ui,sans-serif`
+      const text = p.n.length > 30 ? p.n.slice(0, 28) + '…' : p.n
+      if (!fits(x, y + 7, g.measureText(text).width / 2 + 5, 17)) continue
+      this.shown.push(p)
+      g.fillStyle = '#b8452b'
+      g.beginPath(); g.arc(x, y - 3, p.k < 1 ? 6 : 4.5, 0, 7); g.fill()
+      label(g, text, x, y + 13, '#6d2415')
+    }
+    if (s > 1.5) for (const t of this.streets) {
+      g.font = '600 13px "Trebuchet MS",system-ui,sans-serif'
+      const half = g.measureText(t.n).width / 2
+      if (half * 2 > t.len * s * 1.5) continue
+      const [x, y] = at(t.x, t.z), c = Math.abs(Math.cos(t.a)), n = Math.abs(Math.sin(t.a))
+      if (!fits(x, y, half * c + 8 * n, half * n + 8 * c)) continue
+      g.save()
+      g.translate(x, y)
+      g.rotate(t.a)
+      label(g, t.n, 0, 0, '#4b4038')
+      g.restore()
+    }
+    if (goal) { const [x, y] = at(goal.x, goal.z); pin(g, x, y, 1.5) }
+    const [x, y] = at(me.x, me.z)
+    arrow(g, x, y, me.heading, 1.5)
+  }
+}
+
+function label(g: CanvasRenderingContext2D, text: string, x: number, y: number, colour: string) {
+  g.strokeStyle = 'rgba(255,248,232,.92)'
+  g.lineWidth = 4
+  g.strokeText(text, x, y)
+  g.fillStyle = colour
+  g.fillText(text, x, y)
+}
+export function arrow(g: CanvasRenderingContext2D, x: number, y: number, heading: number, size: number) {
+  g.save()
+  g.translate(x, y)
+  g.rotate(-heading)
+  g.scale(size, size)
+  g.fillStyle = '#b8452b'
+  g.strokeStyle = '#fff'
+  g.lineWidth = 2
+  g.beginPath()
+  g.moveTo(0, 11); g.lineTo(7, -7); g.lineTo(0, -3); g.lineTo(-7, -7)
+  g.closePath(); g.fill(); g.stroke()
+  g.restore()
+}
+export function pin(g: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  g.beginPath()
+  g.arc(x, y, 6 * size, 0, 7)
+  g.fillStyle = '#7a2bbf'
+  g.fill()
+  g.strokeStyle = '#fff'
+  g.lineWidth = 2.5
+  g.stroke()
+}
+export function drawRoute(g: CanvasRenderingContext2D, route: Route, goal: Vec, at: (x: number, z: number) => [number, number], width: number) {
+  g.lineJoin = g.lineCap = 'round'
+  const line = () => { g.beginPath(); for (const p of route.points) g.lineTo(...at(p.x, p.z)); g.stroke() }
+  g.strokeStyle = '#fff'; g.lineWidth = width + 3; line()
+  g.strokeStyle = '#7a2bbf'; g.lineWidth = width; line()
+  const end = route.points.at(-1)!
+  g.setLineDash([2, width * 1.8]) // the last bit on foot
+  g.beginPath(); g.moveTo(...at(end.x, end.z)); g.lineTo(...at(goal.x, goal.z)); g.stroke()
+  g.setLineDash([])
+}

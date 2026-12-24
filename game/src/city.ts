@@ -1,14 +1,19 @@
 /** Shape of world/city.json, written by mapbuilder/build_city.py. */
 export type Ring = number[] // x, z, x, z...
+export interface Place { n: string; x: number; z: number; k: number }
 export interface City {
-  formatVersion: 1
+  formatVersion: 2
   name: string
   sample: boolean
   bounds: [number, number, number, number]
-  spawn: [number, number]
-  buildings: { h: number; s: number; r: Ring[] }[]
+  spawn: [number, number, number] // x, z, heading
+  buildings: { h: number; s: number; r: Ring[] }[] // s = style, -1 is plain stone
   surfaces: { k: 'road' | 'path' | 'park' | 'pave' | 'water'; r: Ring[] }[]
-  river: Ring[]
+  river: Ring[] // whole river, also below bridges
+  deck: Ring[]
+  rails: number[][]
+  landmarks: { k: string; x: number; z: number; a: number; tower: [number, number] }[]
+  places: Place[]
   roads: { n: string; w: number; c: 0 | 1; p: number[] }[]
   trees: number[]
   attribution: string[]
@@ -18,8 +23,23 @@ export async function loadCity(): Promise<City> {
   const res = await fetch('./world/city.json')
   if (!res.ok) throw new Error(`City file missing (${res.status})`)
   const city = (await res.json()) as City
-  if (city.formatVersion !== 1) throw new Error('City file has an unknown format')
+  if (city.formatVersion !== 2) throw new Error('City file has an unknown format')
   return city
+}
+
+/** Outlines followed by their holes, told apart by the direction they run in. */
+export function groupRings(rings: Ring[]): Ring[][] {
+  const out: Ring[][] = []
+  for (const r of rings) {
+    let area = 0
+    for (let i = 0; i < r.length; i += 2) {
+      const j = (i + 2) % r.length
+      area += r[i] * r[j + 1] - r[j] * r[i + 1]
+    }
+    if (area < 0 || !out.length) out.push([r])
+    else out[out.length - 1].push(r)
+  }
+  return out
 }
 
 /** Repeatable random numbers, so the city looks the same every time. */

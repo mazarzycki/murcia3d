@@ -1,14 +1,19 @@
 import * as THREE from 'three'
+import { BigMap, type Goal } from './bigmap'
 import { loadCity, seeded, type City } from './city'
 import { buildCity } from './cityMesh'
-import { Collision } from './collision'
+import { Collision, RIVER, STREET, WATER_Y } from './collision'
 import { Input } from './input'
 import { Minimap, streetAt } from './minimap'
 import { carModel, personModel } from './models'
+import { Navigation, type Route } from './navigation'
+import { Splash } from './splash'
 import { IDLE, Vehicle } from './vehicle'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const STEP = 1 / 60, SAVE = 'murcia-open-world', CARS = 46
+/** Height of the feet when floating upright, with the head above water. */
+const AFLOAT = WATER_Y - 1.32
 const PAINT = [0xc8372d, 0xf2efe6, 0x2f5d8a, 0xe0a526, 0x3b3f45, 0x9aa3a8, 0x3f7a5a, 0xd8d2c2]
 
 async function start() {
@@ -26,25 +31,38 @@ async function start() {
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700)
 
   // ---- state
-  const player = { x: city.spawn[0], z: city.spawn[1], heading: 0, pace: 0, stride: 0 }
+  const player = { x: city.spawn[0], y: 0, z: city.spawn[1], heading: city.spawn[2], pace: 0, stride: 0, vy: 0, flat: 0 }
   let driving: Vehicle | null = null
-  let yaw = 0, pitch = 0.22, lookIdle = 9, running = false
+  let yaw = player.heading, pitch = -0.2, lookIdle = 9, running = false
   const cars = parkCars(city, world)
   const carViews = cars.map(c => { const m = carModel(c.colour); scene.add(m.group); return m })
   const body = personModel()
   scene.add(body.group)
+  const splash = new Splash(scene)
+  const roads = new Navigation(city)
+  let goal: Goal | null = null, route: Route | null = null, notice = '', noticeTime = 0
   restore()
 
   // ---- interface
   const map = new Minimap($<HTMLCanvasElement>('map'), city)
   const input = new Input(view, $('stick'), { gas: $('gas'), brake: $('brake'), run: $('run'), use: $('use') })
   input.onUse = use
-  input.onPause = () => (running ? pause() : play())
+  input.onPause = () => (big.open ? closeMap() : running ? pause() : play())
+  const big = new BigMap($('bigmap'), $<HTMLCanvasElement>('bigview'), city, map)
+  big.onPick = g => { goal = g.name ? g : { ...g, name: streetAt(city, g.x, g.z) || 'Chosen point' }; plan(); shareMap() }
+  input.onMap = () => (big.open ? closeMap() : running && openMap())
+  $('map').onclick = $('openmap').onclick = openMap
+  $('closemap').onclick = closeMap
+  $('zoomin').onclick = () => big.step(1.5)
+  $('zoomout').onclick = () => big.step(1 / 1.5)
+  $('cleargoal').onclick = () => { goal = route = null; shareMap(); big.draw() }
   $('play').onclick = play
   $('pause').onclick = pause
   $('reset').onclick = () => {
     driving = null
-    ;[player.x, player.z] = city.spawn
+    ;[player.x, player.z, player.heading] = city.spawn
+    yaw = player.heading
+    player.y = player.vy = player.pace = 0
     play()
   }
   $('credits').textContent = city.attribution.join(' · ')
@@ -52,6 +70,36 @@ async function start() {
     ? 'Test city with invented streets. The real centre of Murcia replaces it when the map data is built.'
     : 'The real streets of central Murcia. Walk around, take a car and drive.'
   $<HTMLButtonElement>('play').disabled = false
+
+  function openMap() {
+    running = false
+    $('hud').hidden = true
+    plan()
+    shareMap()
+    big.show()
+  }
+  function closeMap() {
+    big.hide()
+    play()
+  }
+  /** Hands the current position and route to the full map. */
+  function shareMap() {
+    big.state = { me: driving ?? player, cars, goal, route }
+    $('cleargoal').hidden = !goal
+    $('picked').textContent = goal
+      ? `${goal.name}: ${route ? metres(route.metres) : 'no route found'}${driving ? ' by car' : ' on foot'}`
+      : 'Tap a place to get a route'
+  }
+  function plan() {
+    if (!goal) return
+    const at = driving ?? player
+    route = roads.route(at, goal, !!driving) ?? roads.route(at, goal, false)
+    if (Math.hypot(at.x - goal.x, at.z - goal.z) < 15 || (route && route.metres < 15)) {
+      notice = `You have arrived: ${goal.name}`
+      noticeTime = 5
+      goal = route = null
+    }
+  }
 
   function play() {
     running = true
@@ -67,11 +115,12 @@ async function start() {
     $('play').textContent = 'Continue'
     $('reset').hidden = false
   }
-  addEventListener('visibilitychange', () => { if (document.hidden && running) pause() })
+  document.addEventListener('visibilitychange', () => { if (document.hidden && running) pause() })
   setInterval(() => running && save(), 15000)
 
   function save() {
     try {
+      if (player.y < 0 || (driving && driving.y < 0)) return // keep the last save on dry land
       const at = driving ?? player
       localStorage.setItem(SAVE, JSON.stringify({ v: 1, sample: city.sample, x: at.x, z: at.z, heading: at.heading, driving: !!driving }))
     } catch { /* private browsing: play without saving */ }
@@ -94,12 +143,17 @@ async function start() {
     let best: Vehicle | null = null, reach = 3.4
     for (const c of cars) {
       const d = Math.hypot(c.x - player.x, c.z - player.z)
-      if (d < reach) { reach = d; best = c }
+      if (d < reach && c.y === 0) { reach = d; best = c }
     }
     return best
   }
   function use() {
     if (!running) return
+    if (player.y < 0) {
+      const p = player.y < WATER_Y ? world.climbSpot(player) : null
+      if (p) { player.x = p.x; player.z = p.z; player.y = player.vy = player.pace = 0 }
+      return
+    }
     if (driving) {
       if (Math.abs(driving.speed) > 4) return
       const p = driving.exitSpot(world)
@@ -113,11 +167,28 @@ async function start() {
   function step() {
     if (driving) {
       const throttle = (input.gas ? 1 : 0) - (input.brake ? 1 : 0)
+      const before = driving.y
       driving.step(STEP, { throttle, steer: input.moveX, handbrake: input.handbrake }, world)
+      if (before > WATER_Y && driving.y <= WATER_Y) splash.at(driving.x, driving.z, 1.8)
+      if (driving.wet > 0.7) { // the driver floats out of the sinking car
+        Object.assign(player, { x: driving.x, z: driving.z, y: AFLOAT, vy: 0, pace: 0, heading: driving.heading })
+        world.push(player, 0.35, RIVER)
+        driving = null
+        say('Your car is sinking! Swim to the bank.')
+      }
     } else {
       const size = Math.min(1, Math.hypot(input.moveX, input.moveY))
-      const target = size > 0.12 ? size * (input.run ? 7.2 : 3) : 0
-      player.pace += (target - player.pace) * 0.18
+      const inRiver = player.y < 0 || world.overWater(player.x, player.z), swims = player.y <= AFLOAT + 0.05
+      const target = size > 0.12 ? size * (swims ? (input.run ? 3.4 : 2) : input.run ? 7.2 : 3) : 0
+      player.pace += (target - player.pace) * (swims ? 0.05 : inRiver ? 0.01 : 0.18)
+      if (inRiver && !swims) {
+        const before = player.y
+        player.vy -= 20 * STEP
+        player.y = Math.max(AFLOAT, player.y + player.vy * STEP)
+        if (before > WATER_Y && player.y <= WATER_Y) { splash.at(player.x, player.z, 1); say('Swim to a bank to climb out') }
+      }
+      const flat = swims && target ? 1 : 0
+      player.flat += (flat - player.flat) * 0.07
       if (target) {
         const fx = Math.sin(yaw), fz = Math.cos(yaw)
         const dx = fx * input.moveY - fz * input.moveX, dz = fz * input.moveY + fx * input.moveX
@@ -125,17 +196,21 @@ async function start() {
       }
       player.x += Math.sin(player.heading) * player.pace * STEP
       player.z += Math.cos(player.heading) * player.pace * STEP
-      for (const c of cars) keepOut(c)
-      world.push(player, 0.35)
-      player.stride += player.pace * STEP * 2.3
+      if (player.y === 0) for (const c of cars) keepOut(c)
+      world.push(player, 0.35, player.y < -0.6 ? RIVER : STREET)
+      player.stride += player.pace * STEP * 2.3 + (swims ? 0.02 : 0)
     }
-    for (const c of cars) if (c !== driving && c.moving) c.step(STEP, IDLE, world)
+    for (const c of cars) if (c !== driving && c.moving) {
+      c.step(STEP, IDLE, world)
+      if (c.wet > 9) c.recover()
+    }
     for (let i = 0; i < cars.length; i++) {
       if (cars[i] !== driving && !cars[i].moving) continue
       for (let j = 0; j < cars.length; j++) if (i !== j) cars[i].bump(cars[j])
     }
   }
   function keepOut(c: Vehicle) {
+    if (c.y < 0) return
     const dx = player.x - c.x, dz = player.z - c.z
     if (Math.abs(dx) + Math.abs(dz) > 5) return
     const fx = Math.sin(c.heading), fz = Math.cos(c.heading)
@@ -147,11 +222,12 @@ async function start() {
   }
 
   // ---- drawing
-  let dist = 6
+  let now = performance.now()
+  let dist = 6, ground = 0
   function moveCamera(dt: number) {
     const t = driving ?? player
     yaw -= input.lookX * 0.006
-    pitch = Math.max(-0.05, Math.min(1.1, pitch + input.lookY * 0.004))
+    pitch = Math.max(-0.75, Math.min(1.1, pitch + input.lookY * 0.004))
     lookIdle = input.lookX || input.lookY || input.looking ? 0 : lookIdle + dt
     input.lookX = input.lookY = 0
     if (driving && lookIdle > 1.2 && Math.abs(driving.speed) > 1.5) {
@@ -160,51 +236,71 @@ async function start() {
     }
     const fast = driving ? Math.min(1, Math.abs(driving.speed) / 36) : 0
     const want = driving ? 6.6 + fast * 2.2 : 4.6
-    const eye = driving ? 1.5 : 1.55
-    const back = Math.cos(pitch) * want
+    // Follows falls smoothly and stays just above the water while swimming.
+    ground += ((driving ? driving.y : player.y < 0 ? player.y + 0.75 : 0) - ground) * (1 - Math.exp(-9 * dt))
+    const eye = (driving ? 1.5 : 1.55) + ground, low = ground < -1 ? WATER_Y + 0.4 : 0.5
+    // Below the horizon the camera stays put and tilts up instead, to see towers and facades.
+    const tilt = Math.max(-0.04, pitch), up = tilt - pitch
+    const back = Math.cos(tilt) * want
     const end = { x: t.x - Math.sin(yaw) * back, z: t.z - Math.cos(yaw) * back }
-    const room = world.clear(t, end, eye + Math.sin(pitch) * want)
+    const room = world.clear(t, end, eye + Math.sin(tilt) * want, ground < -1 ? RIVER : STREET)
     const allowed = room < 1 ? Math.max(0.7, want * room - 0.45) : want
     dist = allowed < dist ? allowed : dist + (allowed - dist) * (1 - Math.exp(-4 * dt))
     camera.position.set(
-      t.x - Math.sin(yaw) * Math.cos(pitch) * dist,
-      Math.max(0.5, eye + Math.sin(pitch) * dist),
-      t.z - Math.cos(yaw) * Math.cos(pitch) * dist)
-    camera.lookAt(t.x, eye, t.z)
+      t.x - Math.sin(yaw) * Math.cos(tilt) * dist,
+      Math.max(low, eye + Math.sin(tilt) * dist),
+      t.z - Math.cos(yaw) * Math.cos(tilt) * dist)
+    camera.lookAt(t.x, eye + Math.tan(up) * dist, t.z)
     camera.fov = (camera.aspect < 1 ? 74 : 60) + fast * 12
     camera.updateProjectionMatrix()
   }
   function draw(dt: number) {
     cars.forEach((c, i) => {
       const m = carViews[i]
-      m.group.position.set(c.x, 0, c.z)
+      m.group.position.set(c.x, c.y, c.z)
+      m.group.rotation.x = Math.min(0.5, -c.y * 0.12)
+      m.shade.visible = c.y === 0
       m.group.rotation.y = c.heading
-      m.group.visible = Math.abs(c.x - camera.position.x) + Math.abs(c.z - camera.position.z) < 420
+      m.group.visible = c.y > -6 && Math.abs(c.x - camera.position.x) + Math.abs(c.z - camera.position.z) < 420
       m.wheels.forEach((w, k) => {
         w.children[0].rotation.x += (c.speed * dt) / 0.36
         if (k < 2) w.rotation.y = -c.steer * 0.45
       })
     })
     body.group.visible = !driving
-    body.group.position.set(player.x, 0, player.z)
-    body.group.rotation.y = player.heading
+    const f = player.flat, sway = player.y <= AFLOAT + 0.05 ? Math.sin(now / 500) * 0.05 : 0
+    body.group.position.set(player.x - Math.sin(player.heading) * f, player.y + (WATER_Y - 0.12 - AFLOAT) * f + sway, player.z - Math.cos(player.heading) * f)
+    body.group.rotation.set(f * 1.42, player.heading, 0)
+    body.shade.visible = player.y === 0
+    splash.update(dt)
     const swing = Math.sin(player.stride) * Math.min(0.85, player.pace * 0.17)
-    body.limbs.forEach((l, i) => (l.rotation.x = i % 2 ? -swing : swing))
+    const kick = Math.sin(player.stride * 3) * 0.35, crawl = player.stride * 1.6
+    body.limbs.forEach((l, i) => {
+      const walk = i % 2 ? -swing : swing
+      const swim = i < 2 ? (i % 2 ? -kick : kick) : -(crawl + (i % 2 ? Math.PI : 0)) % (Math.PI * 2)
+      l.rotation.x = walk * (1 - f) + swim * f
+    })
     renderer.render(scene, camera)
   }
-  let hudWait = 0
+  function say(text: string) { notice = text; noticeTime = 4 }
+  function metres(m: number) { return m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km` }
+  let hudWait = 0, planWait = 0
   function hud(dt: number) {
+    noticeTime -= dt
+    if ((planWait -= dt) < 0) { planWait = 1; plan() }
     if ((hudWait -= dt) > 0) return
     hudWait = 0.08
     const at = driving ?? player
-    map.draw(at.x, at.z, yaw, at.heading, cars)
-    $('street').textContent = streetAt(city, at.x, at.z)
+    map.draw(at.x, at.z, yaw, at.heading, cars, goal, route)
+    $('street').textContent = at.y < 0 ? 'Río Segura' : streetAt(city, at.x, at.z)
+    $('goal').textContent = noticeTime > 0 ? notice : goal && route ? `${goal.name}, ${metres(route.metres)}` : ''
     $('speed').hidden = $('gas').hidden = $('brake').hidden = !driving
     $('run').hidden = !!driving
     if (driving) $('speed').firstElementChild!.textContent = String(Math.round(Math.abs(driving.speed) * 3.6))
-    const show = driving ? Math.abs(driving.speed) <= 4 : !!nearestCar()
+    const wading = player.y < 0 && !driving
+    const show = wading ? !!world.climbSpot(player) : driving ? Math.abs(driving.speed) <= 4 && driving.y === 0 : !!nearestCar()
     $('use').hidden = !show
-    $('use').textContent = driving ? 'Get out' : 'Get in'
+    $('use').textContent = wading ? 'Climb out' : driving ? 'Get out' : 'Get in'
   }
 
   let ratio = Math.min(devicePixelRatio, 2)
@@ -217,10 +313,11 @@ async function start() {
   addEventListener('resize', resize)
   resize()
 
-  let last = performance.now(), debt = 0, slow = 0, frames = 0
-  function frame(now: number) {
-    const dt = Math.min(0.1, (now - last) / 1000)
-    last = now
+  let last = now, debt = 0, slow = 0, frames = 0
+  function frame(time: number) {
+    const dt = Math.min(0.1, (time - last) / 1000)
+    last = now = time
+    if (big.open) return void requestAnimationFrame(frame)
     if (running) {
       input.read()
       for (debt += dt; debt >= STEP; debt -= STEP) step()
@@ -238,8 +335,9 @@ async function start() {
   }
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { player, cars, world, city, input, renderer, step, use, play, pause,
-    get driving() { return driving }, set yaw(v: number) { yaw = v },
+  if (manual) Object.assign(window, { game: { big, openMap, closeMap, plan, get route() { return route }, player, cars, world, city, input, renderer, step, use, play, pause,
+    get driving() { return driving }, set yaw(v: number) { yaw = v }, set pitch(v: number) { pitch = v },
+    camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); renderer.render(scene, camera) },
     show: (dt = 0.016) => { input.read(); moveCamera(dt); hudWait = 0; hud(dt); draw(dt) } } })
   requestAnimationFrame(frame)
 }
@@ -261,7 +359,7 @@ function parkCars(city: City, world: Collision) {
   const first = [...spots].sort((a, b) => gap(a) - gap(b)).filter(p => gap(p) > 4).slice(0, 60)
   for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]] }
   const add = ([x, z, h]: [number, number, number]) => {
-    const ok = [1.15, -1.15].every(e => world.isFree(x + Math.sin(h) * e, z + Math.cos(h) * e, 1)) &&
+    const ok = !world.onBridge(x, z) && [1.15, -1.15].every(e => world.isFree(x + Math.sin(h) * e, z + Math.cos(h) * e, 1.05)) &&
       cars.every(c => Math.hypot(c.x - x, c.z - z) > 7) && gap([x, z, h]) > 4
     if (ok) cars.push(new Vehicle(x, z, h, PAINT[cars.length % PAINT.length]))
     return ok
