@@ -37,6 +37,7 @@ import { bill, Taxi } from '../src/taxi'
 import { steerTo, Traffic } from '../src/traffic'
 import { STATS, Vehicle } from '../src/vehicle'
 import { Wallet } from '../src/wallet'
+import { packed } from '../src/wear'
 
 const square = (x: number, z: number, s: number) => [x, z, x + s, z, x + s, z + s, x, z + s]
 const city = (buildings: City['buildings'] = []): City => ({
@@ -312,6 +313,26 @@ test('the city falls into pieces without losing anything, and every piece can be
   expect(addArena({ ...c, buildings: structuredClone(c.buildings) })).toBe(true)
   expect(w.isFree(arenaDoor.x, arenaDoor.z, 0.5)).toBe(true)
 }, 60000)
+test('traces of use lie on hard ground, once, and always in the same place', () => {
+  expect(packed()).toBe(true)
+  const { c, w, net } = life(), bays = parkingBays(c, net, w), parts = [...partition(c, bays).values()].filter(p => p.roads.length).slice(0, 30), seen = new Set<string>()
+  let all = 0, soft = 0
+  for (const p of parts) {
+    const a = buildChunk(p).wear
+    if (!a) continue
+    if (all < 500) expect(buildChunk(p).wear!.pos).toEqual(a.pos)
+    expect(a.pos.length).toBe(a.spot.length)
+    for (let i = 0; i < a.pos.length; i += 18) {
+      const x = (a.pos[i] + a.pos[i + 6]) / 2, z = (a.pos[i + 2] + a.pos[i + 8]) / 2, key = `${x.toFixed(3)},${z.toFixed(3)},${a.spot[i].toFixed(4)}`
+      expect(Number.isFinite(x + z)).toBe(true)
+      expect(seen.has(key)).toBe(false)
+      seen.add(key); all++
+      if (surfaceAt(c, x, z) !== 'hard') soft++
+    }
+  }
+  expect(all).toBeGreaterThan(c.sample ? 20 : 2000)
+  expect(soft / all).toBeLessThan(0.05)
+}, 60000)
 test('it gets dark at night and the sun always lights from above', () => {
   const d = new Daylight()
   let h = 0, jumps = 0, last = 0
@@ -323,6 +344,8 @@ test('it gets dark at night and the sun always lights from above', () => {
     last = d.night
   }
   expect(jumps).toBeLessThan(0.03) // no sudden darkness
+  d.set(19); expect(d.golden).toBeGreaterThan(0.5)
+  d.set(13); expect(d.golden).toBe(0)
   d.set(12); expect(d.night).toBe(0)
   d.set(23); expect(d.night).toBe(1)
   expect(advance(23.999, 1)).toBeLessThan(1)

@@ -108,6 +108,8 @@ murcia-open-world/
     │   ├── sound.ts              Plays and mixes the recordings: engines, streets, people, animals
     │   ├── soundList.ts          Where each sound is in the two sound files (written by sounds/make.py)
     │   ├── sky.ts                Sky picture and sun direction
+    │   ├── film.ts               Last step of every colour: contrast, cool shadows, warm light
+    │   ├── wear.ts               Traces on the streets: wheel tracks, repairs, cracks, oil, covers, drains
     │   ├── trees.ts              Orange, palm, plane and cypress trees
     │   ├── carModels.ts          Car designs, drawn in bulk
     │   ├── traffic.ts            Drivers: lanes, corners, keeping distance
@@ -227,6 +229,8 @@ This is not legal advice.
 - `horizon.ts` draws the land around Murcia from real heights: a ring of 900 directions and 46 distances up to 52 km (`horizon.bin`, 86 KB, made by `build_horizon.py` from Terrain Tiles, which `fetch_horizon.py` in the branch `map-area-north` downloads). Points keep their true direction, but they are drawn behind the city. Monteagudo has its own patch with castle and statue.
 - `shopList.ts` holds 28 kinds of shops with 12 invented names each. `assignShops` gives every shop front one of them when the game starts: the same kind is not next door, the same name is far away, and squares that are known for their bars get more of them. `shops.ts` paints the names and the displays into two pictures; the wall shader puts them on the ground floors, one piece of wall for each shop. `clutter.ts` reads the same list, so the street in front of a shop fits what it sells.
 - `clutter.ts` places about 31,000 things in the streets: terraces, plants, bins, benches, scooters, containers, posters, signs. Only the nearest are drawn, one draw call for each kind. They keep away from walking lines, roads, doors, lights and race lines. A car sends light things flying; they are back in place when you have been away.
+- Colours: `film.ts` replaces the last step of the material shaders, so it works on every setting without an extra pass. One number, the exposure of the renderer, carries the time of day into it.
+- Worn streets: `wearDown` in `wear.ts` runs in the worker with the rest of each piece. It throws dice per street, so neighbouring pieces agree and the same street always looks the same. The traces are flat pictures from one painted sheet, blended as 2 × picture × ground: they need no light, shadow or fog of their own.
 - Light: at night lit shop windows throw light on the pavement (`spillLight` in `textures.ts`, one flat strip for each shop front, with the same dice as the windows), signs shine on the wall around them, and lamps have a halo (`lamps.ts`). All of it is switched off by day.
 - `ultra.ts` is the third graphics setting. The city is first drawn into a picture, from whose depth we find corners and darken them softly, at half size; bright lights get a glow. The picture is marked like that of a headset, so the materials give the same colours as on the screen and need no second version. When Ultra is too heavy, the game first lowers the resolution and then goes back to High.
 - Facts about real places need a source in `FACTS.md`.

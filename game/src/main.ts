@@ -38,6 +38,7 @@ import { MISSIONS, Story } from './story'
 import { FIRST_MONEY, euro, Wallet } from './wallet'
 import { keepOut, Pedestrians, Person } from './pedestrians'
 import { CLOTHES, Crowd, HAIRS, HERO, HEROINE, randomLook, STYLES, type Figure, type Look } from './people'
+import { filmColours, filmTime } from './film'
 import { Grass } from './grass'
 import { Terraces } from './terraces'
 import { Dogs } from './dogs'
@@ -78,8 +79,7 @@ async function start() {
   const view = $<HTMLCanvasElement>('view')
   const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' })
   const scene = new THREE.Scene()
-  renderer.toneMapping = THREE.NeutralToneMapping
-  renderer.toneMappingExposure = 0.98
+  filmColours(renderer)
   renderer.shadowMap.type = THREE.PCFShadowMap
   const heaven = sky(renderer)
   const daylight = new Daylight(), fog = new THREE.Fog('#d3dcd8', 170, 640), fill = new THREE.HemisphereLight()
@@ -1463,13 +1463,14 @@ async function start() {
     if (seat) { fill.color.lerp(LAMP, daylight.night); fill.groundColor.lerp(LAMP, daylight.night * 0.6); fill.intensity += daylight.night * 1.15; sun.color.lerp(LAMP, daylight.night); sun.intensity += daylight.night * 0.6 } // floodlights
     scenery.group.visible = !seat // nothing of the city can be seen from the stands
     if (interiors.inside?.home) { indoorSun.intensity = 1.35 - daylight.night * 0.3; tiled += ((interiors.inside.home.see(player, quality !== 'low') ? 1 : 0) - tiled) * Math.min(1, dt * 4) }
-    if (indoors) { fill.color.set('#fff1dc'); fill.groundColor.set(interiors.inside?.home ? '#dccbb4' : '#a8896a'); fill.intensity = interiors.inside?.home ? 1.85 - daylight.night * 0.45 : 1.75; sun.intensity = 0 }
+    if (indoors) { fill.color.set('#fff1dc'); fill.groundColor.set(interiors.inside?.home ? '#dccbb4' : '#a8896a'); fill.intensity = interiors.inside?.home ? 1.95 - daylight.night * 0.45 : 1.95; sun.intensity = 0 }
     if (interiors.inside?.home) { fill.color.lerp(LAMP, tiled * 0.7); fill.groundColor.lerp(LAMP, tiled * 0.45); fill.intensity += tiled * 0.9 } // white tiles make a bright room
     dark.night.value = daylight.night
     dark.high.value.copy(daylight.top); dark.low.value.copy(daylight.low)
     dark.awake.value = h > 12 ? Math.max(0.12, 0.62 - Math.max(0, h - 21.5) * 0.17) : h < 5 ? 0.1 : 0.3 // people go to bed
     fleet.shine(1 - daylight.night * 0.86)
     scenery.water.envMapIntensity = 0.8 - daylight.night * 0.68
+    filmTime(renderer, indoors ? 0 : daylight.golden, indoors ? 0 : daylight.night)
     const SUN = daylight.dir
     // The shadow area follows a point ahead of the player, in whole texels so edges do not crawl.
     if (sun.castShadow) {
