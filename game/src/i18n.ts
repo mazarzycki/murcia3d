@@ -61,7 +61,8 @@ const ES: Record<string, string> = {
   // home
   'Home': 'Mi casa', 'Welcome home': 'Bienvenido a casa', 'Nice to be back.': 'Qué bien estar de vuelta.', 'You have a home': 'Tienes casa',
   'A flat under the roof near the Cathedral, on Calle de la Frenería. Look for the blue sign, or tap Home on the map.': 'Un ático cerca de la Catedral, en la calle de la Frenería. Busca el cartel azul o toca Mi casa en el mapa.',
-  'This flat is yours. Rest in bed, change clothes in the wardrobe, and find your medals on the shelf.': 'Este piso es tuyo. Descansa en la cama, cámbiate de ropa en el armario y mira tus medallas en la estantería.',
+  'Take a shower': 'Ducharse', 'Fresh and clean': 'Limpio y fresco', 'You run faster for a minute and a half.': 'Corres más rápido durante un minuto y medio.', 'Do your hair': 'Peinarse', 'In front of the mirror': 'Delante del espejo', 'Flush': 'Tirar de la cadena',
+  'This flat is yours. Rest in bed, take a shower, change clothes in the wardrobe, and find your medals on the shelf.': 'Este piso es tuyo. Descansa en la cama, dúchate, cámbiate de ropa en el armario y mira tus medallas en la estantería.',
   'Rest': 'Descansar', 'Change clothes': 'Cambiarse de ropa', 'Take car keys': 'Coger las llaves', 'Look at your medals': 'Ver tus medallas', 'Your medals': 'Tus medallas', 'Make coffee': 'Hacer café',
   'Coffee with a slice of lemon peel': 'Café con cáscara de limón', 'You run faster for a minute.': 'Corres más rápido durante un minuto.',
   'Until the morning': 'Hasta la mañana', 'Until the afternoon': 'Hasta la tarde', 'Until sunset': 'Hasta la puesta de sol', 'Until late evening': 'Hasta la noche', 'You get up at {}': 'Te levantas a las {}', 'As long as you like': 'El tiempo que quieras', '{} hour, until {}': '{} hora, hasta las {}', '{} hours, until {}': '{} horas, hasta las {}',

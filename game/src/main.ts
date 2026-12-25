@@ -144,7 +144,7 @@ async function start() {
   // Your own flat. Its terrace shows the real view from the roof, drawn now and then.
   const homeRoom = interiors.rooms.find(q => q.home) ?? null, open = interiors.rooms.filter(q => !q.home)
   if (homeRoom) city.places.unshift({ n: 'Home', x: Math.round(homeRoom.door.x), z: Math.round(homeRoom.door.z), k: 0, shop: true }) // first, so its name always shows
-  let viewAge = 1e9, nap: { from: number; hours: number; t: number; done: boolean } | null = null
+  let viewAge = 1e9, nap: { from: number; hours: number; t: number; done: boolean } | null = null, wash: { t: number; wet: boolean } | null = null
   /** Where you are for the city: in front of the door while you are inside. */
   const spotOutside = () => driving ?? (interiors.inside ? { ...interiors.inside.door, y: 0 } : player)
   // The old football ground: only in the real city.
@@ -462,7 +462,7 @@ async function start() {
       const fresh = !wallet.p.home
       wallet.p.home = true
       wallet.save()
-      toast(fresh ? 'Welcome home' : 'Home', fresh ? 'This flat is yours. Rest in bed, change clothes in the wardrobe, and find your medals on the shelf.' : 'Nice to be back.', fresh ? 10 : 3)
+      toast(fresh ? 'Welcome home' : 'Home', fresh ? 'This flat is yours. Rest in bed, take a shower, change clothes in the wardrobe, and find your medals on the shelf.' : 'Nice to be back.', fresh ? 10 : 3)
       return
     }
     const first = !wallet.p.rooms.includes(q.id)
@@ -477,6 +477,41 @@ async function start() {
     bed: { label: 'Rest', go: bed }, wardrobe: { label: 'Change clothes', go: wardrobe }, keys: { label: 'Take car keys', go: keys },
     shelf: { label: 'Look at your medals', go: () => { openPanel('Your medals', album); $('cash').hidden = true } },
     coffee: { label: 'Make coffee', go: () => { energy = Math.max(energy, 60); sound?.pour(); toast('Coffee with a slice of lemon peel', 'You run faster for a minute.', 4) } },
+    shower: { label: 'Take a shower', go: shower }, basin: { label: 'Do your hair', go: hairdo }, toilet: { label: 'Flush', go: () => sound?.flush() },
+  }
+  /** Curtain shut, water on, a few seconds of steam, and out again. */
+  function shower() {
+    wash = { t: 0, wet: false }
+    waiting.length = toastTime = 0
+    $('toast').hidden = $('hud').hidden = true
+    Object.assign(player, homeRoom!.home!.bath.stand, { pace: 0, stride: 0 })
+    count('Shower at home', true)
+  }
+  const WASH = 7.5
+  function bathe(dt: number) {
+    if (!wash) return
+    wash.t += dt
+    const t = wash.t, ease = (a: number, b: number) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k) }
+    homeRoom!.home!.bath.wash(ease(0.5, 1.5) - ease(WASH - 1.1, WASH - 0.2), ease(2, 4) - ease(WASH - 1.6, WASH), t)
+    const on = t > 1.5 && t < WASH - 1.5
+    if (on !== wash.wet) { wash.wet = on; sound?.shower(on) }
+    if (t < WASH) return
+    dry()
+    hour = (hour + 10 / 60) % 24
+    energy = Math.max(energy, 90)
+    yaw = player.heading = Math.PI // the camera has most room this way
+    pitch = 0.05
+    save()
+    toast('Fresh and clean', 'You run faster for a minute and a half.', 4)
+  }
+  function dry() {
+    if (!wash) return
+    wash = null
+    sound?.shower(false)
+    const s = homeRoom!.home!.spots.find(q => q.id === 'shower')!
+    Object.assign(player, { x: s.x, z: s.z, y: 0 })
+    homeRoom!.home!.bath.wash(0, 0, 0)
+    $('hud').hidden = !running
   }
   let hours = 8
   /** You decide how long to rest: up to a time of day, or a number of hours. */
@@ -530,22 +565,25 @@ async function start() {
   }
   function wake() {
     nap = null
+    dry()
     player.down = 0
     player.y = 0
     $('sleep').hidden = true
     $('hud').hidden = !running
   }
+  const wear = (o: Partial<typeof HERO>) => { player.look = { ...player.look, ...o }; wallet.p.look = player.look; wallet.save() }
+  const hair = (): Row[] => [
+    { title: 'Hair colour', text: '', colours: HAIRS, now: player.look.hair, pick: (c: number) => wear({ hair: c }) },
+    { title: 'Hair', text: player.look.long ? 'Long' : 'Short', button: player.look.long ? 'Wear it short' : 'Wear it long', act: () => wear({ long: !player.look.long }) },
+  ]
+  function hairdo() { openPanel('In front of the mirror', hair); $('cash').hidden = true }
   function wardrobe() {
-    openPanel('Wardrobe', () => {
-      const wear = (o: Partial<typeof HERO>) => { player.look = { ...player.look, ...o }; wallet.p.look = player.look; wallet.save() }
-      return [
-        { title: 'Shirt', text: '', colours: CLOTHES.shirt, now: player.look.shirt, pick: (c: number) => wear({ shirt: c }) },
-        { title: 'Trousers', text: '', colours: CLOTHES.trousers, now: player.look.trousers, pick: (c: number) => wear({ trousers: c }) },
-        { title: 'Hair colour', text: '', colours: HAIRS, now: player.look.hair, pick: (c: number) => wear({ hair: c }) },
-        { title: 'Hair', text: player.look.long ? 'Long' : 'Short', button: player.look.long ? 'Wear it short' : 'Wear it long', act: () => wear({ long: !player.look.long }) },
-        { title: 'Skin', text: '', colours: CLOTHES.skin, now: player.look.skin, pick: (c: number) => wear({ skin: c }) },
-      ]
-    })
+    openPanel('Wardrobe', () => [
+      { title: 'Shirt', text: '', colours: CLOTHES.shirt, now: player.look.shirt, pick: (c: number) => wear({ shirt: c }) },
+      { title: 'Trousers', text: '', colours: CLOTHES.trousers, now: player.look.trousers, pick: (c: number) => wear({ trousers: c }) },
+      ...hair(),
+      { title: 'Skin', text: '', colours: CLOTHES.skin, now: player.look.skin, pick: (c: number) => wear({ skin: c }) },
+    ])
     $('cash').hidden = true
   }
   function keys() {
@@ -806,7 +844,7 @@ async function start() {
     const at = driving ?? player
     if (at.y < 0) return null
     const calmNow = !story.mission && taxi.state === 'off' && !delivery.active && !race.running
-    if (nap) return null
+    if (nap || wash) return null
     const thing = interiors.inside?.home?.near(player)
     if (thing) return THINGS[thing.id]
     if (interiors.inside) return interiors.atCounter(player) ? { label: 'Eat something', go: () => eat({ name: interiors.inside!.id }) } : interiors.atExit(player) ? { label: 'Go outside', go: leave } : null
@@ -929,7 +967,7 @@ async function start() {
     camera.clearViewOffset()
     hear(true)
     $('menu').hidden = true
-    $('hud').hidden = !!nap
+    $('hud').hidden = !!(nap || wash)
     if (history.state !== 'game') try { history.pushState('game', '') } catch { /* not allowed here */ }
     view.focus()
   }
@@ -1043,7 +1081,7 @@ async function start() {
   let crowded = false // extra traffic around the ground
   // ---- one fixed step
   function step() {
-    if (nap) return // the city waits while you sleep
+    if (nap || wash) return // the city waits while you sleep or take a shower
     if (seat && league) { // and while you watch football
       league.step(STEP)
       hour = (hour + (STEP / 60) * 0.34) % 24
@@ -1188,6 +1226,14 @@ async function start() {
       camera.updateProjectionMatrix()
       return
     }
+    if (wash) { // from the door of the bathroom
+      const o = homeRoom!.home!.bath.watch
+      camera.position.set(o.x, o.y, o.z)
+      camera.lookAt(o.to.x, o.to.y, o.to.z)
+      camera.fov = camera.aspect < 1 ? 78 : 54
+      camera.updateProjectionMatrix()
+      return
+    }
     const room_ = interiors.inside, want = room_ && room_.height < 5 ? 3.1 : driving ? 6.6 + fast * 2.2 : 4.6
     // Follows falls smoothly and stays just above the water while swimming.
     level += ((driving ? driving.y : player.y < 0 ? player.y + 0.75 : 0) - level) * (1 - Math.exp(-9 * dt))
@@ -1227,6 +1273,7 @@ async function start() {
     const tall = camera.aspect < 1
     camera.setViewOffset(innerWidth, innerHeight, tall ? 0 : -innerWidth * 0.2, tall ? innerHeight * 0.1 : 0, innerWidth, innerHeight)
   }
+  let tiled = 0
   const figures: typeof player[] = [], LAMP = new THREE.Color('#f2f6ff')
   /** Draws the city from the roof once, and hands the picture to the terrace. */
   function lookOut() {
@@ -1260,8 +1307,9 @@ async function start() {
     indoorSun.intensity = indoors ? 1.25 : 0
     if (seat) { fill.color.lerp(LAMP, daylight.night); fill.groundColor.lerp(LAMP, daylight.night * 0.6); fill.intensity += daylight.night * 1.15; sun.color.lerp(LAMP, daylight.night); sun.intensity += daylight.night * 0.6 } // floodlights
     scenery.group.visible = !seat // nothing of the city can be seen from the stands
-    if (interiors.inside?.home) indoorSun.intensity = 1.35 - daylight.night * 0.3
+    if (interiors.inside?.home) { indoorSun.intensity = 1.35 - daylight.night * 0.3; tiled += ((interiors.inside.home.see(player, quality !== 'low') ? 1 : 0) - tiled) * Math.min(1, dt * 4) }
     if (indoors) { fill.color.set('#fff1dc'); fill.groundColor.set(interiors.inside?.home ? '#dccbb4' : '#a8896a'); fill.intensity = interiors.inside?.home ? 1.85 - daylight.night * 0.45 : 1.75; sun.intensity = 0 }
+    if (interiors.inside?.home) { fill.color.lerp(LAMP, tiled * 0.7); fill.groundColor.lerp(LAMP, tiled * 0.45); fill.intensity += tiled * 0.9 } // white tiles make a bright room
     dark.night.value = daylight.night
     dark.high.value.copy(daylight.top); dark.low.value.copy(daylight.low)
     dark.awake.value = h > 12 ? Math.max(0.12, 0.62 - Math.max(0, h - 21.5) * 0.17) : h < 5 ? 0.1 : 0.3 // people go to bed
@@ -1413,6 +1461,7 @@ async function start() {
       hud(dt)
       listen(dt)
       sleep(dt)
+      bathe(dt)
       // Lower the resolution if the phone cannot hold about 40 frames per second.
       played += dt
       shown++
@@ -1446,7 +1495,7 @@ async function start() {
   last = now = performance.now()
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { arena, tickets, attend, goHome, wantHome, save, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, get camYaw() { return yaw }, set pitch(v: number) { pitch = v },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); renderer.render(scene, camera) },

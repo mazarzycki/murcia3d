@@ -232,6 +232,15 @@ export class Sound {
   tram(p: Vec) { const out = this.exit(p, 90, 1); if (out) for (const t of [0, 0.28]) { this.tone(out, 'sine', 1180, 1170, 0.2, 0.9, t, 0.004); this.tone(out, 'sine', 2790, 2770, 0.07, 0.5, t, 0.004) } }
   /** Coffee from the moka pot. */
   pour() { const out = this.exit(null, 0, 1)!; for (let i = 0; i < 6; i++) this.burst(out, 'bandpass', 700 + i * 90, 5, 0.16, 0.09, i * 0.13) }
+  /** Warm water on a tiled floor. */
+  shower(on: boolean) {
+    this.spray ??= [this.loop('bandpass', 2600, 0.5), this.loop('bandpass', 820, 0.8)]
+    this.spray.forEach((g, i) => g.gain.setTargetAtTime(on ? [0.2, 0.13][i] : 0, this.ctx.currentTime, on ? 0.12 : 0.25))
+    const out = this.exit(null, 0, 1)!
+    for (const t of [0, 0.09]) this.burst(out, 'bandpass', on ? 1900 : 1500, 6, 0.12, 0.03, t) // the tap
+  }
+  private spray?: GainNode[]
+  flush() { const out = this.exit(null, 0, 1)!; this.burst(out, 'bandpass', 1900, 5, 0.18, 0.04); this.burst(out, 'bandpass', 900, 0.6, 0.7, 2.4, 0.12, 330); this.burst(out, 'bandpass', 2300, 0.6, 0.3, 1.8, 0.15, 900); for (let i = 0; i < 7; i++) this.tone(out, 'sine', 260 + this.rnd() * 160, 160, 0.07, 0.1, 1.5 + i * 0.13) }
   arrive() { const out = this.exit(null, 0, 1)!; [523, 659, 784].forEach((f, i) => this.tone(out, 'triangle', f, f, 0.16, 0.5, i * 0.13, 0.01)) }
   private chirp() {
     const out = this.ctx.createStereoPanner()

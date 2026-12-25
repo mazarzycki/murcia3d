@@ -503,7 +503,7 @@ test('people keep to pavements and cross only where streets meet', () => {
 }, 60000)
 test('every open building has a door on the street, room to walk and a way out', () => {
   // Pictures need a browser, so here the drawing is a stand-in.
-  const g = new Proxy({}, { get: (_, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true })
+  const g = new Proxy({}, { get: (_, k) => (String(k).endsWith('Gradient') ? () => ({ addColorStop() {} }) : () => {}), set: () => true })
   ;(globalThis as { document?: unknown }).document ??= { createElement: () => ({ getContext: () => g }) }
   const { c, w, cars, net } = life(), story = new Story(net, w, cars, new Wallet('test7')), inside = new Interiors(null, c, w, net, story.home)
   expect(inside.rooms.map(q => q.id)).toEqual(c.sample ? ['Casa Lola'] : ['Casa Lola', 'Cathedral', 'Mercado de Verónicas', 'Real Casino', 'Home'])
@@ -524,7 +524,11 @@ test('every open building has a door on the street, room to walk and a way out',
       for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = `${i + a},${k + b}`, x = q.start.x + 0.07 + (i + a) * 0.4, z = q.start.z - 0.07 + (k + b) * 0.4; if (!seen.has(n) && w.isFree(x, z, 0.33)) { seen.add(n); todo.push([i + a, k + b]) } }
     }
     expect([q.id, counter, seen.size > 120, seen.size < 9000]).toEqual([q.id, true, true, true]) // and the walls have no holes
-    for (const s of q.home?.spots ?? []) expect([s.id, w.isFree(s.x, s.z, 0.33)]).toEqual([s.id, true])
+    for (const s of q.home?.spots ?? []) {
+      expect([s.id, w.isFree(s.x, s.z, 0.33)]).toEqual([s.id, true])
+      const reached = [...seen].some(n => { const [i, k] = n.split(',').map(Number); return q.home!.near({ x: q.start.x + 0.07 + i * 0.4, z: q.start.z - 0.07 + k * 0.4 })?.id === s.id })
+      expect([s.id, reached]).toEqual([s.id, true]) // also in the bathroom, through its door
+    }
     for (const p of q.people) expect([q.id, w.isFree(p.x, p.z, 0.2)]).toEqual([q.id, true])
     inside.inside = null
   }
