@@ -61,7 +61,8 @@ python mapbuilder/build_city.py build
 | Light and sky at each hour | `MOODS` in `game/src/daylight.ts` |
 | Contrast, cool shadows and warm light | `game/src/film.ts` |
 | Cracks, repairs, oil, manhole covers and drains | `game/src/wear.ts` |
-| Figures, hair and clothes | `game/src/people.ts` |
+| Real people in the streets: who is who, waiting, walking | `game/src/folk.ts`, made by `folk/` |
+| Simple figures: you, footballers, swimmers | `game/src/people.ts` |
 | Terraces, benches, bins and other things in the streets | `TRAITS` and `place` in `game/src/clutter.ts` |
 | How full the terraces are at each hour | `BUSY` in `game/src/terraces.ts` |
 | Speed, grip and price of cars, scooters and motorcycles | `STATS` in `game/src/vehicle.ts` |
@@ -78,4 +79,4 @@ python mapbuilder/build_city.py build
 
 ## Data
 
-Map data © OpenStreetMap contributors (ODbL). Surface photos by Poly Haven (CC0). Ideas for the colours and the worn streets come from [Slop New York](https://github.com/mrdoob/slop-newyork) by mrdoob (MIT). Building data from the Dirección General del Catastro. The game shows these credits in its menu. Check both sets of terms before publishing changes to the data.
+Map data © OpenStreetMap contributors (ODbL). Surface photos by Poly Haven (CC0). People by [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT). Ideas for the colours and the worn streets come from [Slop New York](https://github.com/mrdoob/slop-newyork) by mrdoob (MIT). Building data from the Dirección General del Catastro. The game shows these credits in its menu. Check both sets of terms before publishing changes to the data.

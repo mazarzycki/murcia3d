@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { join, tinted, Copies, lens } from './shapes'
 import { WATER_Y } from './collision'
+import type { Folk } from './folk'
 
 export type Style = 'short' | 'long' | 'tail' | 'bun' | 'curls'
-export interface Look { shirt: number; trousers: number; skin: number; hair: number; long: boolean; size: number; /** Never a skirt or bag. */ plain?: boolean; woman?: boolean; /** Without it, `long` decides. */ style?: Style; beard?: boolean }
+export interface Look { shirt: number; trousers: number; skin: number; hair: number; long: boolean; size: number; /** Never a skirt or bag. */ plain?: boolean; woman?: boolean; /** Without it, `long` decides. */ style?: Style; beard?: boolean; /** The colour of the shirt matters. */ own?: boolean; /** Which of the real models, otherwise chance decides. */ model?: number }
 /** For people who do not walk. Heights and distances forward in metres, for a person of normal size. */
 export interface Pose {
   drop: number // how much lower the hips are than when standing
@@ -13,7 +14,7 @@ export interface Pose {
   roll?: number; helmet?: number; /** A helmet for motorcycles, round the whole head. */ full?: boolean; cup?: boolean
 }
 /** What is needed to draw someone. flat: 0 upright, 1 swimming. down: 0 standing, 1 lying on the ground. */
-export interface Figure { x: number; y: number; z: number; heading: number; pace: number; stride: number; flat: number; down: number; look: Look; wave?: number; pose?: Pose | null }
+export interface Figure { x: number; y: number; z: number; heading: number; pace: number; stride: number; flat: number; down: number; look: Look; wave?: number; pose?: Pose | null; /** Always drawn as a simple figure. */ simple?: boolean; /** Holds a lead: 1 left, -1 right. */ lead?: number }
 
 const SKIN = [0xf0c8a4, 0xe0ac84, 0xc98d64, 0x9a6544, 0x6b4430], HAIR = [0x1d1512, 0x3a2618, 0x6b4526, 0x9c7440, 0x8d8a86]
 const SHIRT = [0xf3efe4, 0xc44536, 0x2f5d8a, 0xe2a63b, 0x3f7a5a, 0x7a4f79, 0x2b2d33, 0xd98c8c, 0x8fb7c9, 0xb8bf6a], TROUSERS = [0x2f4a66, 0x24262b, 0x8a7458, 0x5b5f66, 0xc9bca0, 0x44523f]
@@ -119,7 +120,9 @@ export function reach(down: number, out: number, first: number, second: number, 
 }
 
 export class Crowd {
-  private cup: Copies; private helmet: Copies; private dome: Copies
+  /** The realistic people, when they have arrived. Everybody they cannot draw stays a simple figure. */
+  folk: Folk | null = null
+  private cup: Copies; private phone: Copies; private helmet: Copies; private dome: Copies
   private torso: Copies; private hips: Copies; private head: Copies; private torsoW: Copies; private hipsW: Copies; private headW: Copies; private beard: Copies; private hair: Record<Style, Copies>; private skirt: Copies; private bag: Copies
   private thigh: Copies; private shin: Copies; private upper: Copies; private fore: Copies
   constructor(scene: THREE.Scene, max: number) {
@@ -154,6 +157,7 @@ export class Crowd {
     this.hair = { short, long, tail, bun, curls }
     this.beard = make(hair([onSkull(around(124, 112, 96, 96, 96), around(168, 158, 118, 100, 100), t => 0.015 + 0.1 * Math.sqrt(Math.max(0, 1 - (t * 2 - 1) ** 4)), 88), ball(0.024, 0, 1.573, 0.1, 1.5, 0.27, 0.55)]), strands)
     this.cup = make(join([tinted(new THREE.CylinderGeometry(0.03, 0.024, 0.09, 9).translate(0, 0.045, 0), '#e8c15a'), tinted(new THREE.CylinderGeometry(0.0305, 0.0305, 0.016, 9).translate(0, 0.09, 0), '#ffffff')]), plain)
+    this.phone = make(join([tinted(new THREE.BoxGeometry(0.072, 0.148, 0.009), '#15171b'), tinted(new THREE.BoxGeometry(0.064, 0.134, 0.002).translate(0, 0, 0.0052), '#9fc4e8')]), plain)
     this.helmet = make(join([tinted(onSkull(none, around(58, 74, 84, 92, 98), t => 0.12 + 0.13 * Math.sqrt(1 - t ** 6))), ...[-0.045, 0, 0.045].map(x => tinted(new THREE.BoxGeometry(0.014, 0.02, 0.15).translate(x, 1.758, -0.01), '#333'))]), plain)
     // Shell, chin and a dark visor.
     const chin = onSkull(a => (a < 62 ? 112 : 124), around(140, 138, 134, 134, 134), t => 0.42 - 0.1 * t, 100)
@@ -168,12 +172,22 @@ export class Crowd {
     this.fore = make(join([tinted(cloth([[0, 0.02], [0.039, 0.01], [0.041, -0.05], [0.034, -0.16], [0.026, -0.235], [0, -0.24]], 1, 12)), tinted(ball(0.036, 0, -0.268, 0, 0.5, 1.15, 0.95)), ...fingers, tinted(new THREE.CapsuleGeometry(0.01, 0.035, 2, 6).rotateX(-0.6).translate(0, -0.262, 0.036))]), plain, 2)
   }
   draw(people: Figure[], eye: THREE.Vector3) {
-    const all = [this.cup, this.helmet, this.dome, this.torso, this.hips, this.head, this.torsoW, this.hipsW, this.headW, this.beard, ...Object.values(this.hair), this.skirt, this.bag, this.thigh, this.shin, this.upper, this.fore]
+    const all = [this.cup, this.phone, this.helmet, this.dome, this.torso, this.hips, this.head, this.torsoW, this.hipsW, this.headW, this.beard, ...Object.values(this.hair), this.skirt, this.bag, this.thigh, this.shin, this.upper, this.fore]
     all.forEach(c => c.begin())
+    this.folk?.begin(performance.now() / 1000)
     const root = new THREE.Matrix4(), bent = new THREE.Matrix4(), raised = new THREE.Matrix4(), a = new THREE.Matrix4(), b = new THREE.Matrix4(), t = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ')
     const shirt = new THREE.Color(), trousers = new THREE.Color(), skin = new THREE.Color(), hair = new THREE.Color(), bag = new THREE.Color()
     for (const p of people) {
       if (Math.hypot(p.x - eye.x, p.z - eye.z) > 150 || !lens.sees(p.x, p.y, p.z)) continue
+      const real = this.folk?.add(p, eye)
+      if (real) {
+        if (real === 2 && this.folk!.texts) this.phone.add(this.folk!.held().multiply(a.makeRotationX(-0.95).setPosition(0.01, 0.075, 0.035)))
+        if (real === 2 && p.pose && !p.down) {
+          if (p.pose.cup) this.cup.add(this.folk!.held())
+          if (p.pose.helmet !== undefined) (p.pose.full ? this.dome : this.helmet).add(this.folk!.worn().multiply(a.makeScale(1.13, 1.13, 1.16).setPosition(0, this.folk!.crown - 1.615 * 1.13 + 0.006, 0.022)), bag.set(p.pose.helmet))
+        }
+        continue
+      }
       const f = p.flat, l = p.look, s = Math.sin, back = p.down, o = back > 0.02 ? null : p.pose
       // Swimmers lie forward just below the surface, people who fell lie on their back.
       const y = p.y - (o ? o.drop * l.size : 0) + (WATER_Y - 0.12 - p.y) * f + back * 0.14 + (f || o ? 0 : Math.abs(s(p.stride)) * 0.025 * Math.min(1, p.pace / 2))
@@ -227,5 +241,6 @@ export class Crowd {
       }
     }
     all.forEach(c => c.end())
+    this.folk?.end()
   }
 }

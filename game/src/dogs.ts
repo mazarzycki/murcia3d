@@ -44,7 +44,9 @@ export class Dogs {
   step(dt: number, walkers: Person[], me: Vec | null) {
     this.list.forEach((d, i) => {
       const o = walkers[i * 8 + 3]
+      if (d.owner && d.owner !== o) d.owner.lead = 0
       if (!o || o.x > 1e5) { d.owner = null; return }
+      o.lead = d.side
       if (d.owner !== o || Math.hypot(o.x - d.x, o.z - d.z) > 7) { d.owner = o; d.x = o.x + Math.sin(o.heading) * 0.8; d.z = o.z + Math.cos(o.heading) * 0.8; d.heading = o.heading; d.pace = o.pace; this.world.push(d, 0.2) }
       d.mood += dt
       const sin = Math.sin(o.heading), cos = Math.cos(o.heading), near = me ? Math.hypot(me.x - d.x, me.z - d.z) : 99

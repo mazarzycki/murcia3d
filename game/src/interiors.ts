@@ -248,7 +248,7 @@ export class Interiors {
         id: plan.id, fact: plan.fact, door, height: o.height, start: { x: x + o.start[0], z: z + o.start[1], heading: Math.PI },
         counter: o.counter ? { x: x + o.counter[0], z: z + o.counter[1] } : null,
         ...(o.home ? { home: o.home.moved(x, z) } : {}),
-        people: plan.people.map(([px, pz, heading, look]) => Object.assign(new Person({ ...randomLook(r), ...look }), { x: x + px, z: z + pz, heading })),
+        people: plan.people.map(([px, pz, heading, look]) => Object.assign(new Person({ ...randomLook(r), ...look, own: !!look?.shirt }), { x: x + px, z: z + pz, heading })),
       })
     })
   }

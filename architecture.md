@@ -145,7 +145,8 @@ murcia-open-world/
     │   ├── wallet.ts             Money, own cars and album, saved
     │   ├── murcia.ts             Postcards, dishes, bars and garages
     │   ├── street.ts             Bus stops, benches, festive lights, light columns
-    │   ├── people.ts             Body shapes and movement
+    │   ├── people.ts             Simple figures: you, footballers and swimmers
+    │   ├── folk.ts               Real people: joints, movements, drawing
     │   ├── pedestrians.ts        Where people walk, getting out of the way
     │   ├── shapes.ts             Helpers for joining and copying shapes
     │   └── style.css
@@ -241,6 +242,7 @@ This is not legal advice.
 - `terraces.ts` puts people on the chairs and benches of `clutter.ts`. `busyAt` says how full it is at each hour; at night the chairs are empty. At most 60 guests near you exist (84 on Ultra, 16 on Low). They run from a car and come back. Nobody appears or leaves within 30 m of you, unless the clock jumps.
 - `dogs.ts`: every eighth walker has a dog on a lead. Dogs sniff, sit down when the owner stops, look at you, and never step into the road alone.
 - `riders.ts`: bicycles and electric scooters on the same streets as the cars. They keep right, stop at red lights, give way and ring a bell. A car follows them at a distance (`clearSpeed` in `traffic.ts`) and passes when there is room. After 4 seconds behind an obstacle a cyclist rides round it. A car driven by you can knock them down, like people on foot.
+- Real people: `folk.ts` draws 28 Rocketbox models. Every person in sight gets a pose of 22 joints on the processor (`Body`: a moment of a clip, then hands and feet are put where they belong), the graphics chip bends the skin (`bones` is a picture with three points for each joint). Three levels of detail, one draw call per model and level. `Life` keeps what belongs to one person: model, shirt colour, phase of the walk. `Figure.simple` keeps somebody a simple figure. Until the models have arrived, everybody is.
 - Poses: `Figure.pose` in `people.ts` gives the points for hands and feet, `reach` finds the angles of elbows and knees.
 - `lens` in `shapes.ts` leaves out people, dogs and cyclists the camera cannot see, except within 26 m, because of their shadows. This saves more than the new life costs.
 - Traffic, second version (`traffic.ts`):

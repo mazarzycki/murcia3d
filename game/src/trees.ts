@@ -31,6 +31,12 @@ function foliage() {
     const k = i / 74, len = 30 + Math.sin(Math.min(1, k * 1.25 + 0.12) * Math.PI) * 78
     leaf(14 + k * 480, 352, len, 4.2, s * (1.05 - k * 0.55 + (r() - 0.5) * 0.16), -10 + r() * 22)
   }
+  // One orange, with light from above. It always turns towards you, so it is round from every side.
+  const peel = g.createRadialGradient(362, 98, 6, 384, 128, 92)
+  peel.addColorStop(0, '#ffd07a'); peel.addColorStop(0.25, '#ffa632'); peel.addColorStop(0.7, '#f0821a'); peel.addColorStop(1, '#b9560f')
+  g.fillStyle = peel
+  g.beginPath(); g.arc(384, 128, 90, 0, 6.3); g.fill()
+  g.fillStyle = 'rgba(80,92,40,.9)'; g.beginPath(); g.arc(392, 66, 7, 0, 6.3); g.fill()
   g.fillStyle = '#cbbf8e'
   g.fillRect(4, 349.5, 484, 5)
   g.fillStyle = '#fff'
@@ -103,13 +109,16 @@ function palm() {
   return joined([...rings, solid(new THREE.SphereGeometry(0.34, 9, 7).scale(1, 1.3, 1).translate(0, 7.95, 0), '#7d6444'), geometry(p)])
 }
 function orange() {
-  const p = part(), rnd = seeded(12), at: [number, number, number] = [0, 2.75, 0], r: [number, number, number] = [1.25, 1.12, 1.25], fruit: THREE.BufferGeometry[] = []
+  const p = part(), rnd = seeded(12), at: [number, number, number] = [0, 2.75, 0], r: [number, number, number] = [1.25, 1.12, 1.25], fruit = part()
   crown(p, 74, at, r, 0.5, '#9dbb6a', '#3d5a2c', rnd)
   for (let i = 0; i < 20; i++) {
     const a = rnd() * 6.3, e = rnd() * 1.7 - 0.7
-    fruit.push(solid(new THREE.OctahedronGeometry(0.085).translate(Math.cos(a) * Math.cos(e) * 1.28, 2.75 + Math.sin(e) * 1.16, Math.sin(a) * Math.cos(e) * 1.28), '#f28a1e'))
+    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { // all corners in the middle: the shader spreads them
+      fruit.pos.push(Math.cos(a) * Math.cos(e) * 1.28, 2.75 + Math.sin(e) * 1.16, Math.sin(a) * Math.cos(e) * 1.28); fruit.nor.push(Math.cos(a) * Math.cos(e), Math.sin(e) + 0.3, Math.sin(a) * Math.cos(e))
+      fruit.uv.push(0.75 + u * 0.18, 0.75 + v * 0.18); fruit.col.push(1, 1, 1)
+    }
   }
-  return joined([trunk(0.09, 0.13, 1.9, '#7a6650'), heart(r, at, '#2c4322'), geometry(p), ...fruit])
+  return joined([trunk(0.09, 0.13, 1.9, '#7a6650'), heart(r, at, '#2c4322'), geometry(p), geometry(fruit)])
 }
 function plane() {
   const p = part(), rnd = seeded(21), limb = (a: number) => solid(new THREE.CylinderGeometry(0.05, 0.11, 2.4, 6, 1, true).translate(0, 1.2, 0).rotateZ(0.6).rotateY(a).translate(0, 3.1, 0), '#a89a80')
@@ -144,7 +153,13 @@ export function buildTrees(city: City): THREE.InstancedMesh[] {
         vec3 bend = vec3(push.x, 0.0, push.y) * position.y * position.y * 0.0021;
         transformed += (vec4(bend, 0.0) * instanceMatrix).xyz / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz);
         transformed += leaf * windForce * (0.4 + length(push)) * (0.012 + 0.02 * wide) * vec3(sin(t * 2.9 + position.y * 3.7 + position.x * 2.3), 1.3 * sin(t * 2.3 + position.x * 2.9 + position.z * 3.1), sin(t * 3.3 + position.y * 2.9 - position.z * 2.1)); }
-      #endif`)
+      #endif`).replace('#include <project_vertex>', `#include <project_vertex>
+      if (uv.x > 0.55 && uv.y > 0.53) { // an orange
+        #ifdef USE_INSTANCING
+        mvPosition.xy += (uv - 0.75) * 0.51 * length(instanceMatrix[0].xyz);
+        #endif
+        gl_Position = projectionMatrix * mvPosition;
+      }`)
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
   }
   const spin = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)

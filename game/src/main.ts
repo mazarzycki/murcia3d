@@ -39,6 +39,7 @@ import { FIRST_MONEY, euro, Wallet } from './wallet'
 import { keepOut, Pedestrians, Person } from './pedestrians'
 import { CLOTHES, Crowd, HAIRS, HERO, HEROINE, randomLook, STYLES, type Figure, type Look } from './people'
 import { filmColours, filmTime } from './film'
+import { Folk } from './folk'
 import { Grass } from './grass'
 import { Terraces } from './terraces'
 import { Dogs } from './dogs'
@@ -168,7 +169,7 @@ async function start() {
   if (arenaSign) { arenaSign.position.set(arenaDoor.x, 4.6, arenaDoor.z); scene.add(arenaSign) }
   let seat: Seat | null = null, league: League | null = null, invited = false, unseen: Kept | null = null
   const queue = arena ? Array.from({ length: 16 }, (_, i) => {
-    const r = seeded(i + 90), a = Math.floor(i / 3), p = Object.assign(new Person({ ...randomLook(r), shirt: r() < 0.75 ? 0xb3161f : 0xf1ece2 }), fromArena(-22 + a * 8.6 + (i % 3) * 0.9 - (i % 2) * 0.4, -90.6 - (a % 2) * 1.6 - (i % 3 === 1 ? 1 : 0)))
+    const r = seeded(i + 90), a = Math.floor(i / 3), p = Object.assign(new Person({ ...randomLook(r), shirt: r() < 0.75 ? 0xb3161f : 0xf1ece2, own: true }), fromArena(-22 + a * 8.6 + (i % 3) * 0.9 - (i % 2) * 0.4, -90.6 - (a % 2) * 1.6 - (i % 3 === 1 ? 1 : 0)))
     p.heading = i * 2.1 + r()
     return p
   }).filter(p => world.isFree(p.x, p.z, 0.3)) : []
@@ -1047,6 +1048,7 @@ async function start() {
     if (renderer.shadowMap.enabled !== shadows) scene.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) m.needsUpdate = true })
     renderer.shadowMap.enabled = sun.castShadow = shadows
     if (shadows && sun.shadow.mapSize.x !== s.shadow) { sun.shadow.mapSize.set(s.shadow, s.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null }
+    crowd.folk?.quality(q === 'low' ? 0.6 : 1)
     if (q === 'ultra') ultra ??= new Ultra(renderer)
     else { ultra?.dispose(); ultra = null }
     arena?.quality(q === 'low' ? 0.4 : 1)
@@ -1529,8 +1531,8 @@ async function start() {
     beacons.draw(begun ? marks : [], eye, now / 1000)
     const sway = player.y <= AFLOAT + 0.05 ? Math.sin(now / 500) * 0.05 : 0
     figures.length = 0
-    if (!driving && !seat) figures.push({ ...player, y: player.y + sway })
-    if (driving?.bike) figures.push({ ...player, ...bikes.seat(driving), y: driving.y, heading: driving.heading, pace: 0, down: 0, flat: 0, pose: bikes.pose(driving, driving.kind === KICK ? 0xf1efe8 : driving.colour) })
+    if (!driving && !seat) figures.push({ ...player, y: player.y + sway, simple: true })
+    if (driving?.bike) figures.push({ ...player, simple: true, ...bikes.seat(driving), y: driving.y, heading: driving.heading, pace: 0, down: 0, flat: 0, pose: bikes.pose(driving, driving.kind === KICK ? 0xf1efe8 : driving.colour) })
     if (!interiors.inside && !seat) figures.push(...bikes.riders(cars, eye))
     crowd.draw([...figures, ...(league ? league.people : queue), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...match.people, ...(penalties.on ? [penalties.keeper] : []), ...(interiors.inside?.people ?? []), ...police.units.flatMap(u => u.officer ?? []), ...(choosing ? walkers.list.filter(p => Math.hypot(p.x - eye.x, p.z - eye.z) > 6) : walkers.list), ...(seat || interiors.inside ? [] : [...terraces.people, ...riders.list])], eye)
     splash.update(dt)
@@ -1606,6 +1608,8 @@ async function start() {
   try { kept = localStorage.getItem(`${SAVE}-quality`) } catch { /* use the default */ }
   const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8
   setQuality(kept === 'low' || kept === 'high' || kept === 'ultra' ? kept : memory < 6 ? 'low' : 'high')
+  const light = () => QUALITY[quality] === QUALITY.low
+  Folk.load(scene, light()).then(f => { f.quality(light() ? 0.6 : 1); crowd.folk = f }).catch(() => { /* without the models people stay simple */ })
 
   let last = now, played = 0, shown = 0, debt = 0, slow = 0, frames = 0
   let minutes = 0
@@ -1665,7 +1669,7 @@ async function start() {
   last = now = performance.now()
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { set now(v: number) { now = v }, terraces, dogs, riders, grass, choose, stage, get choosing() { return choosing }, clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { set now(v: number) { now = v }, crowd, terraces, dogs, riders, grass, choose, stage, get choosing() { return choosing }, clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, get camYaw() { return yaw }, set pitch(v: number) { pitch = v },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); paint() },

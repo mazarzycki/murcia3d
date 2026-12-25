@@ -10,7 +10,7 @@ export class Penalties {
   stage: 'side' | 'height' | 'fly' | 'rest' = 'side'
   aim = { y: 1, z: 0 }
   ball = { x: SPOT, y: 0, z: 0 }
-  keeper = new Person({ shirt: 0xe0a526, trousers: 0x2b2d33, skin: 0xd9a077, hair: 0x9a9894, long: false, size: 1.04 })
+  keeper = new Person({ shirt: 0xe0a526, trousers: 0x2b2d33, skin: 0xd9a077, hair: 0x9a9894, long: false, size: 1.04 }, true)
   /** Where the shooter stands. */
   shooter = { x: SPOT + 1.6, z: 0.35 }
   onResult = (_: 'goal' | 'saved' | 'missed') => {}

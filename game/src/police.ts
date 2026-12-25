@@ -6,7 +6,7 @@ import { steerTo, type Traffic } from './traffic'
 import { IDLE, Vehicle } from './vehicle'
 
 export const POLICE = 5
-const UNIFORM: Look = { shirt: 0x1f3a6e, trousers: 0x1a2136, skin: 0xd9a077, hair: 0x16233f, long: false, size: 1.02 }
+const UNIFORM: Look = { shirt: 0x182b57, trousers: 0x1a2136, skin: 0xd9a077, hair: 0x16233f, long: false, size: 1.02, own: true, model: 20 }
 interface Unit { car: Vehicle; path: Vec[]; i: number; think: number; stuck: number; back: number; officer: Person | null; leaving: boolean }
 
 /** Wanted level 0 to 3. It rises with what you do and falls when nobody has seen you for a while. */
