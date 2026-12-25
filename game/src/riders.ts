@@ -32,7 +32,7 @@ function kick() { // an electric scooter
 
 export class Rider extends Person {
   a = 0; e: Edge | null = null; next: Edge | null = null
-  v = 0; turn = 0; still = 0; pass = 0; look_ = 0; goal = 0; patience = 0
+  v = 0; turn = 0; still = 0; pass = 0; look_ = 0; goal = 0; patience = 0; stuck = 0; sway = 0; to = -1; dist = 99; last = -1; after: Edge | null = null
   bike = { x: 0, z: 0, heading: 0, fallen: 0, colour: new THREE.Color() }
   electric = false
 }
@@ -42,6 +42,8 @@ export class Riders {
   list: Rider[] = []
   share = 1
   onFall = (_: Person, __: Vehicle) => {}
+  /** Is a car on this junction, in the way of a rider with this heading? The second number is the junction passed last. */
+  taken = (_: number, __: number, ___: number) => false
   onBell = (_: Rider) => {}
   private starts: { a: number; e: Edge }[] = []; private local: { a: number; e: Edge }[] = []; private from: Vec = { x: 1e9, z: 0 }
   private parts: { bike: Copies; kick: Copies } | null = null
@@ -94,7 +96,7 @@ export class Riders {
       const s = this.local[Math.floor(this.rnd() * this.local.length)], v = this.at(s.a, s.e, s.e.d * (0.15 + this.rnd() * 0.7)), d = Math.hypot(v.x - me.x, v.z - me.z)
       if (d > AREA - 10 || d < 30 || (d < 90 && !hidden(v.x, v.z)) || !this.world.isFree(v.x, v.z, 0.5) || cars.some(c => Math.abs(c.x - v.x) + Math.abs(c.z - v.z) < 7) || this.list.some(o => o !== p && Math.hypot(o.x - v.x, o.z - v.z) < 9)) continue
       const n = this.net.nodes[s.a], m = this.net.nodes[s.e.n]
-      Object.assign(p, { a: s.a, e: s.e, next: this.choose(s.a, s.e), v: p.wish * 0.7, turn: 0, still: 0, pass: 0, patience: 0, lying: 0, down: 0, pose: this.keep.get(p) })
+      Object.assign(p, { a: s.a, e: s.e, next: this.choose(s.a, s.e), after: null, stuck: 0, sway: 0, to: -1, dist: 99, last: -1, v: p.wish * 0.7, turn: 0, still: 0, pass: 0, patience: 0, lying: 0, down: 0, pose: this.keep.get(p) })
       Object.assign(p.bike, { x: v.x, z: v.z, heading: Math.atan2(m.x - n.x, m.z - n.z), fallen: 0 })
       this.sit(p, 0)
       return
@@ -130,8 +132,15 @@ export class Riders {
       const same = Math.cos(c.heading - b.heading)
       see(c.x, c.z, 1.2 + (1 - Math.abs(same)) * 1.3, 1 + Math.abs(same) * 1.3, same * c.speed, false)
     }
-    for (const o of people) if (Math.abs(o.x - b.x) < 9 && Math.abs(o.z - b.z) < 9) see(o.x, o.z, 0.75, 0.3, 0, true)
-    for (const o of this.list) if (o !== p) see(o.bike.x, o.bike.z, 0.6, 0.9, Math.cos(o.bike.heading - b.heading) * o.v, false)
+    for (const o of people) if (Math.abs(o.x - b.x) < 9 && Math.abs(o.z - b.z) < 9) see(o.x, o.z, ((o as { pace?: number }).pace ?? 1) < 0.3 ? 0.45 : 0.75, 0.3, 0, true)
+    let mine = false
+    for (const o of this.list) {
+      if (o === p) { mine = true; continue }
+      const same = Math.cos(o.bike.heading - b.heading), ahead = (o.bike.x - b.x) * f.x + (o.bike.z - b.z) * f.z
+      // Two cyclists who meet do not wait for each other: the first in the list goes on.
+      if (ahead < 0.9 || (same < 0.8 && !mine)) continue
+      see(o.bike.x, o.bike.z, 0.6, 0.9, same * o.v, false)
+    }
     if (who && gap < 2.5 && p.look_ <= 0 && p.v > 1) { p.look_ = 5; this.onBell(p) }
     return gap < 0.25 ? 0 : Math.sqrt(2 * 2.6 * gap)
   }
@@ -170,41 +179,71 @@ export class Riders {
       this.ride(p, dt, close, people)
     }
   }
+  /** In a sharp bend a rider is in the next street before reaching the middle of the corner. */
+  private turned(p: Rider, far: number) {
+    const b = p.bike, e = p.next!, u = this.net.nodes[p.e!.n], v = this.net.nodes[e.n], t = this.at(p.e!.n, e, Math.min(e.d, far)), dx = (v.x - u.x) / e.d, dz = (v.z - u.z) / e.d
+    return Math.hypot(t.x - b.x, t.z - b.z) < 1.5 || (Math.sin(b.heading) * dx + Math.cos(b.heading) * dz > 0.88 && Math.abs((t.x - b.x) * -dz + (t.z - b.z) * dx) < 1.1)
+  }
   private ride(p: Rider, dt: number, cars: Vehicle[], people: Vec[]) {
     const b = p.bike, N = this.net.nodes
     let e = p.e!, a = N[p.a], q = N[e.n], dx = (q.x - a.x) / e.d, dz = (q.z - a.z) / e.d, done = (b.x - a.x) * dx + (b.z - a.z) * dz, left = e.d - done
-    if (left < Math.min(1.2, e.d * 0.4)) {
-      if (p.next) { p.a = e.n; p.e = e = p.next; p.next = this.choose(p.a, e) }
+    if (left < Math.min(1.2, e.d * 0.4) || (p.next && left < 2.2 + p.v * 0.45 && this.turned(p, 2.2 + p.v * 0.45 - left))) {
+      if (this.net.arms(e.n) >= 3) p.last = e.n
+      if (p.next) { p.a = e.n; p.e = e = p.next; p.next = p.after ?? this.choose(p.a, e) }
       else { // the end of the way: turn round, or leave where that is not allowed
         const back = q.to.find(t => t.n === p.a && this.fits(t))
         if (!back) { p.x = 1e6; return }
         p.a = e.n; p.e = e = back; p.next = this.choose(p.a, e)
       }
+      p.after = p.next && this.choose(e.n, p.next)
       a = N[p.a]; q = N[e.n]; dx = (q.x - a.x) / e.d; dz = (q.z - a.z) / e.d; done = (b.x - a.x) * dx + (b.z - a.z) * dz; left = e.d - done
     }
-    const ahead = 2.2 + p.v * 0.45, t = left > ahead || !p.next ? this.at(p.a, e, Math.max(0, done) + ahead, p.pass > 0 ? 1.5 : 0) : this.at(e.n, p.next, Math.min(p.next.d, ahead - left))
+    const ahead = 2.2 + p.v * 0.45, t = left > ahead || !p.next ? this.at(p.a, e, Math.max(0, done) + ahead, Math.max(p.pass > 0 ? 1.5 : 0, p.sway)) : this.at(e.n, p.next, Math.min(p.next.d, ahead - left))
     let want = p.wish
     const m = p.next && N[p.next.n], bend = m ? Math.acos(Math.max(-1, Math.min(1, (dx * (m.x - q.x) + dz * (m.z - q.z)) / (p.next!.d || 1)))) : 2
     want = Math.min(want, Math.sqrt((2.2 + Math.max(0, 1.2 - bend) * 3) ** 2 + 4 * Math.max(0, left - 1.5)))
-    const s = this.signals?.approach(p.a, e.n)
-    if (s) { const d = s.at - done; if (d > -0.5 && !this.signals!.go(s, d, p.v)) want = Math.min(want, d < 1.2 ? 0 : Math.sqrt(5 * (d - 1))) }
-    else if (left < 14 && this.net.arms(e.n) > 2 && p.patience < 3.5) { // give way to cars that are about to cross
-      const busy = cars.some(c => c.speed > 1.5 && Math.cos(c.heading - b.heading) < 0.7 && Math.hypot(q.x - c.x, q.z - c.z) < 4 + c.speed * 1.5 && (q.x - c.x) * Math.sin(c.heading) + (q.z - c.z) * Math.cos(c.heading) > 0), stop = left - Math.min(e.d * 0.4, 5)
-      if (busy && stop > -0.5) { want = Math.min(want, stop < 0.6 ? 0 : Math.sqrt(4 * stop)); p.patience += p.v < 0.5 ? dt : 0 }
-    } else if (left > 14) p.patience = 0
+    const way = [e, p.next, p.after], J = this.net.ahead(p.a, way, left)
+    p.to = J ? J.n : -1; p.dist = J ? J.dist : 99
+    let light = false
+    for (let i = 0, from = p.a, sum = -done; i < 3 && way[i] && !light; i++) {
+      const s = this.signals?.approach(from, way[i]!.n), d = s ? sum + s.at : 99
+      if (s && d < 25) { light = true; if (d > -0.5 && !this.signals!.go(s, d, p.v)) want = Math.min(want, d < 1.2 ? 0 : Math.sqrt(5 * (d - 1))) }
+      sum += way[i]!.d; from = way[i]!.n
+    }
+    if (J && !light && J.dist < 16) { // give way to cars that are about to cross
+      const taken = this.taken(J.n, p.last, b.heading), m = N[J.n], stop = J.line + 0.8
+      if (p.patience < (taken ? 5 : 3.5) && stop > -0.8) {
+        const busy = taken || cars.some(c => c.speed > 1.5 && Math.cos(c.heading - b.heading) < 0.7 && Math.hypot(m.x - c.x, m.z - c.z) < 4 + c.speed * 1.5 && (m.x - c.x) * Math.sin(c.heading) + (m.z - c.z) * Math.cos(c.heading) > 0)
+        if (busy) { want = Math.min(want, stop < 0.6 ? 0 : Math.sqrt(4 * stop)); p.patience += p.v < 0.5 ? dt : 0 }
+      }
+    } else p.patience = 0
     want = Math.min(want, this.clear(p, cars, people))
     // After waiting behind something for a while, ride round it slowly.
     if (p.pass > 0) { p.pass -= dt; want = Math.min(want, 2) }
     else if (p.still > 4) p.pass = 4
     p.v += Math.max(-4.5 * dt, Math.min(1.3 * dt, want - p.v))
     p.v = Math.max(0, p.v)
-    p.still = p.v < 0.3 && !s ? p.still + dt : 0
+    p.still = p.v < 0.3 && !(light && want < 0.1) ? p.still + dt : 0
     const aim = Math.atan2(t.x - b.x, t.z - b.z), off = Math.atan2(Math.sin(aim - b.heading), Math.cos(aim - b.heading)), rate = Math.max(-2.6, Math.min(2.6, off * 3.2)) * Math.min(1, p.v / 1.2)
+    const x = b.x, z = b.z
     b.heading += rate * dt
     p.turn += (rate - p.turn) * Math.min(1, dt * 6)
     b.x += Math.sin(b.heading) * p.v * dt; b.z += Math.cos(b.heading) * p.v * dt
+    if (p.v < 0.6) for (const c of cars) if (c.insist) { // in the way of a car that has waited long enough: step aside with the bicycle
+      const ox = b.x - c.x, oz = b.z - c.z, sin = Math.sin(c.heading), cos = Math.cos(c.heading), along = ox * sin + oz * cos, side = ox * cos - oz * sin
+      if (along > 0 && along < 8 && Math.abs(side) < 1.9) { const o = (side > 0 ? 1.1 : -1.1) * dt; b.x += cos * o; b.z -= sin * o }
+    }
+    for (const o of this.list) if (o !== p) {
+      const ox = b.x - o.bike.x, oz = b.z - o.bike.z, d = Math.hypot(ox, oz)
+      if (d < 0.7 && d > 0.01) { b.x += (ox / d) * dt * 0.5; b.z += (oz / d) * dt * 0.5 }
+    }
     for (const c of cars) keepOut(b, c)
     this.world.push(b, 0.32)
+    // A wall or a parked car in the way: keep more to the middle for a while, and give up if that does not help.
+    const went = (b.x - x) * Math.sin(b.heading) + (b.z - z) * Math.cos(b.heading)
+    if (p.v > 0.8 && went < p.v * dt * 0.35) { p.stuck += dt; p.v *= Math.exp(-4 * dt); if (p.stuck > 0.6) p.sway = 1.6 } else p.stuck = Math.max(0, p.stuck - dt * 0.3)
+    p.sway = Math.max(0, p.sway - dt * 0.25)
+    if (p.stuck > 4) { p.still = 99; b.heading += dt * 1.5 }
     this.sit(p, dt)
   }
   draw(eye: THREE.Vector3) {

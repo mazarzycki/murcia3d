@@ -82,6 +82,28 @@ export class Navigation {
   /** Junctions: how many different car streets meet at a point. */
   arms(n: number) { return this.nodes[n].to.filter(e => e.road).length }
 
+  private wide = new Map<number, number>()
+  /** How far from its middle a junction begins: half of the widest street, and a little. */
+  reach(n: number) {
+    let r = this.wide.get(n)
+    if (r === undefined) this.wide.set(n, (r = Math.max(...this.nodes[n].to.filter(e => e.road).map(e => e.w), 4) / 2 + 2.3))
+    return r
+  }
+  /** The next junction on the way. Streets are drawn in short pieces, so it can be a few pieces ahead.
+   *  dist = metres to its middle, line = metres to where a driver waits, out = the street behind it. */
+  ahead(a: number, way: (Edge | null)[], left: number): { n: number; dist: number; line: number; from: number; into: Edge; out: Edge | null } | null {
+    let dist = left, from = a
+    for (let i = 0; i < way.length; i++) {
+      const e = way[i]
+      if (!e) return null
+      if (i) dist += e.d
+      if (dist > 45) return null
+      if (this.arms(e.n) >= 3) return { n: e.n, dist, line: dist - (this.arms(from) >= 3 ? Math.min(this.reach(e.n), e.d * 0.45) : this.reach(e.n)), from, into: e, out: way[i + 1] ?? null }
+      from = e.n
+    }
+    return null
+  }
+
   /** The nearest spot on the network, for cars or people. */
   spot(p: Vec, cars: boolean): Vec & { heading: number; w: number } {
     const c = this.closest(p, cars)

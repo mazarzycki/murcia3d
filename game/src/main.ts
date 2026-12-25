@@ -46,7 +46,7 @@ import { advance, clock, Daylight, isNight } from './daylight'
 import { Lights } from './lamps'
 import { sky } from './sky'
 import { dark } from './textures'
-import { Traffic } from './traffic'
+import { besideLanes, Traffic } from './traffic'
 import { Navigation, type Route } from './navigation'
 import { Sound, surfaceAt, surroundings } from './sound'
 import { Splash } from './splash'
@@ -181,6 +181,7 @@ async function start() {
     [story.home.x, story.home.z, 3], [story.home.road.x, story.home.road.z, 3], [city.spawn[0], city.spawn[1], 4], [arenaDoor.x, arenaDoor.z, 9],
   ], isChristmas(new Date()))
   const terraces = new Terraces(clutter, world), dogs = new Dogs(scene, world, roads), riders = new Riders(scene, roads, world, signals, dice, e => traffic.leads(e))
+  riders.taken = (n, last, h) => traffic.taken(n, last, h)
   const beacons = new Beacons(scene)
   city.places.push(...asPlaces(places))
   const smoke = new Copies(scene, tinted(new THREE.IcosahedronGeometry(0.3, 1), '#77736e'), new THREE.MeshBasicMaterial({ color: '#8b8680', transparent: true, opacity: 0.45, depthWrite: false }), 40, false)
@@ -1250,7 +1251,7 @@ async function start() {
     tram.step(STEP, me, cars, driving ? [...walkers.list, ...riders.list] : [...walkers.list, ...riders.list, player])
     if (driving) shove(driving)
     else if (player.y === 0) tram.push(player, 0.35)
-    traffic.riders = riders.list.map(p => ({ x: p.bike.x, z: p.bike.z, heading: p.bike.heading, v: p.v }))
+    traffic.riders = riders.list.map(p => ({ x: p.bike.x, z: p.bike.z, heading: p.bike.heading, v: p.v, still: p.still, to: p.to, dist: p.dist, last: p.last }))
     traffic.step(STEP, me, driving ? people : [...people, player], hidden)
     lawAndOrder()
     police.step(STEP, me, driving, hidden)
@@ -1641,7 +1642,7 @@ function parkCars(city: City, world: Collision, roads: Navigation, bays: number[
     for (let i = 0; i + 3 < r.p.length; i += 2) {
       const [ax, az, bx, bz] = r.p.slice(i, i + 4), len = Math.hypot(bx - ax, bz - az)
       for (let d = 9; d < len - 9; d += 9) {
-        const s = rnd() < 0.5 ? -1 : 1, fx = (bx - ax) / len, fz = (bz - az) / len, o = (r.w / 2 + 0.3) * s
+        const s = rnd() < 0.5 ? -1 : 1, fx = (bx - ax) / len, fz = (bz - az) / len, o = Math.max(r.w / 2 + 0.3, r.o ? 0 : Math.min(r.w / 4, 2.4) + 2.05) * s // in narrow streets with one wheel on the pavement
         spots.push([ax + fx * d - fz * o, az + fz * d + fx * o, Math.atan2(fx, fz) + (s < 0 && !r.o || r.o < 0 ? Math.PI : 0)])
       }
     }
@@ -1651,7 +1652,7 @@ function parkCars(city: City, world: Collision, roads: Navigation, bays: number[
   for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]] }
   const add = ([x, z, h]: [number, number, number]) => {
     const ok = !world.onBridge(x, z) && [1.15, -1.15].every(e => world.isFree(x + Math.sin(h) * e, z + Math.cos(h) * e, 1.05)) &&
-      cars.every(c => Math.hypot(c.x - x, c.z - z) > 7) && gap([x, z, h]) > 4
+      cars.every(c => Math.hypot(c.x - x, c.z - z) > 7) && gap([x, z, h]) > 4 && besideLanes(roads, x, z) && !roads.nodes.some((n, i) => Math.abs(n.x - x) < 13 && Math.abs(n.z - z) < 13 && roads.arms(i) >= 3)
     if (ok) cars.push(new Vehicle(x, z, h, PAINT[cars.length % PAINT.length], cars.length ? (rnd() < 0.05 ? 6 : rnd() < 0.08 ? 7 : Math.floor(rnd() * STREET_KINDS)) : TAXI))
     return ok
   }
@@ -1667,7 +1668,7 @@ function parkCars(city: City, world: Collision, roads: Navigation, bays: number[
   const more = cars.length + 110
   for (const s of spots) { if (cars.length >= more) break; if (s[1] <= NORTH) add(s) }
   for (let i = 0, n = 0; i < bays.length && n < 260; i += 3) { // one side of a bay is as good as the other
-    if (rnd() > 0.16) continue
+    if (rnd() > 0.16 || !besideLanes(roads, bays[i], bays[i + 1])) continue
     n++
     cars.push(new Vehicle(bays[i], bays[i + 1], bays[i + 2] + (rnd() < 0.4 ? Math.PI : 0), PAINT[Math.floor(rnd() * PAINT.length)], Math.floor(rnd() * STREET_KINDS)))
   }

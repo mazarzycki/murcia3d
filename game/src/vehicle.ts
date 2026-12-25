@@ -34,6 +34,8 @@ export class Vehicle {
   lit = false // someone sits in it, so its lights are on after dark
   out = false // traffic that is leaving the map
   owned = -1 // number in the player's garage
+  thin = 0 // seconds in which other drivers may slip past it
+  insist = false // its driver has waited long enough and wants people to step aside
   jolt = 0 // same, read by the game rules
   impact = 0 // hardest knock since it was last read, for the crash sound
   lean = { pitch: 0, roll: 0 } // body movement, only for looks
@@ -42,6 +44,10 @@ export class Vehicle {
   constructor(public x: number, public z: number, public heading: number, public colour: number, public kind = 0) {
     this.home = [x, z, heading]
   }
+
+  /** Half its width and half its length in metres. */
+  get half() { return 0.95 }
+  get long() { return 2.25 }
 
   /** Back to its parking place, used after it sank. */
   recover() {
@@ -127,7 +133,7 @@ export class Vehicle {
 
   /** Cars push each other as pairs of circles. */
   bump(o: Vehicle) {
-    if (Math.abs(this.y - o.y) > 1) return
+    if (Math.abs(this.y - o.y) > 1 || ((this.thin > 0 || o.thin > 0) && this.lit && o.lit)) return
     if (Math.abs(o.x - this.x) + Math.abs(o.z - this.z) > 8) return
     for (const a of [AXLE, -AXLE]) for (const b of [AXLE, -AXLE]) {
       const dx = o.x + Math.sin(o.heading) * b - this.x - Math.sin(this.heading) * a
