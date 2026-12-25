@@ -126,6 +126,7 @@ export class Traffic {
       const v = this.at(s.a, s.e, s.e.d * (0.2 + this.rnd() * 0.6), lane), d = Math.hypot(v.x - me.x, v.z - me.z)
       if (d < near || d > far || (d < 150 && !hidden(v.x, v.z)) || !this.world.isFree(v.x, v.z, 1.05)) continue
       if (this.cars.some(c => c !== not && Math.abs(c.x - v.x) + Math.abs(c.z - v.z) < 12)) continue
+      if (this.riders.some(r => Math.abs(r.x - v.x) + Math.abs(r.z - v.z) < 12)) continue
       const n = this.net.nodes[s.a], m = this.net.nodes[s.e.n]
       return { ...v, heading: Math.atan2(m.x - n.x, m.z - n.z), a: s.a, e: s.e, lane }
     }
@@ -147,6 +148,10 @@ export class Traffic {
 
   /** Part of the drivers who are out now. Fewer at night. */
   share = 1
+  /** Bicycles and electric scooters: drivers follow them calmly, or pass where there is room. */
+  riders: { x: number; z: number; heading: number; v: number }[] = []
+  /** Streets that lead somewhere. */
+  leads(e: Edge) { return this.good.has(e) }
   /** The player's car, which also has rights at junctions. */
   guest: Vehicle | null = null
 
@@ -248,7 +253,7 @@ export class Traffic {
   /** Highest speed that still allows stopping behind whatever is in front. */
   private clearSpeed(c: Vehicle, people: Vec[], pushy: boolean) {
     const f = { x: Math.sin(c.heading), z: Math.cos(c.heading) }, reach = 9 + Math.abs(c.speed) * 1.6
-    let gap = 99
+    let gap = 99, behind = 99
     for (const o of this.cars) {
       if (o === c) continue
       const dx = o.x - c.x, dz = o.z - c.z
@@ -264,6 +269,15 @@ export class Traffic {
       const along = dx * f.x + dz * f.z, side = Math.abs(dx * f.z - dz * f.x)
       if (along > 0.5 && along < reach && side < 1.35) gap = Math.min(gap, along - 4)
     }
-    return gap <= 0.3 ? 0 : Math.sqrt(2 * 5 * gap)
+    for (const o of this.riders) {
+      const dx = o.x - c.x, dz = o.z - c.z
+      if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue
+      const along = dx * f.x + dz * f.z, side = Math.abs(dx * f.z - dz * f.x), same = Math.cos(o.heading - c.heading)
+      if (along < 0.5 || along > reach || side > (same > 0.7 ? 1.4 : 1.8)) continue
+      // Follow a cyclist at a distance, at the same speed, until there is room to pass.
+      const v = Math.max(0, same * o.v), room = along - 5.2
+      behind = Math.min(behind, room > 0 ? Math.sqrt(v * v + 7 * room) : Math.max(0, v + room * 1.4))
+    }
+    return Math.min(behind, gap <= 0.3 ? 0 : Math.sqrt(2 * 5 * gap))
   }
 }

@@ -1,7 +1,7 @@
 import type { Collision } from './collision'
 import type { Navigation } from './navigation'
 import { Sidewalks } from './sidewalks'
-import { randomLook, type Figure, type Look } from './people'
+import { randomLook, type Figure, type Look, type Pose } from './people'
 import type { Vehicle } from './vehicle'
 
 const AREA = 135
@@ -9,6 +9,7 @@ const AREA = 135
 export class Person implements Figure {
   x = 0; y = 0; z = 0; heading = 0; pace = 0; stride = 0; flat = 0; down = 0; wave = 0
   a = 0; b = 0; off = 0; crossing = false; patience = 0; wish = 1.3; rest = 0; lying = 0; vx = 0; vz = 0; stuck = 0; scared = 0
+  pose: Pose | null = null
   constructor(public look: Look) {}
 }
 

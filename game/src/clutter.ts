@@ -12,7 +12,7 @@ import type { Vehicle } from './vehicle'
  * goods in front of some shops. Light things fly away when a car hits them, heavy ones are solid.
  */
 type Kind = 'table' | 'parasol' | 'chair' | 'board' | 'planter' | 'tree' | 'bin' | 'bench' | 'scooter' | 'container' | 'crates' | 'pots' | 'poster0' | 'poster1' | 'poster2' | 'parking' | 'noentry' | 'speed'
-interface Item { kind: Kind; x: number; z: number; a: number; c: THREE.Color | null; fly: Flight | null }
+export interface Item { kind: Kind; x: number; z: number; a: number; c: THREE.Color | null; fly: Flight | null; /** Chairs belong to a table. */ table?: Item }
 interface Flight { x: number; y: number; z: number; vx: number; vy: number; vz: number; turn: THREE.Quaternion; axis: THREE.Vector3; spin: number; still: boolean }
 /** max: how many are drawn at once. size: for bumping into it. solid: does not move. */
 const TRAITS: Record<Kind, { max: number; size: number; solid?: boolean; printed?: boolean; low: number }> = {
@@ -158,6 +158,7 @@ export class Clutter {
       this.count++
       if (own) mark(x, z, TRAITS[kind].size)
       if (TRAITS[kind].solid) world.addPost(x, z, TRAITS[kind].size * 0.8)
+      return item
     }
     const pick = <T,>(l: T[]) => l[Math.floor(r() * l.length)]
 
@@ -180,10 +181,10 @@ export class Clutter {
             for (const row of [1.55, 3.9]) for (const s of wide > 3.6 ? [-1, 1] : [0]) {
               const [x, z] = spot(mid + s * wide * 0.25, row)
               if (!fits(x, z, 0.95, 1.25) || net.onStreet(x, z, -1.6)) continue
-              put('table', x, z, r() * 6)
+              const table = put('table', x, z, r() * 6)
               if (row > 3 || s >= 0) put('parasol', x, z, r() * 6, c, false)
               const turn = r() * 6
-              for (let m = 0; m < 2 + Math.floor(r() * 2); m++) { const a = turn + m * 2.09, X = x + Math.sin(a) * 0.68, Z = z + Math.cos(a) * 0.68; if (world.isFree(X, Z, 0.25)) put('chair', X, Z, a + Math.PI + (r() - 0.5) * 0.5, seat, false) }
+              for (let m = 0; m < 2 + Math.floor(r() * 2); m++) { const a = turn + m * 2.09, X = x + Math.sin(a) * 0.68, Z = z + Math.cos(a) * 0.68; if (world.isFree(X, Z, 0.25)) put('chair', X, Z, a + Math.PI + (r() - 0.5) * 0.5, seat, false).table = table }
             }
             if (r() < 0.6) { const [x, z] = spot(mid - wide * 0.42, 1); if (fits(x, z, 0.35, 0.6)) put('board', x, z, out + (r() - 0.5) * 0.7) }
           } else if (shop === 1 || shop === 6) { const [x, z] = spot(mid - wide * 0.14, 0.62); if (fits(x, z, 0.5, 0.95)) put(shop === 1 ? 'crates' : 'pots', x, z, out) }
@@ -228,6 +229,8 @@ export class Clutter {
   private *near(x: number, z: number, reach: number) {
     for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((z - reach) / CELL); j <= Math.floor((z + reach) / CELL); j++) yield* this.cells.get(`${i},${j}`) ?? []
   }
+  /** All chairs with a table, and the benches. */
+  seats() { return [...this.cells.values()].flatMap(l => l.filter(o => o.table || o.kind === 'bench')) }
   /** Low graphics show less of it. */
   quality(high: boolean) { this.reach = high ? REACH : 55; this.at = null }
 
