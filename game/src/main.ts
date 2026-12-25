@@ -37,7 +37,7 @@ import { addStadium, gate, headingOf, NAME as GROUND, PITCH, Stadium, toLocal, t
 import { MISSIONS, Story } from './story'
 import { FIRST_MONEY, euro, Wallet } from './wallet'
 import { keepOut, Pedestrians, Person } from './pedestrians'
-import { CLOTHES, Crowd, HAIRS, HERO, HEROINE, randomLook, STYLES, type Figure, type Look } from './people'
+import { become, CLOTHES, Crowd, HAIRS, HERO, HEROINE, likeness, PERSONS, randomLook, WOMEN, type Figure, type Look } from './people'
 import { filmColours, filmTime } from './film'
 import { Folk } from './folk'
 import { Grass } from './grass'
@@ -129,6 +129,8 @@ async function start() {
   }
   const wallet = new Wallet(`${SAVE}-progress`), police = new Police(roads, world, cars, traffic), taxi = new Taxi(roads, world, city, wallet, dice)
   player.look = { ...HERO, ...wallet.p.look }
+  // Characters from before the real models: somebody alike, in the same colours.
+  if (wallet.p.look.skin && wallet.p.look.model === undefined) Object.assign(player.look, { model: likeness(player.look), keep: '' })
   const delivery = new Delivery(roads, world, wallet, dice), race = new Race(), courses = tracks(roads)
   const postcards = cards(city, roads), places = spots(city, roads)
   for (const t of courses) { // the start is marked at the kerb, just before the line
@@ -487,7 +489,7 @@ async function start() {
   function enter(q: Room) {
     sound?.door()
     interiors.inside = q
-    Object.assign(player, { x: q.start.x, z: q.start.z, heading: q.start.heading, pace: 0, vy: 0 })
+    Object.assign(player, { x: q.start.x, z: q.start.z, heading: q.start.heading, pace: 0, vy: 0, flat: 0 })
     yaw = q.start.heading
     pitch = q.height > 7 ? -0.12 : 0.02
     count(`Entered ${q.id}`, true)
@@ -609,21 +611,21 @@ async function start() {
     $('hud').hidden = !running
   }
   const wear = (o: Partial<Look>) => { player.look = { ...player.look, ...o }; wallet.p.look = player.look; wallet.save() }
-  const NAMED = { short: 'Short', curls: 'Curls', long: 'Long', tail: 'Ponytail', bun: 'Bun' }
   /** Rows to change how you look. put says what to do with a choice. */
-  const hair = (put = wear): Row[] => [
-    { title: 'Hair', text: '', choices: STYLES.map(q => ({ label: NAMED[q], now: (player.look.style ?? (player.look.long ? 'long' : 'short')) === q, act: () => put({ style: q, long: q !== 'short' && q !== 'curls' }) })) },
-    ...(player.look.woman ? [] : [{ title: 'Beard', text: '', choices: [false, true].map(q => ({ label: q ? 'Yes' : 'No', now: !!player.look.beard === q, act: () => put({ beard: q }) })) }]),
-    { title: 'Hair colour', text: '', colours: HAIRS, now: player.look.hair, pick: (c: number) => put({ hair: c }) },
-  ]
-  const figure = (put = wear): Row[] => [
-    { title: 'Character', text: '', choices: [HEROINE, HERO].map(q => ({ label: q.woman ? 'Woman' : 'Man', now: !!player.look.woman === !!q.woman, act: () => { if (!!player.look.woman !== !!q.woman) put({ woman: !!q.woman, size: q.size, style: q.style ?? 'short', long: q.long, beard: false }) } })) },
-    { title: 'Skin', text: '', colours: CLOTHES.skin, now: player.look.skin, pick: (c: number) => put({ skin: c }) },
-    ...hair(put),
-    { title: 'Shirt', text: '', colours: CLOTHES.shirt, now: player.look.shirt, pick: (c: number) => put({ shirt: c }) },
-    { title: 'Trousers', text: '', colours: CLOTHES.trousers, now: player.look.trousers, pick: (c: number) => put({ trousers: c }) },
-  ]
-  function hairdo() { openPanel('In front of the mirror', () => hair()); $('cash').hidden = true }
+  const dyed = (title: string, part: 0 | 1 | 2, list: number[], put: (o: Partial<Look>) => void): Row[] => {
+    const key = (['shirt', 'trousers', 'hair'] as const)[part], keep = player.look.keep ?? '', model = player.look.model ?? 0, own = crowd.folk?.natural(model, part) ?? null
+    if (!PERSONS[model].dye.includes('sth'[part])) return []
+    return [{ title, text: '', own: own ?? undefined, colours: list, now: keep.includes('sth'[part]) ? -1 : player.look[key], pick: c => put(c < 0 ? { keep: keep + 'sth'[part] } : { [key]: c, keep: keep.replace('sth'[part], '') }) }]
+  }
+  const figure = (put = wear): Row[] => {
+    const woman = !!player.look.woman, first = woman ? 0 : WOMEN
+    return [
+      { title: 'Character', text: '', choices: [true, false].map(w => ({ label: w ? 'Woman' : 'Man', now: woman === w, act: () => { if (woman !== w) put(become(w ? 5 : 20)) } })) },
+      { title: 'Person', text: '', faces: Array.from({ length: PERSONS.length / 2 }, (_, i) => first + i), now: player.look.model, pick: i => { if (i !== player.look.model) put(become(i)) } },
+      ...dyed('Hair colour', 2, HAIRS, put), ...dyed('Shirt', 0, CLOTHES.shirt, put), ...dyed('Trousers', 1, CLOTHES.trousers, put),
+    ]
+  }
+  function hairdo() { openPanel('In front of the mirror', () => { const rows = dyed('Hair colour', 2, HAIRS, wear); return rows.length ? rows : [{ title: 'Your hair looks perfect', text: 'It keeps its own colour.' }] }); $('cash').hidden = true }
   function wardrobe() { openPanel('Wardrobe', () => figure()); $('cash').hidden = true }
 
   // ---- your character, before the first game
@@ -641,8 +643,9 @@ async function start() {
     $('hero').hidden = false
     show()
     $('luck').onclick = () => {
-      const of = <T,>(l: T[]) => l[Math.floor(Math.random() * l.length)], woman = Math.random() < 0.5, style = woman ? of(['long', 'tail', 'bun', 'curls', 'short'] as const) : of(['short', 'short', 'curls', 'tail'] as const)
-      put({ woman, size: woman ? HEROINE.size : HERO.size, style, long: style === 'long', beard: !woman && Math.random() < 0.4, skin: of(CLOTHES.skin), hair: of(HAIRS), shirt: of(CLOTHES.shirt), trousers: of(CLOTHES.trousers) })
+      const of = <T,>(l: T[]) => l[Math.floor(Math.random() * l.length)]
+      put(become(Math.floor(Math.random() * PERSONS.length)))
+      if (Math.random() < 0.5) put({ keep: Math.random() < 0.5 ? 'h' : 'th', shirt: of(CLOTHES.shirt), trousers: of(CLOTHES.trousers) })
       show()
     }
     $('begin').onclick = () => {
@@ -741,7 +744,7 @@ async function start() {
   }
 
   // ---- garage, food and album
-  type Row = { title: string; text: string; button?: string; /** Not the obvious choice. */ quiet?: boolean; off?: boolean; act?: () => void; colours?: number[]; now?: number; pick?: (c: number) => void; range?: { min: number; max: number; value: number; say: (n: number) => string }; choices?: { label: string; now: boolean; act: () => void }[] }
+  type Row = { title: string; text: string; button?: string; /** Not the obvious choice. */ quiet?: boolean; off?: boolean; act?: () => void; colours?: number[]; /** A first swatch with the natural colour, picked as -1. */ own?: number; faces?: number[]; now?: number; pick?: (c: number) => void; range?: { min: number; max: number; value: number; say: (n: number) => string }; choices?: { label: string; now: boolean; act: () => void }[] }
   let refresh = () => {}
   /** Writes rows with their buttons, colours and choices into a list. redo draws it again after a choice. */
   function list(to: HTMLElement, rows: Row[], redo: () => void) {
@@ -779,13 +782,28 @@ async function start() {
         }
         li.append(box)
       }
+      if (o.faces) {
+        const box = document.createElement('div')
+        box.className = 'faces'
+        for (const i of o.faces) {
+          const k = document.createElement('button')
+          k.style.backgroundImage = 'url(./people/faces.webp)'
+          k.style.backgroundPosition = `${((i % 14) / 13) * 100}% ${Math.floor(i / 14) * 100}%`
+          k.ariaLabel = `${tr('Person')} ${(i % 14) + 1}`
+          if (o.now === i) k.ariaCurrent = 'true'
+          k.onclick = () => { o.pick?.(i); redo() }
+          box.append(k)
+        }
+        li.append(box)
+      }
       if (o.colours) {
         const box = document.createElement('div')
         box.className = 'swatches'
-        for (const c of o.colours) {
+        for (const c of [...(o.own === undefined ? [] : [-1]), ...o.colours]) {
           const k = document.createElement('button')
-          k.style.background = `#${c.toString(16).padStart(6, '0')}`
-          k.ariaLabel = tr('Colour')
+          k.style.background = `#${(c < 0 ? o.own! : c).toString(16).padStart(6, '0')}`
+          k.ariaLabel = tr(c < 0 ? 'Natural colour' : 'Colour')
+          if (c < 0) k.className = 'own'
           k.disabled = !!o.off
           if (o.now === c) k.ariaCurrent = 'true'
           k.onclick = () => { o.pick?.(c); redo() }
@@ -1534,8 +1552,8 @@ async function start() {
     beacons.draw(begun ? marks : [], eye, now / 1000)
     const sway = player.y <= AFLOAT + 0.05 ? Math.sin(now / 500) * 0.05 : 0
     figures.length = 0
-    if (!driving && !seat) figures.push({ ...player, y: player.y + sway, simple: true })
-    if (driving?.bike) figures.push({ ...player, simple: true, ...bikes.seat(driving), y: driving.y, heading: driving.heading, pace: 0, down: 0, flat: 0, pose: bikes.pose(driving, driving.kind === KICK ? 0xf1efe8 : driving.colour) })
+    if (!driving && !seat) figures.push({ ...player, y: player.y + sway, me: true })
+    if (driving?.bike) figures.push({ ...player, me: true, ...bikes.seat(driving), y: driving.y, heading: driving.heading, pace: 0, down: 0, flat: 0, pose: bikes.pose(driving, driving.kind === KICK ? 0xf1efe8 : driving.colour) })
     if (!interiors.inside && !seat) figures.push(...bikes.riders(cars, eye))
     crowd.draw([...figures, ...(league ? league.people : queue), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...match.people, ...(penalties.on ? [penalties.keeper] : []), ...(interiors.inside?.people ?? []), ...police.units.flatMap(u => u.officer ?? []), ...(choosing ? walkers.list.filter(p => Math.hypot(p.x - eye.x, p.z - eye.z) > 6) : walkers.list), ...(seat || interiors.inside ? [] : [...terraces.people, ...riders.list])], eye)
     splash.update(dt)

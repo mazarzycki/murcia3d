@@ -99,6 +99,7 @@ h1{margin:0;font:400 1em/1 "Yeseva One",Georgia,serif;--t:clamp(46px,min(11vw,15
 #sleep{position:fixed;inset:0;display:grid;place-items:center;background:#0a1226;color:#fff;font:400 74px/1 "Yeseva One",Georgia,serif;font-variant-numeric:tabular-nums;opacity:0;pointer-events:none}
 :is(#rows,#herorows) li:has(.choices){flex-wrap:wrap}:is(#rows,#herorows) li:has(.choices) p{flex:1 0 100%}
 .choices{display:flex;gap:8px;width:100%}:is(#panel,#hero) .choices button{flex:1;padding:0 8px;background:#14264a14;color:var(--ink)}:is(#panel,#hero) .choices button[aria-current]{background:var(--cobalt);color:var(--glaze)}
+.faces{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;width:100%}:is(#panel,#hero) .faces button{min-width:0;min-height:0;width:100%;aspect-ratio:1;padding:0;border:2px solid #14264a33;background-color:#cfdbe4;background-size:1400% 200%;background-origin:border-box}:is(#panel,#hero) .faces button[aria-current]{border:3px solid var(--cobalt);box-shadow:0 0 0 2px var(--lemon)}:is(#rows,#herorows) li:has(.faces){flex-wrap:wrap}:is(#rows,#herorows) li:has(.faces) p{flex:1 0 100%}:is(#panel,#hero) .swatches button.own{position:relative}.swatches .own::after{content:"";position:absolute;inset:auto 5px 5px auto;width:9px;height:9px;border-radius:50%;background:#fff;border:2px solid var(--cobalt)}
 .swatches{display:flex;gap:8px;flex-wrap:wrap}:is(#panel,#hero) .swatches button{min-width:46px;padding:0;border:2px solid #14264a55}
 #text{padding:18px 20px 26px;font-size:16px;line-height:1.55;-webkit-user-select:text;user-select:text}
 #text *{-webkit-user-select:text;user-select:text}
@@ -124,7 +125,7 @@ h1{margin:0;font:400 1em/1 "Yeseva One",Georgia,serif;--t:clamp(46px,min(11vw,15
 #hero .card{position:absolute;right:max(12px,env(safe-area-inset-right));top:12px;bottom:12px;width:min(430px,48vw);display:flex;flex-direction:column;background:var(--glaze);color:var(--ink);border-radius:8px;overflow:hidden;cursor:auto}
 #hero h2{margin:0;padding:10px 18px;font:400 22px/1.2 "Yeseva One",Georgia,serif;background:var(--cobalt);color:var(--glaze)}
 #herorows{flex:1}#herorows li{padding:8px 0;gap:6px}#hero .choices{gap:6px;flex-wrap:wrap}:is(#panel,#hero) #herorows .choices button{min-width:0;min-height:44px;padding:0 10px;flex:1 0 auto}
-#hero .swatches{gap:6px}#hero .swatches button{min-height:44px;min-width:36px;width:44px;flex:0 1 44px}#hero .swatches{flex-wrap:nowrap;width:100%}:is(#panel,#hero) button.quiet{background:#14264a14}
+#hero .swatches{gap:5px}#hero .swatches button{min-height:44px;min-width:24px;width:44px;flex:0 1 44px}#hero .swatches{flex-wrap:nowrap;width:100%;min-width:0}:is(#panel,#hero) button.quiet{background:#14264a14}
 @media(orientation:landscape){#hero #herorows li:has(p){flex-wrap:nowrap}#hero #herorows li:has(p) p{flex:0 0 82px}}
 #hero footer{display:flex;gap:10px;padding:10px 18px 12px;border-top:1px solid #14264a22}
 #hero #begin{flex:1;min-height:52px;font-size:19px;font-weight:700}#hero #luck{background:#14264a14}

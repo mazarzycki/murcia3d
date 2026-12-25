@@ -4,7 +4,7 @@ import { WATER_Y } from './collision'
 import type { Folk } from './folk'
 
 export type Style = 'short' | 'long' | 'tail' | 'bun' | 'curls'
-export interface Look { shirt: number; trousers: number; skin: number; hair: number; long: boolean; size: number; /** Never a skirt or bag. */ plain?: boolean; woman?: boolean; /** Without it, `long` decides. */ style?: Style; beard?: boolean; /** The colour of the shirt matters. */ own?: boolean; /** Which of the real models, otherwise chance decides. */ model?: number }
+export interface Look { shirt: number; trousers: number; skin: number; hair: number; long: boolean; size: number; /** Never a skirt or bag. */ plain?: boolean; woman?: boolean; /** Without it, `long` decides. */ style?: Style; beard?: boolean; /** The colour of the shirt matters. */ own?: boolean; /** Which of the real models, otherwise chance decides. */ model?: number; /** What keeps the natural colour of the model: s(hirt), t(rousers), h(air). */ keep?: string }
 /** For people who do not walk. Heights and distances forward in metres, for a person of normal size. */
 export interface Pose {
   drop: number // how much lower the hips are than when standing
@@ -14,10 +14,10 @@ export interface Pose {
   roll?: number; helmet?: number; /** A helmet for motorcycles, round the whole head. */ full?: boolean; cup?: boolean
 }
 /** What is needed to draw someone. flat: 0 upright, 1 swimming. down: 0 standing, 1 lying on the ground. */
-export interface Figure { x: number; y: number; z: number; heading: number; pace: number; stride: number; flat: number; down: number; look: Look; wave?: number; pose?: Pose | null; /** Always drawn as a simple figure. */ simple?: boolean; /** Holds a lead: 1 left, -1 right. */ lead?: number }
+export interface Figure { x: number; y: number; z: number; heading: number; pace: number; stride: number; flat: number; down: number; look: Look; wave?: number; pose?: Pose | null; /** Always drawn as a simple figure. */ simple?: boolean; /** Holds a lead: 1 left, -1 right. */ lead?: number; /** This is you. */ me?: boolean }
 
 const SKIN = [0xf0c8a4, 0xe0ac84, 0xc98d64, 0x9a6544, 0x6b4430], HAIR = [0x1d1512, 0x3a2618, 0x6b4526, 0x9c7440, 0x8d8a86]
-const SHIRT = [0xf3efe4, 0xc44536, 0x2f5d8a, 0xe2a63b, 0x3f7a5a, 0x7a4f79, 0x2b2d33, 0xd98c8c, 0x8fb7c9, 0xb8bf6a], TROUSERS = [0x2f4a66, 0x24262b, 0x8a7458, 0x5b5f66, 0xc9bca0, 0x44523f]
+const SHIRT = [0xf3efe4, 0xc44536, 0x2f5d8a, 0xe2a63b, 0x3f7a5a, 0x6b5468, 0x2b2d33, 0xd98c8c, 0x8fb7c9, 0xb8bf6a], TROUSERS = [0x2f4a66, 0x24262b, 0x8a7458, 0x5b5f66, 0xc9bca0, 0x4a5046]
 export function randomLook(r: () => number): Look {
   const of = (l: number[]) => l[Math.floor(r() * l.length)]
   const l: Look = { shirt: of(SHIRT), trousers: of(TROUSERS), skin: of(SKIN), hair: of(HAIR), long: r() < 0.45, size: 0.92 + r() * 0.14 }, mix = Math.floor(l.size * 1e4)
@@ -29,9 +29,30 @@ export function randomLook(r: () => number): Look {
 }
 /** For the men's teams and their referees. */
 export const asMan = (l: Look): Look => ({ ...l, long: false, woman: false, style: l.style === 'curls' ? 'curls' : 'short' })
+/** The real models in their order (folk/cast.txt): how the simple figure should look until they arrive, and what can be dyed. */
+export const PERSONS: { style: Style; skin: number; hair: number; dye: string; beard?: boolean }[] = ([
+  ['tail', 0, 0xd6b069, 'sth'], ['tail', 0, 0x3a2618, 'sh'], ['long', 1, 0x241812, 'th'], ['short', 0, 0x241812, 'th'], ['long', 1, 0xe9e4da, ''], ['long', 0, 0x3a2618, 'sth'], ['bun', 0, 0x6b4526, 'th'],
+  ['tail', 0, 0x3a2618, 'h'], ['short', 0, 0xd6b069, 'th'], ['short', 0, 0x6b4526, 'th'], ['bun', 0, 0xd6b069, 'sth'], ['curls', 2, 0x241812, 'h'], ['short', 3, 0x241812, 'h'], ['short', 0, 0x241812, 'th'],
+  ['short', 0, 0x3a2618, 'sh'], ['short', 1, 0x241812, 'sth'], ['short', 0, 0x8d8a86, 'th'], ['curls', 3, 0x241812, 'th', true], ['short', 1, 0x8d8a86, 'th', true], ['curls', 1, 0x6b4526, 'sth'], ['short', 1, 0x3a2618, 'sth'],
+  ['short', 0, 0x6b4526, 'sth'], ['short', 4, 0x241812, 't'], ['short', 1, 0x3a2618, 't'], ['short', 0, 0x6b4526, 'st'], ['short', 0, 0x9c7440, 'sth'], ['short', 3, 0x241812, 't', true], ['short', 0, 0x241812, 'h'],
+] as [Style, number, number, string, boolean?][]).map(([style, skin, hair, dye, beard]) => ({ style, skin: [0xf0c8a4, 0xe0ac84, 0xc98d64, 0x9a6544, 0x6b4430][skin], hair, dye, beard }))
+export const WOMEN = 14 // the first ones in the list
+/** Who looks most like a character from before the real models: the same skin first, then beard, hair and clothes that take your colours. */
+export function likeness(l: Look) {
+  const far = (a: number, b: number) => Math.hypot((a >> 16) - (b >> 16), ((a >> 8) & 255) - ((b >> 8) & 255), (a & 255) - (b & 255)), style = l.style ?? (l.long ? 'long' : 'short')
+  let best = 0, score = 1e9
+  PERSONS.forEach((p, i) => {
+    if (i < WOMEN !== !!l.woman) return
+    const s = far(p.skin, l.skin) * 0.9 + (p.style === style ? 0 : style === 'bun' && p.style === 'tail' ? 12 : 32) + (!!p.beard === !!l.beard ? 0 : 34) + (p.dye.includes('h') ? 0 : far(p.hair, l.hair) * 0.4) + (p.dye.includes('s') ? 0 : 26) + (p.dye.includes('t') ? 0 : 12)
+    if (s < score) { score = s; best = i }
+  })
+  return best
+}
+/** What changes when you become somebody else: their hair, their clothes. */
+export const become = (i: number): Partial<Look> => ({ model: i, keep: 'sth', woman: i < WOMEN, size: i < WOMEN ? 0.96 : 1, style: PERSONS[i].style, long: PERSONS[i].style === 'long', beard: !!PERSONS[i].beard, skin: PERSONS[i].skin, hair: PERSONS[i].hair })
 /** Two ways to begin. Everything about them can be changed. */
-export const HEROINE: Look = { shirt: 0x7a4f79, trousers: 0x24262b, skin: 0xd9a077, hair: 0x3a2618, long: true, size: 0.96, plain: true, woman: true, style: 'tail' }
-export const HERO: Look = { shirt: 0xf3efe4, trousers: 0x2f4a66, skin: 0xd9a077, hair: 0x241812, long: false, size: 1, plain: true }
+export const HEROINE: Look = { shirt: 0x7a4f79, trousers: 0x24262b, skin: 0xd9a077, hair: 0x3a2618, long: true, size: 0.96, plain: true, woman: true, style: 'tail', model: 0, keep: '' }
+export const HERO: Look = { shirt: 0xf3efe4, trousers: 0x2f4a66, skin: 0xd9a077, hair: 0x3a2618, long: false, size: 1, plain: true, model: 20, keep: '' }
 /** What hangs in your wardrobe. */
 export const CLOTHES = { shirt: [0xf3efe4, 0xc8232c, 0x2f5d8a, 0xe2a63b, 0x3f7a5a, 0x7a4f79, 0x2b2d33, 0x8fb7c9], trousers: [0x2f4a66, 0x24262b, 0x8a7458, 0x5b5f66, 0xc9bca0, 0x44523f], skin: [0xf0c8a4, 0xd9a077, 0xc98d64, 0x9a6544, 0x6b4430] }
 export const STYLES: Style[] = ['short', 'curls', 'long', 'tail', 'bun']

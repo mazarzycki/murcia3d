@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { MeshoptEncoder } from 'meshoptimizer'
 await MeshoptEncoder.ready
-const WORK = process.argv[2], OUT = WORK + '/out/', names = readFileSync(new URL('./cast.txt', import.meta.url), 'utf8').trim().split('\n').map(a => a.split('/')[1]), mean = JSON.parse(readFileSync(WORK + '/mean.json')), clips = JSON.parse(readFileSync(WORK + '/clips.json'))
+const WORK = process.argv[2], OUT = WORK + '/out/', names = readFileSync(new URL('./cast.txt', import.meta.url), 'utf8').trim().split('\n').map(a => a.split('/')[1]), dyes = JSON.parse(readFileSync(WORK + '/dyes.json')), clips = JSON.parse(readFileSync(WORK + '/clips.json'))
 const parts = [], head = { people: [], clips: {} }; let at = 0
 const put = b => { const o = at; parts.push(b); at += b.length; return o }
 /** Whole numbers from 0 to 65535, as steps, low bytes first and then high bytes. */
@@ -26,7 +26,9 @@ for (const name of names) {
     const ws = [0, 1, 2, 3].map(k => Math.round(d.bw[from * 4 + k] * 255)); ws[0] += 255 - ws.reduce((a, b) => a + b, 0)
     for (let k = 0; k < 4; k++) { bi[to * 4 + k] = ws[k] ? d.bi[from * 4 + k] : 0; bw[to * 4 + k] = ws[k] }
   })
-  const o = { woman: d.woman, verts: count, lo: lo.map(x => +x.toFixed(4)), size: hi.map((x, k) => +(x - lo[k]).toFixed(4)), mean: mean[name].mean, lods: d.lods.map(l => l.ix.length), step: d.local.map(l => l.t.map(x => +x.toFixed(5))), bind: d.world.map(w => [...w.t, ...w.q].map(x => +x.toFixed(5))) }
+  const o = { woman: d.woman, verts: count, lo: lo.map(x => +x.toFixed(4)), size: hi.map((x, k) => +(x - lo[k]).toFixed(4)), shirt: dyes[name].shirt, trousers: dyes[name].trousers, hair: dyes[name].hair, lods: d.lods.map(l => l.ix.length), step: d.local.map(l => l.t.map(x => +x.toFixed(5))), bind: d.world.map(w => [...w.t, ...w.q].map(x => +x.toFixed(5))) }
+  const legs = new Array(count).fill(0); for (const v of dyes[name].legs) if (remap[v] !== 0xffffffff) legs[remap[v]] = 1
+  o.legs = put(small(legs))
   o.pos = [0, 1, 2].map(k => put(steps(every(pos, 3, k, x => Math.round(((x - lo[k]) / (hi[k] - lo[k])) * 65535)))))
   o.uv = [0, 1].map(k => put(steps(every(uv, 2, k)))); o.oct = [0, 1].map(k => put(small(every(oct, 2, k)))); o.bi = [0, 1, 2, 3].map(k => put(small(every(bi, 4, k)))); o.bw = [0, 1, 2, 3].map(k => put(small(every(bw, 4, k)))); o.ix = put(steps([...flat]))
   head.people.push(o)

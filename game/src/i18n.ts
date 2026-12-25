@@ -72,6 +72,7 @@ const ES: Record<string, string> = {
   'Your vehicles': 'Tus vehículos', '{}% damaged': '{} % dañado', 'In good shape': 'En buen estado', 'You have no car of your own yet': 'Todavía no tienes coche propio', 'Garages sell them. Look for the blue lights on the map.': 'Los venden en los talleres. Busca las luces azules en el mapa.',
   // the way north
   'Tram stop': 'Parada de tranvía', 'Take the tram': 'Coger el tranvía', 'Tram: {}': 'Tranvía: {}', 'Have a nice day!': '¡Que tengas un buen día!', '{}, {} minutes': '{}, {} minutos', 'Loading this part of the city…': 'Cargando esta parte de la ciudad…',
+  'Person': 'Persona', 'Natural colour': 'Color natural', 'Your hair looks perfect': 'Tienes el pelo perfecto', 'It keeps its own colour.': 'Conserva su propio color.',
   'Test version': 'Versión de prueba', 'Realistic people': 'Gente realista', 'They are in the streets': 'Ya están en las calles', 'Still loading': 'Aún se están cargando', 'Could not be loaded': 'No se han podido cargar',
   'The ticket office is at the main entrance, at the red light. The purple line shows the way.': 'La taquilla está en la puerta principal, en la luz roja. La línea morada te lleva.', 'Test version: new things are tried here first. Your normal game stays as it is.': 'Versión de prueba: aquí se prueban primero las novedades. Tu partida normal no cambia.',
   // Nueva Condomina
