@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
 import { ShapeUtils, Vector2 } from 'three'
 import { expect, test } from 'vitest'
 import { seeded, type City } from '../src/city'
@@ -11,7 +12,7 @@ import { addArena, toArena, fromArena, arenaHeading, door as arenaDoor, lettered
 import { FIELD, GUESTS, League } from '../src/league'
 import { Clutter } from '../src/clutter'
 import { Grass } from '../src/grass'
-import { asMan, randomLook, reach, STYLES } from '../src/people'
+import { asMan, become, likeness, PERSONS, randomLook, reach, STYLES, WOMEN } from '../src/people'
 import { Dogs } from '../src/dogs'
 import { KICK, MOTORCYCLE, SCOOTER } from '../src/bikes'
 import { Riders } from '../src/riders'
@@ -38,6 +39,7 @@ import { steerTo, Traffic } from '../src/traffic'
 import { STATS, Vehicle } from '../src/vehicle'
 import { Wallet } from '../src/wallet'
 import { packed } from '../src/wear'
+import { Body, JOINTS, unpack } from '../src/folk'
 
 const square = (x: number, z: number, s: number) => [x, z, x + s, z, x + s, z + s, x, z + s]
 const city = (buildings: City['buildings'] = []): City => ({
@@ -821,4 +823,46 @@ test('engines glide from one recording to the next, and no sound runs into anoth
   for (const list of [Object.values(LOOPS).map(l => [l.at, l.long]), Object.values(HITS).flat()]) {
     for (let i = 1; i < list.length; i++) expect(list[i][0]).toBeGreaterThan(list[i - 1][0] + list[i - 1][1])
   }
+})
+
+test('the real people arrive whole, stand on the ground, and their hands reach what they hold', () => {
+  const at = new URL('../public/people/', import.meta.url), lib = unpack(gunzipSync(readFileSync(new URL('people.bin', at)))), b = new Body()
+  expect(readdirSync(at).filter(f => /^\d+\.webp$/.test(f)).length).toBe(lib.people.length)
+  expect(readdirSync(at).reduce((s, f) => s + statSync(new URL(f, at)).size, 0)).toBeLessThan(8e6)
+  for (const m of lib.people) {
+    const g = m.woman ? 'f.' : 'm.', tall = Math.max(...m.pos.filter((_, i) => i % 3 === 1))
+    expect(tall).toBeGreaterThan(1.6)
+    expect(tall).toBeLessThan(1.95)
+    expect(m.ix.length).toBe(m.lods.reduce((a, c) => a + c, 0))
+    expect(Math.max(...m.ix)).toBeLessThan(m.verts)
+    for (let i = 0; i < m.verts; i += 97) expect(m.bw[i * 4] + m.bw[i * 4 + 1] + m.bw[i * 4 + 2] + m.bw[i * 4 + 3]).toBe(255)
+    for (const name of ['idle', 'walk', 'run', 'text', 'talk', 'brisk', 'jog', 'sprint']) { // some foot is always near the ground, and none far below it
+      const c = lib.clips[g + name]
+      let low = 9
+      for (let k = 0; k < 12; k++) { b.sample(m, c, k / 12); b.chain(m); low = Math.min(low, ...[16, 17, 20, 21].map(j => b.wp[j * 3 + 1] - m.bind[j * 7 + 1])) }
+      expect(Math.abs(low)).toBeLessThan(0.03)
+    }
+    expect(lib.clips[g + 'walk'].dist).toBeGreaterThan(1)
+    b.sample(m, lib.clips[g + 'idle'], 0.3); b.chain(m)
+    b.bend(m, 11, -0.2, 1.05, 0.28, -0.5, -0.7, -0.5)
+    expect(Math.hypot(b.wp[39] + 0.2, b.wp[40] - 1.05, b.wp[41] - 0.28)).toBeLessThan(0.01)
+    for (const [k, c] of [[11, 12], [12, 13]]) expect(Math.hypot(b.wp[c * 3] - b.wp[k * 3], b.wp[c * 3 + 1] - b.wp[k * 3 + 1], b.wp[c * 3 + 2] - b.wp[k * 3 + 2])).toBeCloseTo(Math.hypot(m.step[c * 3], m.step[c * 3 + 1], m.step[c * 3 + 2]), 3) // arms keep their length
+    const out = new Float32Array(JOINTS * 12)
+    b.write(m, out, 0)
+    expect(out.every(Number.isFinite)).toBe(true)
+  }
+}, 60000)
+test('you can be any of the real people, and an old character becomes someone alike', () => {
+  const lib = unpack(gunzipSync(readFileSync(new URL('../public/people/people.bin', import.meta.url))))
+  expect(PERSONS.length).toBe(lib.people.length)
+  PERSONS.forEach((p, i) => { // only what the pictures allow can get another colour
+    expect([i, i < WOMEN]).toEqual([i, lib.people[i].woman])
+    expect([i, [...'sth'].filter((_, k) => lib.people[i].own[k]).join('')]).toEqual([i, [...'sth'].filter(c => p.dye.includes(c)).join('')])
+    expect(become(i)).toMatchObject({ model: i, woman: i < WOMEN, keep: 'sth' })
+  })
+  const r = seeded(4)
+  for (let i = 0; i < 200; i++) { const l = randomLook(r), m = likeness(l); expect([m < WOMEN, m >= 0 && m < PERSONS.length]).toEqual([!!l.woman, true]) }
+  const light = likeness({ shirt: 0, trousers: 0, skin: 0xf0c8a8, hair: 0xd8b060, long: false, size: 1 }), dark = likeness({ shirt: 0, trousers: 0, skin: 0x5a3a28, hair: 0x181010, long: false, size: 1 })
+  const lum = (c: number) => (c >> 16) + ((c >> 8) & 255) + (c & 255)
+  expect(lum(PERSONS[light].skin)).toBeGreaterThan(lum(PERSONS[dark].skin))
 })

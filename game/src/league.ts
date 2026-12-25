@@ -60,9 +60,9 @@ export class League {
     const kit = (c: Club, gk: boolean): Look => ({ ...asMan(randomLook(rnd)), plain: true, shirt: gk ? c.keeper : c.shirt, trousers: c.shorts, size: 0.99 + rnd() * 0.08 })
     for (const team of [0, 1] as const) SHAPE[team].forEach(([hx, hz], i) => {
       const s = team ? -1 : 1
-      this.men.push({ p: new Person(kit(team ? guest : HOME, i === 0)), team, gk: i === 0, hx, hz, x: s * (i * 2 - 11), z: -7 - team * 3, vx: 0, vz: 0, think: rnd() * 0.2, busy: 0, hold: 0 })
+      this.men.push({ p: new Person(kit(team ? guest : HOME, i === 0), true), team, gk: i === 0, hx, hz, x: s * (i * 2 - 11), z: -7 - team * 3, vx: 0, vz: 0, think: rnd() * 0.2, busy: 0, hold: 0 })
     })
-    for (let i = 0; i < 3; i++) this.officials.push(new Person({ ...asMan(randomLook(rnd)), plain: true, shirt: 0x22252b, trousers: 0x22252b, size: 1 }))
+    for (let i = 0; i < 3; i++) this.officials.push(new Person({ ...asMan(randomLook(rnd)), plain: true, shirt: 0x22252b, trousers: 0x22252b, size: 1 }, true))
     // Before the match both teams stand in a row in front of Tribuna Preferente.
     this.men.forEach((m, i) => { m.x = (m.team ? 1 : -1) * (2 + (i % 11) * 1.15); m.z = -FIELD.z + 7 })
     this.show(0)

@@ -145,7 +145,8 @@ murcia-open-world/
     │   ├── wallet.ts             Money, own cars and album, saved
     │   ├── murcia.ts             Postcards, dishes, bars and garages
     │   ├── street.ts             Bus stops, benches, festive lights, light columns
-    │   ├── people.ts             Body shapes and movement
+    │   ├── people.ts             Simple figures: you, footballers and swimmers
+    │   ├── folk.ts               Real people: joints, movements, drawing
     │   ├── pedestrians.ts        Where people walk, getting out of the way
     │   ├── shapes.ts             Helpers for joining and copying shapes
     │   └── style.css
@@ -236,11 +237,12 @@ This is not legal advice.
 - Facts about real places need a source in `FACTS.md`.
 - `wind.ts` holds one breeze for grass and trees. Trees bend a little and every twig trembles, all in the vertex shader. With "reduce motion" on the phone there is no wind.
 - `grass.ts` draws tufts around the camera (10,000 at most on High, 16,000 on Ultra, none on Low) in one draw call: green in parks, dry in fields, never on football pitches. Tufts are found cell by cell while you move; they shrink with the distance and bend away from feet and wheels.
-- Your character: `HERO` and `HEROINE` in `people.ts` are the two beginnings. The screen appears only when nothing is saved yet (`newcomer`). `figure` in `main.ts` lists the choices, for this screen and for the wardrobe at home. Spanish texts must not say whether the player is a man or a woman.
+- Your character: `HERO` and `HEROINE` in `people.ts` are the two beginnings. The screen appears only when nothing is saved yet (`newcomer`). `figure` in `main.ts` lists the choices, for this screen and for the wardrobe at home: one of the 28 real people (`PERSONS`, portraits in `public/people/faces.webp`), and colours for shirt, trousers and hair where the pictures allow it. `Look.keep` holds what has its natural colour ('s', 't', 'h'). Characters saved before the real people get someone alike (`likeness`). Spanish texts must not say whether the player is a man or a woman.
 - New game: `Wallet.erase` writes an empty wallet, the place is removed and the page loads again. Settings stay.
 - `terraces.ts` puts people on the chairs and benches of `clutter.ts`. `busyAt` says how full it is at each hour; at night the chairs are empty. At most 60 guests near you exist (84 on Ultra, 16 on Low). They run from a car and come back. Nobody appears or leaves within 30 m of you, unless the clock jumps.
 - `dogs.ts`: every eighth walker has a dog on a lead. Dogs sniff, sit down when the owner stops, look at you, and never step into the road alone.
 - `riders.ts`: bicycles and electric scooters on the same streets as the cars. They keep right, stop at red lights, give way and ring a bell. A car follows them at a distance (`clearSpeed` in `traffic.ts`) and passes when there is room. After 4 seconds behind an obstacle a cyclist rides round it. A car driven by you can knock them down, like people on foot.
+- Real people: `folk.ts` draws 28 Rocketbox models. Every person in sight gets a pose of 22 joints on the processor (`Body`: a moment of a clip, then hands and feet are put where they belong), the graphics chip bends the skin (`bones` is a picture with three points for each joint). Three levels of detail, one draw call per model and level. `Life` keeps what belongs to one person: model, colours, phase of the walk. `Figure.me` is the player: nobody else looks the same, and speed chooses between five gaits (`GEARS`). `Figure.simple` keeps somebody a simple figure. Until the models have arrived, everybody is.
 - Poses: `Figure.pose` in `people.ts` gives the points for hands and feet, `reach` finds the angles of elbows and knees.
 - `lens` in `shapes.ts` leaves out people, dogs and cyclists the camera cannot see, except within 26 m, because of their shadows. This saves more than the new life costs.
 - Traffic, second version (`traffic.ts`):

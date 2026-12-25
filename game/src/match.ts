@@ -32,7 +32,7 @@ export class Match {
     for (const team of [0, 1] as const) PLACES.forEach(([x, z], i) => {
       const look = { ...asMan(randomLook(rnd)), shirt: i === 0 ? (team ? 0x2b2d33 : 0xe0a526) : team ? 0xf1efe8 : 0xa3242b, trousers: team ? 0x2f4a66 : 0xe9e4da, hair: rnd() < 0.6 ? 0x9a9894 : 0x3a2618 } // veterans
       const s = team ? -1 : 1
-      this.players.push({ p: new Person(look), team, hx: x * s, hz: z * s, x: x * s, z: z * s })
+      this.players.push({ p: new Person(look, true), team, hx: x * s, hz: z * s, x: x * s, z: z * s })
     })
   }
   /** Seats taken. */
@@ -137,7 +137,7 @@ export class Match {
       if (way && way.length > 1 && (home || hidden(way[0].x, way[0].z) || Math.hypot(way[0].x - me.x, way[0].z - me.z) > 90)) {
         const o = (this.rnd() - 0.5) * 0.7, path = [...way.map(p => ({ x: p.x + o, z: p.z + o })), gate, inside]
         if (home) path.reverse()
-        const p = new Person({ ...randomLook(this.rnd), shirt: this.rnd() < 0.8 ? 0xb3262b : 0xf1ece2 })
+        const p = new Person({ ...randomLook(this.rnd), shirt: this.rnd() < 0.8 ? 0xb3262b : 0xf1ece2, own: true })
         Object.assign(p, path[0], { wish: 1.35 + this.rnd() * 0.5 })
         this.fans.push({ p, path, i: 1 })
       }
