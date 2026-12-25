@@ -34,7 +34,7 @@ import { addArena, ARENA, Arena, arenaHeading, door as arenaDoor, fromArena, toA
 import { GUESTS, HOME as MURCIA, type Kept, League } from './league'
 import { addStadium, gate, headingOf, NAME as GROUND, PITCH, Stadium, toLocal, toWorld } from './stadium'
 import { MISSIONS, Story } from './story'
-import { euro, Wallet } from './wallet'
+import { FIRST_MONEY, euro, Wallet } from './wallet'
 import { keepOut, Pedestrians, Person } from './pedestrians'
 import { CLOTHES, Crowd, HAIRS, HERO, HEROINE, randomLook, STYLES, type Look } from './people'
 import { Grass } from './grass'
@@ -219,7 +219,7 @@ async function start() {
   let erased = false
   $('again').onclick = () => page('Start again from zero?', () => [
     { title: 'Keep this game', text: 'Nothing changes.', button: 'Keep', act: closePanel },
-    { title: 'New game', text: `You lose your money (${euro(wallet.p.money)}), your cars, ${wallet.p.cards.length} of ${postcards.length} postcards, your medals and the story. Your settings stay. This cannot be undone.`, button: 'Start again', quiet: true, act: () => {
+    { title: 'New game', text: `Your money goes back to ${euro(FIRST_MONEY)}. You lose your cars, postcards, medals and the story. Your settings stay. This cannot be undone.`, button: 'Start again', quiet: true, act: () => {
       count('New game')
       erased = true
       wallet.erase()
