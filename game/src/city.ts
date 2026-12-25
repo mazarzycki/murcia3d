@@ -1,6 +1,8 @@
 /** Shape of world/city.json, written by mapbuilder/build_city.py. */
 export type Ring = number[] // x, z, x, z...
 export interface Place { n: string; x: number; z: number; k: number; shop?: boolean }
+/** s = style, -1 is plain stone. e = walls: -1 street, 0 open, else covered up to that height. shops = what assignShops found, one list per wall. */
+export interface Building { h: number; s: number; r: Ring[]; e: number[]; shops?: (number[] | null)[] }
 export interface City {
   formatVersion: 6
   name: string
@@ -11,7 +13,7 @@ export interface City {
   motorway: number[][]
   tram: number[][]
   spawn: [number, number, number] // x, z, heading
-  buildings: { h: number; s: number; r: Ring[]; e: number[] }[] // s = style, -1 is plain stone. e = walls: -1 street, 0 open, else covered up to that height
+  buildings: Building[]
   surfaces: { k: 'road' | 'path' | 'park' | 'pave' | 'water' | 'lot' | 'tram' | 'field' | 'slab' | 'pool'; r: Ring[] }[]
   river: Ring[] // whole river, also below bridges
   deck: Ring[]

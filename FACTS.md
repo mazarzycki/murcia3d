@@ -1,0 +1,31 @@
+# Facts in the game and where they come from
+
+All facts about real places were checked on 25 December 2026. Change a text in `game/src/murcia.ts` or `game/src/interiors.ts` only together with this list.
+
+| Place | What the game says | Sources |
+| --- | --- | --- |
+| Cathedral | Tower about 93 m, 98 m with the weather vane; known as the second tallest cathedral tower in Spain | [City brochure: 98 m](https://www.turismoregiondemurcia.es/catalogos/OTMURCIA43953251poliptico_nuevo_murcia_barroca_esp-web-b.pdf), [Barceló guide: 93 and 98 m](https://www.barcelo.com/guia-turismo/es/espana/murcia/que-ver/catedral-de-murcia/). Other sources say 90 and 95 m, so the game says "about". |
+| Cathedral, inside | Work began in 1394; mainly Gothic, with Renaissance and Baroque parts | [spain.info](https://www.spain.info/en/places-of-interest/cathedral-murcia/) |
+| Real Casino | Founded in 1847 | [The club itself](https://realcasinomurcia.com/en) |
+| Real Casino, patio | More than 20,000 sheets of gold leaf; inspired by the Alhambra | [Urbipedia](https://www.urbipedia.org/hoja/Casino_de_Murcia), [Barceló guide](https://www.barcelo.com/guia-turismo/es/?p=623100). One guide says more than 35,000. |
+| Teatro Romea | Opened in 1862, fires in 1877 and 1899 | [The theatre itself](https://teatroromea.es/historia.aspx) |
+| Teatro Romea, legend | One seat stays empty | [Murcia Today](https://murciatoday.com/teatro-romea-in-murcia-restores-seat-which-is-never-occupied-due-to-the-curse-of-the-friar_1571020-a.html) |
+| Puente Viejo | Finished in 1742, oldest bridge of the city, named after the Virgin in its niche | [Wikipedia](https://en.wikipedia.org/wiki/Puente_de_los_Peligros) |
+| Puente Nuevo | Iron bridge finished in 1903, second oldest of the city | [Urbipedia](https://www.urbipedia.org/hoja/Puente_Nuevo_(Murcia)) |
+| Mercado de Verónicas | By Pedro Cerdán, 1916; vegetables, meat and fish | [Mercasa](https://www.mercasa.es/wp-content/uploads/2024/01/14_mercado_de_veronicas_Murcia.pdf) |
+| Palacio Almudí | Former grain store; the hall of columns holds exhibitions | [Murcia Today](https://murciatoday.com/palacio-almudí-murcia_5691-a.html) |
+| Plaza de las Flores | Butchers since the Middle Ages, then flower sellers, now tapas | [City brochure](https://www.turismoregiondemurcia.es/catalogos/OTMURCIA22083251POR%20LAS%20PLAZAS%20DE%20MURCIA_compressed.pdf), [Barceló guide](https://www.barcelo.com/guia-turismo/es/espana/murcia/que-ver/la-plaza-de-las-flores/) |
+| Jardín de Floridablanca | Thought to be one of the first public gardens in Spain; named after José Moñino | [City brochure](https://www.turismoregiondemurcia.es/catalogos/OTMURCIA33708291JARDINES%20DE%20MURCIA.pdf) |
+| Santa Clara la Real | Convent since 1365, on the 13th-century Alcázar Seguir | [Museum guide](https://www.museosregiondemurcia.es/documents/2624878/26965508/Guía+Didáctica+Sta+Clara.pdf/d33f2eae-22fb-4d8b-a973-f592d832378b), [Murcia Today](https://murciatoday.com/the-museum-and-cultural-centre-of-las-claras-in-the-city-of-murcia_1003762-a.html) |
+| Molinos del Río | Old watermills beside Puente Viejo, now a museum | [University of Murcia](https://revistas.um.es/imafronte/article/view/200881) |
+| Museo Ramón Gaya | Gaya was born in Murcia in 1910 | [IVAM](https://ivam.es/en/author/ramón-gaya/3c00fd1f-26eb-44b9-95c3-e833948f93b0) |
+| Palacio Episcopal | 18th century, opposite the Cathedral | [Tourism of the Region](https://www.turismoregiondemurcia.es/webs/murciaturistica/documentos/1/IYADOC32392024.pdf) |
+| La Condomina | Real Murcia played here from 1924 to 2006; today UCAM Murcia does | [Real Murcia](https://www.realmurcia.es/el-estadio-la-condomina-cumple-100-anos-de-historia/), [Wikipedia, UCAM Murcia](https://es.wikipedia.org/wiki/Universidad_Cat%C3%B3lica_de_Murcia_Club_de_F%C3%BAtbol) |
+| Nueva Condomina | Opened on 11 October 2006, 32,024 seats, today Estadio Enrique Roca | [Wikipedia](https://es.wikipedia.org/wiki/Estadio_Enrique_Roca_de_Murcia), [murcia.news](https://murcia.news/real-murcia/) |
+| Plaza Circular | Called La Redonda; inaugurated on 14 April 1970; red letters since the renovation of 2021 | [Wikipedia](https://es.wikipedia.org/wiki/Plaza_Circular_(Murcia)), [Murcia Plaza](https://murciaplaza.com/asi-queda-la-redonda-el-epicentro-de-murcia-tras-las-remodelacion) |
+| Muralla de Santa Eulalia | Piece of the medieval wall with a gate, visitor centre | [City leaflet](https://murciatoday.com/town-page/murcia-city/sites/default/files/Muralla%20Ing.pdf) |
+| Dishes | Marinera with anchovy, marinero with boquerón; the others | [Escapada Rural](https://www.escapadarural.com/blog/marineras-marineros-y-bicicletas-las-tapas-esenciales-de-murcia/), [spain.info](https://www.spain.info/es/top/que-comer-en-region-de-murcia/) |
+
+Removed: "the red letters are three metres tall". The town hall announced three metres [before they were built](https://web.murcia.es/noticia/la-plaza-circular-se-convertira-en-uno-de-los-hitos-de-entrada-murcia), but no source confirms the real size.
+
+Invented on purpose: the story and its people, the matches and guest teams, all shop names, and the simplified interiors.

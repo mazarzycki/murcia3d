@@ -21,6 +21,12 @@ export class Lights {
   readonly spots: [number, number, number, number][] = []
   private pools: THREE.MeshBasicMaterial
   private bulbs: THREE.MeshBasicMaterial
+  /** The glow in the air around each lamp, always turned to the camera. */
+  private halo = new THREE.ShaderMaterial({
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, uniforms: { on: { value: 0 } },
+    vertexShader: 'varying vec2 at; varying float far; void main(){ at = position.xy * 2.0; vec4 p = viewMatrix * instanceMatrix * vec4(0.0, 4.56, 0.0, 1.0); far = -p.z; p.xy += position.xy * 3.4; p.z += 0.35; gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'uniform float on; varying vec2 at; varying float far; void main(){ float d = length(at); if (d > 1.0) discard; float a = pow(1.0 - d, 2.6) * 0.42 + exp(-d * d * 60.0) * 0.35; gl_FragColor = vec4(vec3(1.0, 0.76, 0.42) * a * on * (1.0 - smoothstep(180.0, 420.0, far)), 1.0); }',
+  })
   private pool = new THREE.Group()
   private front: Copies
   private back: Copies
@@ -85,6 +91,8 @@ export class Lights {
       make(post, mat, scene).castShadow = true
       make(bulb, this.bulbs, scene)
       make(iris, this.pools, this.pool, true).renderOrder = 1
+      const halo = make(new THREE.PlaneGeometry(1, 1), this.halo, this.pool)
+      halo.renderOrder = 3
     }
     scene.add(this.pool)
     for (const [x, z] of spots) world.addPost(x, z, 0.1)
@@ -108,7 +116,8 @@ export class Lights {
   draw(night: number, cars: Vehicle[], own: Vehicle | null, eye: THREE.Vector3, lens: (c: Vehicle) => [number, number, number]) {
     const on = Math.max(0, Math.min(1, (night - 0.3) * 2.5))
     this.pool.visible = on > 0
-    this.pools.opacity = on * 0.62
+    this.pools.opacity = on * 0.78
+    this.halo.uniforms.on.value = on
     this.beam.opacity = on * 0.5
     this.bulbs.color.set('#dfe6e2').lerp(new THREE.Color('#ffd58c'), on)
     const all = [this.front, this.back, this.beams], m = new THREE.Matrix4(), l = new THREE.Matrix4()

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { City, Ring } from './city'
 import { WATER_Y } from './collision'
 import { hipRoof } from './roofs'
+import { FRONTS } from './shopList'
 import { L } from './textures'
 
 /** Builds the 3D shapes for one square piece of the city. Runs in a worker, so it must not touch the page. */
@@ -22,7 +23,7 @@ export interface Arrays { pos: Float32Array; nor: Int8Array; col: Float32Array; 
 export interface Many { x: number; z: number; m: Float32Array; c: Float32Array | null }
 /** buildings and streets can be reached, far and rest are only looked at. around: streets of the neighbours, for the kerbs. */
 export interface ChunkData { key: string; buildings: City['buildings']; far: City['buildings']; streets: Ring[][]; around: Ring[][]; ground: City['surfaces']; roads: City['roads']; area: Ring; bays: number[]; x: number; z: number }
-export interface Chunk { key: string; body: Arrays | null; water: Arrays | null; lines: Arrays | null; shade: { pos: Float32Array; col: Float32Array } | null; balconies: Many[]; awnings: Many[]; tops: Many[] }
+export interface Chunk { key: string; body: Arrays | null; water: Arrays | null; lines: Arrays | null; shade: { pos: Float32Array; col: Float32Array } | null; spill: { pos: Float32Array; sur: Float32Array } | null; balconies: Many[]; awnings: Many[]; tops: Many[] }
 
 export class Batch {
   pos: number[] = []
@@ -41,12 +42,12 @@ export class Batch {
     this.idx.push(i, i + 1, i + 2, i, i + 2, i + 3)
     if (both) this.idx.push(i, i + 2, i + 1, i, i + 3, i + 2)
   }
-  wall(ax: number, az: number, bx: number, bz: number, y0: number, y1: number, c: THREE.Color, layer: number, u: number, v: number, dim = 1) {
+  wall(ax: number, az: number, bx: number, bz: number, y0: number, y1: number, c: THREE.Color, layer: number, u: number, v: number, dim = 1, u0 = 0) {
     const len = Math.hypot(bx - ax, bz - az)
     if (len < 0.05 || y1 - y0 < 0.05) return
     const nx = -(bz - az) / len, nz = (bx - ax) / len, n = this.count
-    this.vert(ax, y0, az, nx, 0, nz, c, 0, 0, layer, dim); this.vert(bx, y0, bz, nx, 0, nz, c, u, 0, layer, dim)
-    this.vert(bx, y1, bz, nx, 0, nz, c, u, v, layer); this.vert(ax, y1, az, nx, 0, nz, c, 0, v, layer)
+    this.vert(ax, y0, az, nx, 0, nz, c, u0, 0, layer, dim); this.vert(bx, y0, bz, nx, 0, nz, c, u0 + u, 0, layer, dim)
+    this.vert(bx, y1, bz, nx, 0, nz, c, u0 + u, v, layer); this.vert(ax, y1, az, nx, 0, nz, c, u0, v, layer)
     this.idx.push(n, n + 1, n + 2, n, n + 2, n + 3)
   }
   flat(rings: Ring[], y: number, c: THREE.Color, layer: number, down = false) {
@@ -130,6 +131,7 @@ function onEdge(area: Ring, x: number, z: number) {
 export function buildChunk(o: ChunkData): Chunk {
   const t = new Batch(), tint = new THREE.Color(), turn = new THREE.Quaternion(), upAxis = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4()
   type Pile = Map<string, { m: number[]; c: number[] }>
+  const spill: number[] = [], spilled: number[] = [] // light from shop windows on the pavement
   const balconies: Pile = new Map(), awnings: Pile = new Map(), tops = Array.from({ length: 5 }, () => ({ m: [] as number[], c: [] as number[] }))
   const put = (p: Pile, x: number, z: number, m: THREE.Matrix4, c?: THREE.Color) => {
     const key = `${Math.floor(x / NEAR)},${Math.floor(z / NEAR)}`
@@ -147,16 +149,21 @@ export function buildChunk(o: ChunkData): Chunk {
     const set = look === 'brick' ? BRICK : look === 'modern' || look === 'office' ? MODERN : WARM
     const wall = new THREE.Color(shed ? '#dfdcd4' : stone ? '#e4d0a6' : set[(seed >> 2) % set.length]), layer = L[look as keyof typeof L]
     const pitched = stone ? null : hipRoof(b)
-    const top = b.h + (stone ? 0 : pitched ? 0.12 : 0.7), shop = [L.shopAwning, L.shopGlass, L.portal, L.cafe, L.shopGlass, L.garage, L.shopAwning, L.portal]
+    const top = b.h + (stone ? 0 : pitched ? 0.12 : 0.7)
     let e = 0
+    /** One piece of wall for each shop. Its number is part of the texture layer, see shopOf in shops.ts. */
+    const row = (ids: number[], ax: number, az: number, bx: number, bz: number, high: number, sheet: number, i: number, dim: number) => ids.forEach((id, k) => {
+      const n = ids.length, at = (o: number): [number, number] => [ax + ((bx - ax) * o) / n, az + ((bz - az) * o) / n]
+      t.wall(...at(k), ...at(k + 1), 0, high, wall, sheet + (id + 0.5) / 1000, 0.998, 1, dim, ((seed + i + k) % 16) + 0.001)
+    })
     const code = (l: number, i: number) => l + (((seed * 7 + i * 5) % 44) + 0.5) / 100 // so neighbours do not light the same windows
     for (const r of b.r) for (let i = 0; i < r.length; i += 2) {
-      const kind = b.e[e++], j = (i + 2) % r.length, ax = r[i], az = r[i + 1], bx = r[j], bz = r[j + 1]
+      const ids = b.shops?.[e], kind = b.e[e++], j = (i + 2) % r.length, ax = r[i], az = r[i + 1], bx = r[j], bz = r[j + 1]
       if (kind >= b.h) continue // completely behind a neighbour
       const len = Math.hypot(bx - ax, bz - az), bays = Math.max(1, Math.round(len / 3.2)), street = kind === -1
       if (shed) { // shops and warehouses: plain walls with a coloured band, windows towards the street
-        const y = Math.max(0, kind), glass = kind === -1 && len > 6 ? 3.6 : 0
-        if (glass) t.wall(ax, az, bx, bz, 0, glass, wall, L.shopGlass + 0.055, Math.max(1, Math.round(len / 5)), 1, 0.85)
+        const y = Math.max(0, kind), glass = ids ? 3.6 : 0
+        if (ids) row(ids, ax, az, bx, bz, glass, L.shopGlass, i, 0.85)
         t.wall(ax, az, bx, bz, Math.max(y, glass), b.h - 1.2, wall, L.plain, len / 4, 1, glass ? 1 : 0.85)
         t.wall(ax, az, bx, bz, Math.max(y, b.h - 1.2), b.h - 0.5, tint.set(['#a33531', '#2f5575', '#3f6b5a', '#c98a2e'][(Math.round(Math.abs(b.r[0][0] / 37)) + b.r.length) % 4]), L.plain, 1, 0.2)
         t.wall(ax, az, bx, bz, Math.max(y, b.h - 0.5), b.h + 0.4, wall, L.plain, 1, 0.2)
@@ -168,9 +175,10 @@ export function buildChunk(o: ChunkData): Chunk {
         t.wall(ax, az, bx, bz, y, top, wall, len < 2 || seed % 3 ? L.side : code(layer, i), len < 2 ? len / 3.2 : bays, (top - y) / FLOOR, kind > 0 ? 1 : 0.78)
         continue
       }
-      const split = Math.min(BASE + 0.1, b.h), front = street ? shop[(seed + i) % shop.length] : L.side
+      const split = Math.min(BASE + 0.1, b.h), front = street ? FRONTS[(seed + i) % FRONTS.length] : L.side
       const units = Math.max(1, Math.round(len / 4.4))
-      t.wall(ax, az, bx, bz, 0, split, wall, code(front, i), units, 1, 0.8)
+      if (ids) row(ids, ax, az, bx, bz, split, front, i, 0.8)
+      else t.wall(ax, az, bx, bz, 0, split, wall, code(front, i), units, 1, 0.8)
       const floors = Math.round((b.h - split) / FLOOR)
       if (floors > 0) t.wall(ax, az, bx, bz, split, b.h, wall, code(layer, i), bays, floors)
       t.wall(ax, az, bx, bz, b.h, top, wall, L.plain, 1, 0.2)
@@ -192,9 +200,14 @@ export function buildChunk(o: ChunkData): Chunk {
         const at = (k + (look === 'modern' ? 0.36 : 0.5)) * wide, x = ax + dx * at, z = az + dz * at
         put(balconies, x, z, M.compose(new THREE.Vector3(x, split + f * FLOOR + 0.06, z), turn, new THREE.Vector3(has, 1, 1)))
       }
+      ids?.forEach((id, k) => {
+        const u = ((seed + i + k) % 16) + 0.001, w = len / units, cx = ax + dx * w * k, cz = az + dz * w * k, ex = cx + dx * w, ez = cz + dz * w, near = [cx, cz, u, 0], far = [ex + nx * 3, ez + nz * 3, u + 0.998, 0.999]
+        for (const [x, z, a, v] of [near, [ex, ez, u + 0.998, 0], far, near, far, [cx + nx * 3, cz + nz * 3, u, 0.999]]) { spill.push(x, 0.035, z); spilled.push(a, v, front + (id + 0.5) / 1000) }
+      })
+      // The top of the awning stays below the name of the shop.
       if (front === L.shopAwning || front === L.cafe) for (let k = 0; k < units; k++) {
         const w = len / units, at = (k + 0.5) * w, x = ax + dx * at, z = az + dz * at
-        put(awnings, x, z, M.compose(new THREE.Vector3(x, 3.1, z), turn, new THREE.Vector3(w * 0.86, 1, 1)), new THREE.Color(AWNINGS[(seed >> 3) % AWNINGS.length]))
+        put(awnings, x, z, M.compose(new THREE.Vector3(x, split * 0.72, z), turn, new THREE.Vector3(w * 0.86, 1, 1)), new THREE.Color(AWNINGS[(seed >> 3) % AWNINGS.length]))
       }
     }
     if (pitched) {
@@ -267,6 +280,7 @@ export function buildChunk(o: ChunkData): Chunk {
   return {
     key: o.key, body: t.arrays, water: water.arrays, lines: roadLines(o).arrays,
     shade: shade.length ? { pos: new Float32Array(shade), col: new Float32Array(dimness) } : null,
+    spill: spill.length ? { pos: new Float32Array(spill), sur: new Float32Array(spilled) } : null,
     balconies: many(balconies), awnings: many(awnings), tops: tops.map(l => ({ x: 0, z: 0, m: new Float32Array(l.m), c: new Float32Array(l.c) })),
   }
 }

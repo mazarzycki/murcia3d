@@ -96,6 +96,8 @@ h1{margin:0;font:400 1em/1 "Yeseva One",Georgia,serif;--t:clamp(46px,min(11vw,15
 #rows input[type=range]{display:block;width:100%;height:40px;margin:2px 0 0;accent-color:var(--cobalt);touch-action:none}
 #wait{position:fixed;inset:0;display:grid;place-items:center;background:#101f3e;color:#fff;font-size:18px;pointer-events:none}#wait[hidden]{display:none}#sleep[hidden]{display:none}
 #sleep{position:fixed;inset:0;display:grid;place-items:center;background:#0a1226;color:#fff;font:400 74px/1 "Yeseva One",Georgia,serif;font-variant-numeric:tabular-nums;opacity:0;pointer-events:none}
+#rows li:has(.choices){flex-wrap:wrap}#rows li:has(.choices) p{flex:1 0 100%}
+.choices{display:flex;gap:8px;width:100%}#panel .choices button{flex:1;padding:0 8px;background:#14264a14;color:var(--ink)}#panel .choices button[aria-current]{background:var(--cobalt);color:var(--glaze)}
 #swatches{display:flex;gap:8px;flex-wrap:wrap}#panel #swatches button{min-width:46px;padding:0;border:2px solid #14264a55}
 #text{padding:18px 20px 26px;font-size:16px;line-height:1.55;-webkit-user-select:text;user-select:text}
 #text *{-webkit-user-select:text;user-select:text}

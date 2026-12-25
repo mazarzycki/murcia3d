@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { seeded } from './city'
 import { M, PHOTO_CODE, photos } from './materials'
+import { SHOP_CODE, shopPictures } from './shops'
 
 /** Every surface of the city is one layer of a single texture, so a whole block is one draw call. */
 export const L = {
@@ -123,12 +124,10 @@ function paint(): Record<number, (p: Painter) => void> {
       p.wall('#fff', 3); p.r(0, 206, 256, 50, '#d8d4cb', true)
       for (const x of [6, 90, 174]) p.window(x + 2, 34, 74, 168, '#3e4347', 1)
     },
-    [L.shopAwning]: p => { front(p); p.r(18, 30, 220, 28, '#40352d'); p.window(26, 72, 132, 150, '#3a2f28', 2); p.window(176, 72, 56, 184, '#54382a', 1) },
+    [L.shopAwning]: p => { front(p); p.r(16, 16, 224, 37, '#40352d'); p.window(26, 72, 132, 150, '#3a2f28', 2); p.window(176, 72, 56, 184, '#54382a', 1) },
     [L.shopGlass]: p => {
       front(p); p.r(6, 18, 244, 34, '#26323a')
-      for (const [x, w] of [[30, 34], [70, 18], [94, 44], [144, 26], [176, 40]]) p.r(x, 30, w, 9, '#e9e2d0') // sign without real words
       p.window(10, 60, 150, 172, '#cfd3d5', 2); p.window(172, 60, 74, 196, '#cfd3d5', 1)
-      p.r(24, 176, 40, 46, 'rgba(230,150,90,.5)'); p.r(80, 160, 26, 62, 'rgba(120,170,190,.5)')
     },
     [L.portal]: p => {
       front(p); p.window(24, 84, 60, 74, '#6d5443', 2)
@@ -138,7 +137,7 @@ function paint(): Record<number, (p: Painter) => void> {
       for (const x of [147, 184]) for (const y of [66, 130, 194]) { p.r(x, y, 25, 50, '#6d4830'); p.r(x, y, 25, 3, 'rgba(0,0,0,.35)') }
     },
     [L.cafe]: p => {
-      front(p); p.r(0, 22, 256, 32, '#7c2f22'); p.r(60, 32, 136, 11, '#f3dfae')
+      front(p); p.r(0, 16, 256, 36, '#7c2f22')
       p.window(12, 66, 104, 190, '#5c3b28', 2); p.window(132, 66, 112, 130, '#5c3b28', 3); p.r(132, 196, 112, 32, '#6d4830')
     },
     [L.garage]: p => {
@@ -198,17 +197,17 @@ export const dark = { night: { value: 0 }, awake: { value: 0.5 }, high: { value:
 
 /** Lit material that picks a texture layer per surface. Alpha says how much of the tint to use. */
 export function cityMaterial() {
-  const made = cityTexture(), layers = { value: made.t }, lamps = { value: made.g }
+  const made = cityTexture(), shops = shopPictures(), layers = { value: made.t }, lamps = { value: made.g }
   const m = new THREE.MeshLambertMaterial({ vertexColors: true })
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { layers, lamps, night: dark.night, awake: dark.awake, skyHigh: dark.high, skyLow: dark.low, relief: dark.relief, colours: photos.colours, bumps: photos.bumps })
+    Object.assign(s.uniforms, { shopSigns: { value: shops.signs }, shopGoods: { value: shops.goods }, layers, lamps, night: dark.night, awake: dark.awake, skyHigh: dark.high, skyLow: dark.low, relief: dark.relief, colours: photos.colours, bumps: photos.bumps })
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 surface;\nvarying vec3 vSurface;\nvarying float vHigh;\nvarying vec2 vPlan;\nvarying vec3 vWorldUp;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = surface;\nvHigh = position.y;\nvPlan = position.xz;\nvWorldUp = normal;')
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray layers, lamps;\nuniform float night, awake, relief;\nuniform vec3 skyHigh, skyLow;\nvarying vec3 vSurface;\nvarying float vHigh;\nvarying vec2 vPlan;\nvarying vec3 vWorldUp;\n' + PHOTO_CODE + '\nfloat dice(vec3 p){ p = fract(p * vec3(0.1031, 0.1137, 0.1379)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }')
+      .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray layers, lamps;\nuniform float night, awake, relief;\nuniform vec3 skyHigh, skyLow;\nvarying vec3 vSurface;\nvarying float vHigh;\nvarying vec2 vPlan;\nvarying vec3 vWorldUp;\n' + PHOTO_CODE + SHOP_CODE + '\nfloat dice(vec3 p){ p = fract(p * vec3(0.1031, 0.1137, 0.1379)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }')
       .replace('#include <color_fragment>', `
-        float sheet = floor(vSurface.z + 0.5), glass = 0.0, reveal = 0.0;
+        float sheet = floor(vSurface.z + 0.5), glass = 0.0, reveal = 0.0, shown = 0.0, plate = 0.0;
         vec3 room = vec3(1.0);
         vec2 lean = vec2(0.0); // how far the view shifts sideways per metre behind the wall
         vec2 uv = vSurface.xy, ux = dFdx(uv), uy = dFdy(uv);
@@ -270,9 +269,27 @@ export function cityMaterial() {
             } else if (reach == tx) room = paint_ * 0.78;
             else room = go.y > 0.0 ? vec3(0.95) * (0.75 + 0.5 * exp(-8.0 * pow(length(vec2(hit.x - 0.5, (reach / back - 0.5) * 1.2)), 2.0))) : vec3(0.42, 0.31, 0.22) * (0.85 + 0.3 * step(0.5, fract(hit.x * 6.0)));
             room *= 1.15 - 0.6 * reach / back;
+            if (sheet == 8.0 || sheet == 9.0 || sheet == 11.0) { // the display stands a little behind the glass, and goes on if you look at it from the side
+              vec4 pane = paneOf(sheet);
+              vec2 size_ = pane.zw - pane.xy, at_ = (in_ + go * 0.32 - pane.xy) / size_;
+              if (in_.x < pane.z + 0.03 && in_.x > pane.x - 0.03 && at_.y > 0.0 && at_.y < 1.0) {
+                float kind = shopOf(sheet, vSurface.z).x;
+                vec4 good_ = textureGrad(shopGoods, goodsAt(kind, vec2(clamp(fract(at_.x), 0.01, 0.99), clamp(at_.y, 0.01, 0.99))), ux / size_ / vec2(7.0, 4.0), uy / size_ / vec2(7.0, 4.0));
+                shown = good_.a;
+                room = mix(room, good_.rgb / max(good_.a, 0.01), shown);
+              }
+            }
           }
         }
         vec4 look = textureGrad(layers, vec3(uv, sheet), ux, uy);
+        if (sheet == 8.0 || sheet == 9.0 || sheet == 11.0) { // the name of the shop
+          vec4 sign_ = plateOf(sheet);
+          vec2 size_ = sign_.zw - sign_.xy, at_ = (fract(vSurface.xy) - sign_.xy) / size_;
+          if (at_.x > 0.0 && at_.x < 1.0 && at_.y > 0.0 && at_.y < 1.0) {
+            look = vec4(textureGrad(shopSigns, signAt(shopOf(sheet, vSurface.z), vec2(clamp(at_.x, 0.004, 0.996), clamp(at_.y, 0.03, 0.97))), ux / size_ / vec2(8.0, 42.0), uy / size_ / vec2(8.0, 42.0)).rgb, 0.0);
+            plate = 1.0; glass = 0.0; reveal = 0.0;
+          }
+        }
         diffuseColor.rgb *= look.rgb * mix(vec3(1.0), vColor.rgb, look.a);
         diffuseColor.rgb *= 1.0 - reveal * 0.42;
         vec3 wn = normalize(vWorldUp);
@@ -285,7 +302,7 @@ export function cityMaterial() {
         vec2 wide = sheet > 12.5 && sheet < 16.5 ? vPlan * 0.021 : vec2(vPlan.x + vPlan.y, vHigh * 0.7) * 0.03;
         float stain = texture(layers, vec3(wide, 13.0), 5.0).g + texture(layers, vec3(wide * 3.7, 13.0), 5.0).g;
         diffuseColor.rgb *= 1.0 + (stain - 1.86) * 1.5 * (1.0 - glass);
-        diffuseColor.rgb = mix(diffuseColor.rgb, room * 0.3, room == vec3(1.0) ? 0.0 : glass);`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, room * mix(0.3, 0.8, shown), room == vec3(1.0) ? 0.0 : glass);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         if (kind_ >= 0 && relief > 0.5) normal = normalize(mix(normal, normalize(mat3(viewMatrix) * bumpOf(kind_, spot_, wn, 1.0)), worn));`)
       .replace('#include <opaque_fragment>', `
@@ -295,7 +312,7 @@ export function cityMaterial() {
           vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), ray = reflect(-toEye, normalize(facing + wobble));
           float rise = dot(ray, up), edge = pow(1.0 - max(dot(facing, toEye), 0.0), 4.0);
           vec3 seen = mix(mix(vec3(0.2, 0.17, 0.14), skyLow * 0.55, smoothstep(-0.12, 0.2, rise)), mix(skyLow, skyHigh, clamp(rise * 1.5, 0.0, 1.0)), smoothstep(0.05, 0.3, rise));
-          outgoingLight = mix(outgoingLight, seen, glass * clamp(0.3 + 0.7 * edge, 0.0, 1.0) * (1.0 - night * 0.75));
+          outgoingLight = mix(outgoingLight, seen, glass * clamp(mix(0.3, 0.17, shown) + 0.7 * edge, 0.0, 1.0) * (1.0 - night * 0.75));
         }
         #include <opaque_fragment>`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -303,12 +320,41 @@ export function cityMaterial() {
           float layer = sheet, seed = floor((vSurface.z - layer) * 100.0);
           float shine = textureGrad(lamps, vec3(uv, layer), ux, uy).r;
           vec3 flat_ = vec3(floor(vSurface.xy) + 7.0, seed + layer * 3.0 + 1.0);
-          float chance = dice(flat_), on = step(chance, layer >= 8.0 ? min(0.85, awake * 1.5) : awake);
+          float chance = dice(flat_), on = step(chance, layer >= 8.0 ? shopLit(awake) : awake);
           vec3 warm = mix(vec3(1.0, 0.62, 0.28), vec3(1.0, 0.86, 0.62), dice(flat_ + 5.0));
-          totalEmissiveRadiance += warm * mix(vec3(1.0), room * 1.45, glass) * shine * on * night * (layer >= 8.0 ? 0.62 : 0.72);
+          totalEmissiveRadiance += warm * mix(vec3(1.0), room * mix(1.45, 1.1, shown), glass) * shine * on * night * (layer >= 8.0 ? 0.62 : 0.72);
+          totalEmissiveRadiance += look.rgb * plate * night * 0.85; // names are lit at night
+          if (sheet == 8.0 || sheet == 9.0 || sheet == 11.0) { // and shine on the wall around them
+            vec4 sign_ = plateOf(sheet);
+            vec2 in_ = fract(vSurface.xy), off_ = max(max(sign_.xy - in_, in_ - sign_.zw), 0.0) * vec2(4.4, 4.1);
+            vec3 tone = textureLod(shopSigns, signAt(shopOf(sheet, vSurface.z), vec2(0.5)), 5.0).rgb;
+            totalEmissiveRadiance += diffuseColor.rgb * (tone * 1.6 + 0.1) * exp(-length(off_) * 2.6) * night * 0.75 * (1.0 - plate) * (1.0 - glass);
+          }
           // Light of the street lamps, strongest near the ground.
-          totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * night * 0.28 * exp(-max(vHigh, 0.0) * 0.24) * step(-0.5, vHigh);
+          totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.7, 0.4) * night * 0.4 * exp(-max(vHigh, 0.0) * 0.17) * step(-0.5, vHigh);
         }`)
   }
+  return m
+}
+
+/** Warm light that falls from lit shop windows on the pavement. It uses the same dice as the windows, so dark shops give no light. */
+export function spillLight() {
+  const m = new THREE.ShaderMaterial({
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, toneMapped: false,
+    uniforms: { night: dark.night, awake: dark.awake },
+    vertexShader: 'attribute vec3 surface; varying vec3 vSurface; varying float vFar; void main(){ vSurface = surface; vec4 p = viewMatrix * vec4(position, 1.0); vFar = -p.z; gl_Position = projectionMatrix * p; if (vFar > 260.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }',
+    fragmentShader: `uniform float night, awake; varying vec3 vSurface; varying float vFar;
+      float dice(vec3 p){ p = fract(p * vec3(0.1031, 0.1137, 0.1379)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }
+      float shopLit(float awake) { return min(0.88, awake * 1.4 + 0.22); }
+      void main(){
+        if (night < 0.02) discard;
+        float layer = floor(vSurface.z + 0.5), seed = floor((vSurface.z - layer) * 100.0), x = fract(vSurface.x);
+        vec3 flat_ = vec3(floor(vSurface.x) + 7.0, 7.0, seed + layer * 3.0 + 1.0);
+        if (dice(flat_) > shopLit(awake)) discard;
+        vec3 warm = mix(vec3(1.0, 0.62, 0.28), vec3(1.0, 0.86, 0.62), dice(flat_ + 5.0));
+        float y = vSurface.y, wide = 0.12 + y * 0.12, a = smoothstep(0.0, wide, x) * smoothstep(1.0, 1.0 - wide, x) * pow(1.0 - y, 1.5) * smoothstep(0.0, 0.05, y + 0.02);
+        gl_FragColor = vec4(warm * a * night * 0.34 * (1.0 - smoothstep(140.0, 250.0, vFar)), 1.0);
+      }`,
+  })
   return m
 }
