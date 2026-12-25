@@ -60,6 +60,8 @@ python mapbuilder/build_city.py build
 | Grass and wind | `game/src/grass.ts`, `game/src/wind.ts` |
 | Figures, hair and clothes | `game/src/people.ts` |
 | Terraces, benches, bins and other things in the streets | `TRAITS` and `place` in `game/src/clutter.ts` |
+| How full the terraces are at each hour | `BUSY` in `game/src/terraces.ts` |
+| Number of guests, dogs and cyclists | `QUALITY` in `game/src/main.ts` |
 | Mountains | `game/src/horizon.ts`, made by `mapbuilder/build_horizon.py` |
 | Facts, dishes, garages | `game/src/murcia.ts` |
 | Traffic light timing | top of `game/src/signals.ts` |

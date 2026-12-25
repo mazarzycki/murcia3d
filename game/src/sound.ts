@@ -182,6 +182,15 @@ export class Sound {
     this.burst(out, 'bandpass', 1300, 0.5, 0.65, 1.1, 0.05, 3200)
     for (let i = 0; i < 9; i++) { const f = 320 + this.rnd() * 650; this.tone(out, 'sine', f, f * 1.7, 0.07, 0.07, 0.35 + this.rnd() * 1.1) }
   }
+  /** A small dog barks high and fast, a big one low. */
+  bark(p: Vec, size: number) {
+    const out = this.exit(p, 55, 1)
+    if (!out) return
+    const f = 470 / size
+    for (let i = 0, t = 0; i < (size < 0.9 ? 3 : 2); i++, t += 0.17 + size * 0.1 + this.rnd() * 0.05) { this.tone(out, 'sawtooth', f * 1.25, f * 0.62, 0.13, 0.11, t, 0.008); this.burst(out, 'bandpass', f * 2.6, 1.4, 0.34, 0.1, t, f * 1.4) }
+  }
+  /** A bicycle bell. */
+  ring(p: Vec) { const out = this.exit(p, 45, 1); if (out) for (const t of [0, 0.13]) { this.tone(out, 'sine', 2350, 2340, 0.12, 0.5, t, 0.003); this.tone(out, 'sine', 3890, 3870, 0.05, 0.3, t, 0.003) } }
   horn(p: Vec | null, length = 0.42, pitch = 1) {
     const out = this.exit(p, 110, p ? 1.1 : 0.85)
     if (!out) return

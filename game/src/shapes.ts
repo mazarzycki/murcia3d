@@ -14,6 +14,20 @@ export const join = (parts: THREE.BufferGeometry[]) => mergeGeometries(parts)!
 export const box = (w: number, h: number, d: number, x: number, y: number, z: number, c?: THREE.ColorRepresentation) =>
   tinted(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c)
 
+/** What the camera sees, so that people behind you cost nothing. Close by, everybody counts because of their shadows. */
+export const lens = {
+  frustum: null as THREE.Frustum | null, ball: new THREE.Sphere(new THREE.Vector3(), 1.9), eye: new THREE.Vector3(),
+  set(camera: THREE.Camera) {
+    camera.updateMatrixWorld()
+    this.eye.setFromMatrixPosition(camera.matrixWorld)
+    this.frustum = (this.frustum ?? new THREE.Frustum()).setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+  },
+  sees(x: number, y: number, z: number) {
+    if (!this.frustum || Math.hypot(x - this.eye.x, z - this.eye.z) < 26) return true
+    this.ball.center.set(x, y + 1, z)
+    return this.frustum.intersectsSphere(this.ball)
+  },
+}
 /** Many copies of one shape. Call begin, then add for each visible copy, then end. */
 export class Copies {
   mesh: THREE.InstancedMesh

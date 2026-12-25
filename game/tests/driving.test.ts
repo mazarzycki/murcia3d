@@ -11,7 +11,10 @@ import { addArena, toArena, fromArena, arenaHeading, door as arenaDoor, lettered
 import { FIELD, GUESTS, League } from '../src/league'
 import { Clutter } from '../src/clutter'
 import { Grass } from '../src/grass'
-import { asMan, randomLook, STYLES } from '../src/people'
+import { asMan, randomLook, reach, STYLES } from '../src/people'
+import { Dogs } from '../src/dogs'
+import { Riders } from '../src/riders'
+import { busyAt, Terraces } from '../src/terraces'
 import { assignShops, kindOf, KINDS, LIVELY, NAMES, SHOPS, unitsOf } from '../src/shopList'
 import { parkingBays } from '../src/lots'
 import { buildChunk, partition } from '../src/chunk'
@@ -640,3 +643,66 @@ test('a new game begins with an empty wallet and without a character', () => {
   w.erase()
   expect([w.p.money, w.p.story, w.p.cards, w.p.look, w.p.cars]).toEqual([20, 0, [], {}, []])
 })
+test('arms and legs reach the point where the hand or foot should be', () => {
+  for (const [down, out] of [[0.45, 0.2], [0.3, 0.4], [0.1, 0.5]]) for (const knee of [true, false]) {
+    const [a, b] = reach(down, out, 0.32, 0.3, knee)
+    // An angle turns a limb that hangs down: positive is backwards.
+    expect(Math.cos(a) * 0.32 + Math.cos(a + b) * 0.3).toBeCloseTo(down, 2)
+    expect(-(Math.sin(a) * 0.32 + Math.sin(a + b) * 0.3)).toBeCloseTo(out, 2)
+  }
+})
+test('guests sit at the terraces when it is time to eat, run from a car and come back', () => {
+  const { c, w, net } = life(), walks = new Sidewalks(net, w)
+  assignShops(c.buildings, c.places.filter(p => LIVELY.includes(p.n)))
+  const clutter = new Clutter(null, c, w, net, walks, [], []), seats = clutter.seats().filter(s => s.table)
+  expect(seats.length).toBeGreaterThan(8)
+  expect(seats.every(s => Math.hypot(s.x - s.table!.x, s.z - s.table!.z) < 1.5)).toBe(true)
+  expect(busyAt(4)).toBe(0); expect(busyAt(14)).toBeGreaterThan(0.7); expect(busyAt(21.5)).toBeGreaterThan(busyAt(17))
+  const full = (a: { x: number; z: number }) => seats.filter(s => Math.hypot(s.x - a.x, s.z - a.z) < 30).length, some = seats.filter((_, i) => i % Math.ceil(seats.length / 60) === 0).map(s => ({ s, n: full(s) }))
+  const spot = some.sort((a, b) => b.n - a.n)[0].s, me = { x: spot.x, z: spot.z }
+  const from = performance.now(), t = new Terraces(clutter, w)
+  expect(performance.now() - from).toBeLessThan(1500)
+  t.step(1 / 60, me, 14, []); const lunch = t.people.length
+  t.step(1 / 60, me, 4, []); const night = t.people.length
+  t.step(1 / 60, me, 14, [])
+  expect(lunch).toBeGreaterThan(2)
+  expect(night).toBeLessThan(lunch / 4) // somebody may still sit on a bench
+  const p = t.people.find(p => p.pose && Math.hypot(p.x - me.x, p.z - me.z) < 30)!, home = { x: p.x, z: p.z }
+  const car = Object.assign(new Vehicle(p.x, p.z - 7, 0, 0), { vz: 8 })
+  let far = 0
+  for (let i = 0; i < 90; i++) { t.step(1 / 60, me, 14, [car]); far = Math.max(far, Math.hypot(p.x - home.x, p.z - home.z)) }
+  expect(far).toBeGreaterThan(1)
+  for (let i = 0; i < 60 * 25; i++) t.step(1 / 60, me, 14, [])
+  expect(Math.hypot(p.x - home.x, p.z - home.z)).toBeLessThan(0.5)
+  expect(p.pose).toBeTruthy()
+}, 60000)
+test('dogs stay on the lead and never step into the road alone', () => {
+  const { w, net, rnd } = life(5), ped = new Pedestrians(net, w, rnd, 70), dogs = new Dogs(null, w, net), s = net.spot({ x: -298, z: -200 }, true)
+  dogs.resize(8)
+  let all = 0, road = 0, far = 0
+  for (let i = 0; i < 60 * 60; i++) {
+    ped.step(1 / 60, { ...s, y: 0 }, false, [], () => true)
+    dogs.step(1 / 60, ped.list, null)
+    if (i > 300 && i % 20 === 0) for (const d of dogs.list) if (d.owner) { all++; far = Math.max(far, Math.hypot(d.x - d.owner.x, d.z - d.owner.z)); if (!d.owner.crossing && net.onRoad(d.x, d.z, -0.4)) road++ }
+  }
+  expect(all).toBeGreaterThan(500)
+  expect(far).toBeLessThan(2.2)
+  expect(road / all).toBeLessThan(0.03)
+}, 60000)
+test('cyclists ride in the street with the cars, without falls or jams', () => {
+  const { w, net, rnd, sig, t, cars, c } = life(4), riders = new Riders(null, net, w, sig, rnd, e => t.leads(e)), me = { ...net.spot({ x: c.spawn[0], z: c.spawn[1] }, true), y: 0 }
+  t.resize(20); riders.resize(8)
+  let falls = 0, all = 0, off = 0, moving = 0, still = 0
+  riders.onFall = () => falls++
+  t.riders = riders.list
+  for (let i = 0; i < 60 * 120; i++) {
+    sig.step(1 / 60, null)
+    t.step(1 / 60, me, [], () => true)
+    riders.step(1 / 60, me, cars, [], () => true)
+    if (i > 300 && i % 20 === 0) for (const p of riders.list) if (p.x < 1e5) { all++; if (!net.onRoad(p.bike.x, p.bike.z, 0.3)) off++; if (p.v > 1) moving++; still = Math.max(still, p.still) }
+  }
+  expect(all).toBeGreaterThan(800)
+  expect(falls).toBeLessThan(4)
+  expect(off / all).toBeLessThan(0.02)
+  expect(moving / all).toBeGreaterThan(0.6)
+}, 90000)

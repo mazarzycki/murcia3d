@@ -17,7 +17,7 @@ import { Minimap, streetAt } from './minimap'
 import { CarFleet, STREET_KINDS, TAXI } from './carModels'
 import { asPlaces, cards, DISHES, isChristmas, spots } from './murcia'
 import { POLICE, Police } from './police'
-import { Copies, tinted } from './shapes'
+import { Copies, tinted, lens } from './shapes'
 import { Signals } from './signals'
 import { Clutter } from './clutter'
 import { Ultra } from './ultra'
@@ -38,6 +38,9 @@ import { FIRST_MONEY, euro, Wallet } from './wallet'
 import { keepOut, Pedestrians, Person } from './pedestrians'
 import { CLOTHES, Crowd, HAIRS, HERO, HEROINE, randomLook, STYLES, type Look } from './people'
 import { Grass } from './grass'
+import { Terraces } from './terraces'
+import { Dogs } from './dogs'
+import { Riders } from './riders'
 import { wind } from './wind'
 import { advance, clock, Daylight, isNight } from './daylight'
 import { Lights } from './lamps'
@@ -57,9 +60,9 @@ const STEP = 1 / 60, PARKED = 170
 const AFLOAT = WATER_Y - 1.32
 const PAINT = [0xc8372d, 0xf4f3ef, 0x2f5d8a, 0xf4f3ef, 0x3b3f45, 0xa7adb2, 0xe0a526, 0x1f2124, 0x7f1d24, 0xd8d2c2, 0x3f6b5a]
 const QUALITY = {
-  high: { ratio: 2.5, shadow: 2048, traffic: 34, people: 90, detail: 90 },
-  low: { ratio: 1.3, shadow: 0, traffic: 16, people: 30, detail: 0 },
-  ultra: { ratio: 2.5, shadow: 3072, traffic: 34, people: 90, detail: 90 },
+  high: { ratio: 2.5, shadow: 2048, traffic: 34, people: 90, detail: 90, guests: 60, dogs: 9, riders: 10 },
+  low: { ratio: 1.3, shadow: 0, traffic: 16, people: 30, detail: 0, guests: 16, dogs: 3, riders: 4 },
+  ultra: { ratio: 2.5, shadow: 3072, traffic: 34, people: 90, detail: 90, guests: 84, dogs: 11, riders: 12 },
 }
 
 async function start() {
@@ -104,7 +107,7 @@ async function start() {
   let driving: Vehicle | null = null
   let yaw = player.heading, pitch = -0.2, lookIdle = 9, running = false
   const cars = parkCars(city, world, roads, bays)
-  const fleet = new CarFleet(scene, reflections), crowd = new Crowd(scene, 170)
+  const fleet = new CarFleet(scene, reflections), crowd = new Crowd(scene, 280)
   const splash = new Splash(scene), plaza = hasPlaza ? new Plaza(scene, reflections) : null
   const signals = new Signals(roads, city)
   const traffic = new Traffic(roads, world, cars, dice, () => {
@@ -177,6 +180,7 @@ async function start() {
     ...signals.junctions.map(j => [j.x, j.z, 9] as [number, number, number]), ...MISSIONS.flatMap(q => q.steps.flatMap(s => (s.at ? [[s.at[0], s.at[1], 5] as [number, number, number]] : []))),
     [story.home.x, story.home.z, 3], [story.home.road.x, story.home.road.z, 3], [city.spawn[0], city.spawn[1], 4], [arenaDoor.x, arenaDoor.z, 9],
   ], isChristmas(new Date()))
+  const terraces = new Terraces(clutter, world), dogs = new Dogs(scene, world, roads), riders = new Riders(scene, roads, world, signals, dice, e => traffic.leads(e))
   const beacons = new Beacons(scene)
   city.places.push(...asPlaces(places))
   const smoke = new Copies(scene, tinted(new THREE.IcosahedronGeometry(0.3, 1), '#77736e'), new THREE.MeshBasicMaterial({ color: '#8b8680', transparent: true, opacity: 0.45, depthWrite: false }), 40, false)
@@ -996,7 +1000,9 @@ async function start() {
     }
   }
   traffic.onHonk = c => sound?.horn(c, 0.3 + dice() * 0.3, 0.86 + ((c.colour * 7) % 9) * 0.035)
-  walkers.onFall = (p, c) => {
+  dogs.onBark = (p, size) => sound?.bark(p, size)
+  riders.onBell = p => sound?.ring(p)
+  walkers.onFall = riders.onFall = terraces.onFall = (p, c) => {
     sound?.thud(p)
     if (c !== driving) return
     police.crime(24)
@@ -1018,7 +1024,7 @@ async function start() {
       x: at.x, z: at.z, yaw, ...place,
       car: driving && driving.y > -1 ? { speed: driving.speed, throttle: input.gas ? 1 : 0, slip: driving.slip } : null,
       traffic: cars.filter(c => c !== driving && (Math.abs(c.speed) > 0.3 || traffic.has(c))).map(c => ({ id: c, x: c.x, z: c.z, speed: c.speed })),
-      people: walkers.list.filter(p => Math.abs(p.x - at.x) < 28 && Math.abs(p.z - at.z) < 28).length + (ground && Math.hypot(at.x - gate.x, at.z - gate.z) < 130 ? Math.round(match.full * 30) : 0),
+      people: [...walkers.list, ...terraces.people].filter(p => Math.abs(p.x - at.x) < 28 && Math.abs(p.z - at.z) < 28).length + (ground && Math.hypot(at.x - gate.x, at.z - gate.z) < 130 ? Math.round(match.full * 30) : 0),
       night: daylight.night,
       siren: police.chasing.map(u => u.car).sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0] ?? null,
     }, dt)
@@ -1041,6 +1047,9 @@ async function start() {
     arena?.quality(q === 'low' ? 0.4 : 1)
     traffic.resize(s.traffic)
     walkers.resize(s.people)
+    terraces.quality(s.guests, q === 'low' ? 34 : 62)
+    dogs.resize(s.dogs)
+    riders.resize(s.riders)
     clutter.quality(q !== 'low')
     grass.quality(q)
     resize()
@@ -1232,14 +1241,16 @@ async function start() {
     const late = isNight(now24())
     traffic.share = late ? 0.55 : 1
     walkers.share = late ? 0.4 : 1
+    riders.share = late ? 0.4 : 1
     taxi.night = late
     signals.step(STEP, driving)
     traffic.guest = driving
-    const people = [...walkers.list, ...police.units.flatMap(u => u.officer ?? []), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...match.fans.map(f => f.p)]
+    const people = [...walkers.list, ...police.units.flatMap(u => u.officer ?? []), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...match.fans.map(f => f.p), ...terraces.people.filter(p => !p.pose), ...riders.list.filter(p => p.lying > 0)]
     motorway.step(STEP, me)
-    tram.step(STEP, me, cars, driving ? walkers.list : [...walkers.list, player])
+    tram.step(STEP, me, cars, driving ? [...walkers.list, ...riders.list] : [...walkers.list, ...riders.list, player])
     if (driving) shove(driving)
     else if (player.y === 0) tram.push(player, 0.35)
+    traffic.riders = riders.list.map(p => ({ x: p.bike.x, z: p.bike.z, heading: p.bike.heading, v: p.v }))
     traffic.step(STEP, me, driving ? people : [...people, player], hidden)
     lawAndOrder()
     police.step(STEP, me, driving, hidden)
@@ -1252,7 +1263,11 @@ async function start() {
     race.step(STEP, driving)
     story.step(STEP, driving, me, police.stars, hidden)
     taxi.step(STEP, driving?.kind === TAXI ? driving : null, me)
-    walkers.step(STEP, me, !driving && player.y === 0 && !interiors.inside, cars, hidden)
+    const walking = !driving && player.y === 0 && !interiors.inside
+    walkers.step(STEP, me, walking, cars, hidden)
+    riders.step(STEP, me, cars, walking ? [...people, player] : people, hidden)
+    terraces.step(STEP, me, now24(), cars)
+    dogs.step(STEP, walkers.list, walking ? player : null)
     const led = new Set([...traffic.pilots, ...police.units].map(p => p.car))
     if (story.van) led.add(story.van)
     for (const c of cars) if (c !== driving && c.moving && !led.has(c)) {
@@ -1386,6 +1401,7 @@ async function start() {
     camera.updateProjectionMatrix()
   }
   function draw(dt: number) {
+    lens.set(camera)
     if (interiors.inside?.home && begun && (viewAge += dt) > 25) { viewAge = 0; lookOut() }
     const at = seat ? { ...fromArena(0, 0), heading: 0 } : begun || choosing ? driving ?? player : { ...sight, heading: 0 }, eye = camera.position
     heaven.dome.position.set(eye.x, 0, eye.z)
@@ -1430,7 +1446,7 @@ async function start() {
     signals.draw(scene, eye)
     tram.draw(eye, daylight.night)
     plaza?.draw(eye, now / 1000, daylight.night)
-    if (!interiors.inside && !seat) clutter.draw(eye, driving ?? player)
+    if (!interiors.inside && !seat) { clutter.draw(eye, driving ?? player); dogs.draw(eye); riders.draw(eye) }
     wind.time.value = (now / 1000) % 3600
     grass.mesh.visible = !interiors.inside && !seat && grass.count > 0
     if (!interiors.inside && !seat) grass.draw(eye, driving ?? player, driving ? 1.5 : 0.55)
@@ -1468,7 +1484,7 @@ async function start() {
     const sway = player.y <= AFLOAT + 0.05 ? Math.sin(now / 500) * 0.05 : 0
     figures.length = 0
     if (!driving && !seat) figures.push({ ...player, y: player.y + sway })
-    crowd.draw([...figures, ...(league ? league.people : queue), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...match.people, ...(penalties.on ? [penalties.keeper] : []), ...(interiors.inside?.people ?? []), ...police.units.flatMap(u => u.officer ?? []), ...(choosing ? walkers.list.filter(p => Math.hypot(p.x - eye.x, p.z - eye.z) > 6) : walkers.list)], eye)
+    crowd.draw([...figures, ...(league ? league.people : queue), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...match.people, ...(penalties.on ? [penalties.keeper] : []), ...(interiors.inside?.people ?? []), ...police.units.flatMap(u => u.officer ?? []), ...(choosing ? walkers.list.filter(p => Math.hypot(p.x - eye.x, p.z - eye.z) > 6) : walkers.list), ...(seat || interiors.inside ? [] : [...terraces.people, ...riders.list])], eye)
     splash.update(dt)
     paint()
   }
@@ -1601,7 +1617,7 @@ async function start() {
   last = now = performance.now()
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { set now(v: number) { now = v }, grass, choose, stage, get choosing() { return choosing }, clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { set now(v: number) { now = v }, terraces, dogs, riders, grass, choose, stage, get choosing() { return choosing }, clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, get camYaw() { return yaw }, set pitch(v: number) { pitch = v },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); paint() },
