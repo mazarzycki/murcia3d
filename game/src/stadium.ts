@@ -32,7 +32,7 @@ export function addStadium(city: City) {
   const { x: a, z: b } = OUTER, { x: c, z: d } = INNER, g = GATE
   const stands = ring([[a, g], [a, b], [-a, b], [-a, -b], [a, -b], [a, -g], [c, -g], [c, -d], [-c, -d], [-c, d], [c, d], [c, g]])
   city.buildings.push({ h: 9, s: -2, r: [stands], e: Array(12).fill(-1) })
-  city.surfaces.push({ k: 'park', r: [ring([[c, d], [-c, d], [-c, -d], [c, -d]])] })
+  city.surfaces.push({ k: 'park', mown: true, r: [ring([[c, d], [-c, d], [-c, -d], [c, -d]])] })
   city.places.push({ n: NAME, x: Math.round(gate.x), z: Math.round(gate.z), k: 0 })
   return true
 }

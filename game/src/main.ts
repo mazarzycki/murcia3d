@@ -36,7 +36,9 @@ import { addStadium, gate, headingOf, NAME as GROUND, PITCH, Stadium, toLocal, t
 import { MISSIONS, Story } from './story'
 import { euro, Wallet } from './wallet'
 import { keepOut, Pedestrians, Person } from './pedestrians'
-import { CLOTHES, Crowd, HAIRS, HERO, randomLook } from './people'
+import { CLOTHES, Crowd, HAIRS, HERO, HEROINE, randomLook, STYLES, type Look } from './people'
+import { Grass } from './grass'
+import { wind } from './wind'
 import { advance, clock, Daylight, isNight } from './daylight'
 import { Lights } from './lamps'
 import { sky } from './sky'
@@ -167,6 +169,7 @@ async function start() {
     return p
   }).filter(p => world.isFree(p.x, p.z, 0.3)) : []
   // Terraces, benches, bins and so on. Lights, doors, stops and race lines stay clear.
+  const grass = new Grass(scene, city)
   const clutter = new Clutter(scene, city, world, roads, walkers.walks, cars, [
     ...places.map(p => [p.x, p.z, p.kind === 'garage' ? 6 : 3] as [number, number, number]), ...postcards.map(p => [p.x, p.z, 2.6] as [number, number, number]),
     ...interiors.rooms.flatMap(q => [0, 2, 4].map(d => [q.door.x - Math.sin(q.door.heading) * d, q.door.z - Math.cos(q.door.heading) * d, 2.2] as [number, number, number])),
@@ -213,6 +216,17 @@ async function start() {
     player.y = player.vy = player.pace = 0
     play()
   }
+  let erased = false
+  $('again').onclick = () => page('Start again from zero?', () => [
+    { title: 'Keep this game', text: 'Nothing changes.', button: 'Keep', act: closePanel },
+    { title: 'New game', text: `You lose your money (${euro(wallet.p.money)}), your cars, ${wallet.p.cards.length} of ${postcards.length} postcards, your medals and the story. Your settings stay. This cannot be undone.`, button: 'Start again', quiet: true, act: () => {
+      count('New game')
+      erased = true
+      wallet.erase()
+      try { localStorage.removeItem(SAVE) } catch { /* nothing was saved */ }
+      location.reload()
+    } },
+  ])
   $('note').textContent = tr(city.sample
     ? 'Test city with invented streets. The real centre of Murcia replaces it when the map data is built.'
     : 'Drive a taxi, dodge the police and get to know the real streets of Murcia.')
@@ -586,20 +600,61 @@ async function start() {
     $('sleep').hidden = true
     $('hud').hidden = !running
   }
-  const wear = (o: Partial<typeof HERO>) => { player.look = { ...player.look, ...o }; wallet.p.look = player.look; wallet.save() }
-  const hair = (): Row[] => [
-    { title: 'Hair colour', text: '', colours: HAIRS, now: player.look.hair, pick: (c: number) => wear({ hair: c }) },
-    { title: 'Hair', text: player.look.long ? 'Long' : 'Short', button: player.look.long ? 'Wear it short' : 'Wear it long', act: () => wear({ long: !player.look.long }) },
+  const wear = (o: Partial<Look>) => { player.look = { ...player.look, ...o }; wallet.p.look = player.look; wallet.save() }
+  const NAMED = { short: 'Short', curls: 'Curls', long: 'Long', tail: 'Ponytail', bun: 'Bun' }
+  /** Rows to change how you look. put says what to do with a choice. */
+  const hair = (put = wear): Row[] => [
+    { title: 'Hair', text: '', choices: STYLES.map(q => ({ label: NAMED[q], now: (player.look.style ?? (player.look.long ? 'long' : 'short')) === q, act: () => put({ style: q, long: q !== 'short' && q !== 'curls' }) })) },
+    ...(player.look.woman ? [] : [{ title: 'Beard', text: '', choices: [false, true].map(q => ({ label: q ? 'Yes' : 'No', now: !!player.look.beard === q, act: () => put({ beard: q }) })) }]),
+    { title: 'Hair colour', text: '', colours: HAIRS, now: player.look.hair, pick: (c: number) => put({ hair: c }) },
   ]
-  function hairdo() { openPanel('In front of the mirror', hair); $('cash').hidden = true }
-  function wardrobe() {
-    openPanel('Wardrobe', () => [
-      { title: 'Shirt', text: '', colours: CLOTHES.shirt, now: player.look.shirt, pick: (c: number) => wear({ shirt: c }) },
-      { title: 'Trousers', text: '', colours: CLOTHES.trousers, now: player.look.trousers, pick: (c: number) => wear({ trousers: c }) },
-      ...hair(),
-      { title: 'Skin', text: '', colours: CLOTHES.skin, now: player.look.skin, pick: (c: number) => wear({ skin: c }) },
-    ])
-    $('cash').hidden = true
+  const figure = (put = wear): Row[] => [
+    { title: 'Character', text: '', choices: [HEROINE, HERO].map(q => ({ label: q.woman ? 'Woman' : 'Man', now: !!player.look.woman === !!q.woman, act: () => { if (!!player.look.woman !== !!q.woman) put({ woman: !!q.woman, size: q.size, style: q.style ?? 'short', long: q.long, beard: false }) } })) },
+    { title: 'Skin', text: '', colours: CLOTHES.skin, now: player.look.skin, pick: (c: number) => put({ skin: c }) },
+    ...hair(put),
+    { title: 'Shirt', text: '', colours: CLOTHES.shirt, now: player.look.shirt, pick: (c: number) => put({ shirt: c }) },
+    { title: 'Trousers', text: '', colours: CLOTHES.trousers, now: player.look.trousers, pick: (c: number) => put({ trousers: c }) },
+  ]
+  function hairdo() { openPanel('In front of the mirror', () => hair()); $('cash').hidden = true }
+  function wardrobe() { openPanel('Wardrobe', () => figure()); $('cash').hidden = true }
+
+  // ---- your character, before the first game
+  let choosing = false, turned = 0
+  /** You stand on the square with the Cathedral behind you, and look into the camera. */
+  const STAGE = city.sample ? city.spawn[2] : Math.atan2(-74, 24)
+  function newcomer() { try { return !begun && !wallet.p.look.skin && !localStorage.getItem(SAVE) } catch { return !begun && !wallet.p.look.skin } }
+  function choose() {
+    const put = (o: Partial<Look>) => { player.look = { ...player.look, ...o } }, show = () => list($('herorows'), figure(put), show)
+    player.look = { ...(dice() < 0.5 ? HEROINE : HERO) }
+    ;[player.x, player.z] = city.spawn
+    choosing = true
+    turned = 0
+    $('menu').hidden = true
+    $('hero').hidden = false
+    show()
+    $('luck').onclick = () => {
+      const of = <T,>(l: T[]) => l[Math.floor(Math.random() * l.length)], woman = Math.random() < 0.5, style = woman ? of(['long', 'tail', 'bun', 'curls', 'short'] as const) : of(['short', 'short', 'curls', 'tail'] as const)
+      put({ woman, size: woman ? HEROINE.size : HERO.size, style, long: style === 'long', beard: !woman && Math.random() < 0.4, skin: of(CLOTHES.skin), hair: of(HAIRS), shirt: of(CLOTHES.shirt), trousers: of(CLOTHES.trousers) })
+      show()
+    }
+    $('begin').onclick = () => {
+      choosing = false
+      $('hero').hidden = true
+      player.heading = yaw = city.spawn[2]
+      wear({})
+      count(`Character ${player.look.woman ? 'woman' : 'man'}`)
+      play()
+    }
+  }
+  $('hero').onpointermove = e => { if (e.buttons && !(e.target as Element).closest('.card')) turned += e.movementX * 0.012 }
+  function stage() {
+    const tall = camera.aspect < 1, far = tall ? 6.4 : 3.7
+    player.heading = STAGE + turned + (calm ? 0 : Math.sin(now / 1900) * 0.3)
+    player.pace = 0
+    camera.position.set(player.x + Math.sin(STAGE) * far, 1.3, player.z + Math.cos(STAGE) * far)
+    camera.lookAt(player.x, tall ? 1.02 : 0.98, player.z)
+    camera.fov = 34
+    camera.setViewOffset(innerWidth, innerHeight, tall ? 0 : innerWidth * 0.24, tall ? innerHeight * 0.26 : 0, innerWidth, innerHeight)
   }
   function keys() {
     const at = homeRoom!.door
@@ -678,8 +733,61 @@ async function start() {
   }
 
   // ---- garage, food and album
-  type Row = { title: string; text: string; button?: string; off?: boolean; act?: () => void; colours?: number[]; now?: number; pick?: (c: number) => void; range?: { min: number; max: number; value: number; say: (n: number) => string }; choices?: { label: string; now: boolean; act: () => void }[] }
+  type Row = { title: string; text: string; button?: string; /** Not the obvious choice. */ quiet?: boolean; off?: boolean; act?: () => void; colours?: number[]; now?: number; pick?: (c: number) => void; range?: { min: number; max: number; value: number; say: (n: number) => string }; choices?: { label: string; now: boolean; act: () => void }[] }
   let refresh = () => {}
+  /** Writes rows with their buttons, colours and choices into a list. redo draws it again after a choice. */
+  function list(to: HTMLElement, rows: Row[], redo: () => void) {
+    to.replaceChildren(...rows.map(o => {
+      const li = document.createElement('li'), p = document.createElement('p'), b = document.createElement('b')
+      b.textContent = tr(o.title)
+      p.append(b, tr(o.text))
+      li.append(p)
+      if (o.range) {
+        const k = document.createElement('input'), line = document.createElement('span'), show = () => { line.textContent = tr(o.range!.say(Number(k.value))) }
+        Object.assign(k, { type: 'range', min: String(o.range.min), max: String(o.range.max), step: '1' })
+        k.value = String(o.range.value)
+        k.ariaLabel = tr(o.title)
+        k.oninput = show
+        show()
+        p.append(line, k)
+      }
+      if (o.button) {
+        const k = document.createElement('button')
+        k.textContent = tr(o.button)
+        if (o.quiet) k.className = 'quiet'
+        k.disabled = !!o.off
+        k.onclick = () => { o.act?.(); redo() }
+        li.append(k)
+      }
+      if (o.choices) {
+        const box = document.createElement('div')
+        box.className = 'choices'
+        for (const c of o.choices) {
+          const k = document.createElement('button')
+          k.textContent = tr(c.label)
+          if (c.now) k.ariaCurrent = 'true'
+          k.onclick = () => { c.act(); redo() }
+          box.append(k)
+        }
+        li.append(box)
+      }
+      if (o.colours) {
+        const box = document.createElement('div')
+        box.className = 'swatches'
+        for (const c of o.colours) {
+          const k = document.createElement('button')
+          k.style.background = `#${c.toString(16).padStart(6, '0')}`
+          k.ariaLabel = tr('Colour')
+          k.disabled = !!o.off
+          if (o.now === c) k.ariaCurrent = 'true'
+          k.onclick = () => { o.pick?.(c); redo() }
+          box.append(k)
+        }
+        li.append(box)
+      }
+      return li
+      }))
+  }
   function openPanel(title: string, rows: () => Row[]) {
     running = false
     hear(false)
@@ -690,55 +798,7 @@ async function start() {
     $('panel').querySelector('h2')!.textContent = tr(title)
     refresh = () => {
       $('cash').textContent = euro(wallet.p.money)
-      $('rows').replaceChildren(...rows().map(o => {
-        const li = document.createElement('li'), p = document.createElement('p'), b = document.createElement('b')
-        b.textContent = tr(o.title)
-        p.append(b, tr(o.text))
-        li.append(p)
-        if (o.range) {
-          const k = document.createElement('input'), line = document.createElement('span'), show = () => { line.textContent = tr(o.range!.say(Number(k.value))) }
-          Object.assign(k, { type: 'range', min: String(o.range.min), max: String(o.range.max), step: '1' })
-          k.value = String(o.range.value)
-          k.ariaLabel = tr(o.title)
-          k.oninput = show
-          show()
-          p.append(line, k)
-        }
-        if (o.button) {
-          const k = document.createElement('button')
-          k.textContent = tr(o.button)
-          k.disabled = !!o.off
-          k.onclick = () => { o.act?.(); refresh() }
-          li.append(k)
-        }
-        if (o.choices) {
-          const box = document.createElement('div')
-          box.className = 'choices'
-          for (const c of o.choices) {
-            const k = document.createElement('button')
-            k.textContent = tr(c.label)
-            if (c.now) k.ariaCurrent = 'true'
-            k.onclick = () => { c.act(); refresh() }
-            box.append(k)
-          }
-          li.append(box)
-        }
-        if (o.colours) {
-          const box = document.createElement('div')
-          box.id = 'swatches'
-          for (const c of o.colours) {
-            const k = document.createElement('button')
-            k.style.background = `#${c.toString(16).padStart(6, '0')}`
-            k.ariaLabel = tr('Colour')
-            k.disabled = !!o.off
-            if (o.now === c) k.ariaCurrent = 'true'
-            k.onclick = () => { o.pick?.(c); refresh() }
-            box.append(k)
-          }
-          li.append(box)
-        }
-        return li
-      }))
+      list($('rows'), rows(), refresh)
     }
     refresh()
   }
@@ -982,10 +1042,12 @@ async function start() {
     traffic.resize(s.traffic)
     walkers.resize(s.people)
     clutter.quality(q !== 'low')
+    grass.quality(q)
     resize()
   }
   let greeted = false, told = false
   function play() {
+    if (newcomer()) return choose()
     if (!greeted && !story.done && !story.mission) toast('Lola needs a driver', 'She is waiting near Plaza de las Flores. Look for the white light, or open Story in the menu.', 9)
     greeted = true
     if (unseen) { const k = unseen; unseen = null; attend(arena!.places[k.place], GUESTS[games() % GUESTS.length], k) }
@@ -1008,7 +1070,7 @@ async function start() {
     $('hud').hidden = true
     $('play').textContent = tr('Continue')
     $('note').textContent = tr('Paused. Your progress is saved.')
-    $('reset').hidden = false
+    $('reset').hidden = $('again').hidden = false
   }
   // The Back button or gesture of the phone pauses the game first. Only from the menu it leaves the page.
   addEventListener('popstate', () => {
@@ -1021,6 +1083,7 @@ async function start() {
   setInterval(() => running && save(), 15000)
 
   function save() {
+    if (erased) return
     try {
       if (player.y < 0 || (driving && driving.y < 0)) return // keep the last save on dry land
       const at = spotOutside()
@@ -1286,6 +1349,7 @@ async function start() {
   }
   /** Before the first game the main page shows a slow flight around the Cathedral, or around the place where you stopped. */
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (calm) wind.force.value = 0
   const cathedral = { x: city.spawn[0] + (city.sample ? 0 : 74), z: city.spawn[1] - (city.sample ? 0 : 24) }, resume = spotOutside()
   const sight = Math.hypot(resume.x - cathedral.x, resume.z - cathedral.z) > 650 ? { x: resume.x, z: resume.z } : cathedral
   /** The place on the roof of your house from which the terrace looks at the Cathedral. */
@@ -1323,7 +1387,7 @@ async function start() {
   }
   function draw(dt: number) {
     if (interiors.inside?.home && begun && (viewAge += dt) > 25) { viewAge = 0; lookOut() }
-    const at = seat ? { ...fromArena(0, 0), heading: 0 } : begun ? driving ?? player : { ...sight, heading: 0 }, eye = camera.position
+    const at = seat ? { ...fromArena(0, 0), heading: 0 } : begun || choosing ? driving ?? player : { ...sight, heading: 0 }, eye = camera.position
     heaven.dome.position.set(eye.x, 0, eye.z)
     // The terrace looks towards -z, the real view towards the Cathedral: turn the sky, so the clouds fit together.
     heaven.dome.rotation.y = interiors.inside?.home ? Math.PI - Math.atan2(cathedral.x - ROOF[0], cathedral.z - ROOF[2]) : 0
@@ -1349,7 +1413,7 @@ async function start() {
     const SUN = daylight.dir
     // The shadow area follows a point ahead of the player, in whole texels so edges do not crawl.
     if (sun.castShadow) {
-      const wide = begun ? 72 : 150, texel = (wide * 2) / sun.shadow.mapSize.x, ahead = begun && !seat ? 34 : 0, box = sun.shadow.camera
+      const wide = choosing ? 30 : begun ? 72 : 150, texel = (wide * 2) / sun.shadow.mapSize.x, ahead = begun && !seat && !choosing ? 34 : 0, box = sun.shadow.camera
       if (box.right !== wide) { box.left = box.bottom = -wide; box.right = box.top = wide; box.updateProjectionMatrix() }
       const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize(), up = new THREE.Vector3().crossVectors(SUN, right)
       const p = new THREE.Vector3(at.x + Math.sin(yaw) * ahead, 0, at.z + Math.cos(yaw) * ahead)
@@ -1367,6 +1431,9 @@ async function start() {
     tram.draw(eye, daylight.night)
     plaza?.draw(eye, now / 1000, daylight.night)
     if (!interiors.inside && !seat) clutter.draw(eye, driving ?? player)
+    wind.time.value = (now / 1000) % 3600
+    grass.mesh.visible = !interiors.inside && !seat && grass.count > 0
+    if (!interiors.inside && !seat) grass.draw(eye, driving ?? player, driving ? 1.5 : 0.55)
     lights.draw(daylight.night, cars, driving, eye, CarFleet.lens)
     if (driving && driving.damage > 0.45 && Math.random() < dt * 14 * driving.damage) puffs.push({ x: driving.x + Math.sin(driving.heading) * 1.6, y: 0.9 + driving.y, z: driving.z + Math.cos(driving.heading) * 1.6, age: 0 })
     smoke.begin()
@@ -1401,7 +1468,7 @@ async function start() {
     const sway = player.y <= AFLOAT + 0.05 ? Math.sin(now / 500) * 0.05 : 0
     figures.length = 0
     if (!driving && !seat) figures.push({ ...player, y: player.y + sway })
-    crowd.draw([...figures, ...(league ? league.people : queue), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...match.people, ...(penalties.on ? [penalties.keeper] : []), ...(interiors.inside?.people ?? []), ...police.units.flatMap(u => u.officer ?? []), ...walkers.list], eye)
+    crowd.draw([...figures, ...(league ? league.people : queue), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...match.people, ...(penalties.on ? [penalties.keeper] : []), ...(interiors.inside?.people ?? []), ...police.units.flatMap(u => u.officer ?? []), ...(choosing ? walkers.list.filter(p => Math.hypot(p.x - eye.x, p.z - eye.z) > 6) : walkers.list)], eye)
     splash.update(dt)
     paint()
   }
@@ -1513,9 +1580,10 @@ async function start() {
       input.moveX = input.moveY = 0
       for (debt = Math.min(debt + dt, 0.05); debt >= STEP; debt -= STEP) step()
     } else yaw += dt * 0.05
-    if (begun) moveCamera(dt)
+    if (choosing) stage()
+    else if (begun) moveCamera(dt)
     else tour(dt)
-    if (!running) aside()
+    if (!running && !choosing) aside()
     draw(running || !begun ? dt : 0)
     if (!manual) requestAnimationFrame(frame)
   }
@@ -1529,10 +1597,11 @@ async function start() {
   }
   await Promise.race([renderer.compileAsync(scene, camera).catch(() => {}), new Promise(done => setTimeout(done, 5000))])
   $<HTMLButtonElement>('play').disabled = false
+  $('again').hidden = newcomer()
   last = now = performance.now()
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { set now(v: number) { now = v }, grass, choose, stage, get choosing() { return choosing }, clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, get camYaw() { return yaw }, set pitch(v: number) { pitch = v },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); paint() },

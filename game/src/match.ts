@@ -2,7 +2,7 @@ import type { Collision, Vec } from './collision'
 import type { Navigation } from './navigation'
 import { Person } from './pedestrians'
 import type { Sidewalks } from './sidewalks'
-import { randomLook } from './people'
+import { asMan, randomLook } from './people'
 import { gate, headingOf, OUTER, PITCH, toWorld } from './stadium'
 
 export type Phase = 'before' | 'play' | 'after'
@@ -30,7 +30,7 @@ export class Match {
 
   constructor(private net: Navigation, private walks: Sidewalks, private world: Collision, private rnd: () => number) {
     for (const team of [0, 1] as const) PLACES.forEach(([x, z], i) => {
-      const look = { ...randomLook(rnd), long: false, shirt: i === 0 ? (team ? 0x2b2d33 : 0xe0a526) : team ? 0xf1efe8 : 0xa3242b, trousers: team ? 0x2f4a66 : 0xe9e4da, hair: rnd() < 0.6 ? 0x9a9894 : 0x3a2618 } // veterans
+      const look = { ...asMan(randomLook(rnd)), shirt: i === 0 ? (team ? 0x2b2d33 : 0xe0a526) : team ? 0xf1efe8 : 0xa3242b, trousers: team ? 0x2f4a66 : 0xe9e4da, hair: rnd() < 0.6 ? 0x9a9894 : 0x3a2618 } // veterans
       const s = team ? -1 : 1
       this.players.push({ p: new Person(look), team, hx: x * s, hz: z * s, x: x * s, z: z * s })
     })

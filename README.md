@@ -57,6 +57,8 @@ python mapbuilder/build_city.py build
 | Facts about real places | `game/src/murcia.ts`, with their sources in `FACTS.md` |
 | Colours of day, evening and night | `MOODS` in `game/src/daylight.ts` |
 | The Ultra setting: soft shadows and glow | `game/src/ultra.ts` |
+| Grass and wind | `game/src/grass.ts`, `game/src/wind.ts` |
+| Figures, hair and clothes | `game/src/people.ts` |
 | Terraces, benches, bins and other things in the streets | `TRAITS` and `place` in `game/src/clutter.ts` |
 | Mountains | `game/src/horizon.ts`, made by `mapbuilder/build_horizon.py` |
 | Facts, dishes, garages | `game/src/murcia.ts` |

@@ -17,6 +17,8 @@ export class Wallet {
       if (s?.v === 1 && Number.isFinite(s.money)) this.p = { ...fresh(), ...s }
     } catch { /* start with a new wallet */ }
   }
+  /** Everything back to the first day. */
+  erase() { this.p = fresh(); this.save() }
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.p)) } catch { /* play without saving */ } }
   earn(n: number) { this.p.money = Math.max(0, Math.round((this.p.money + n) * 100) / 100); this.save() }
   pay(n: number) {

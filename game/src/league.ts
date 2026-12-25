@@ -1,6 +1,6 @@
 import type { Vec } from './collision'
 import { Person } from './pedestrians'
-import { randomLook, type Look } from './people'
+import { asMan, randomLook, type Look } from './people'
 
 /** Half the length and width of the pitch. Local frame: x along the pitch, z across it. */
 export const FIELD = { x: 52.5, z: 34 }
@@ -57,12 +57,12 @@ export class League {
   private threat = false
 
   constructor(readonly guest: Club, private rnd: () => number, private place: (x: number, z: number) => Vec, private turn: (dx: number, dz: number) => number) {
-    const kit = (c: Club, gk: boolean): Look => ({ ...randomLook(rnd), long: false, plain: true, shirt: gk ? c.keeper : c.shirt, trousers: c.shorts, size: 0.99 + rnd() * 0.08 })
+    const kit = (c: Club, gk: boolean): Look => ({ ...asMan(randomLook(rnd)), plain: true, shirt: gk ? c.keeper : c.shirt, trousers: c.shorts, size: 0.99 + rnd() * 0.08 })
     for (const team of [0, 1] as const) SHAPE[team].forEach(([hx, hz], i) => {
       const s = team ? -1 : 1
       this.men.push({ p: new Person(kit(team ? guest : HOME, i === 0)), team, gk: i === 0, hx, hz, x: s * (i * 2 - 11), z: -7 - team * 3, vx: 0, vz: 0, think: rnd() * 0.2, busy: 0, hold: 0 })
     })
-    for (let i = 0; i < 3; i++) this.officials.push(new Person({ ...randomLook(rnd), long: false, plain: true, shirt: 0x22252b, trousers: 0x22252b, size: 1 }))
+    for (let i = 0; i < 3; i++) this.officials.push(new Person({ ...asMan(randomLook(rnd)), plain: true, shirt: 0x22252b, trousers: 0x22252b, size: 1 }))
     // Before the match both teams stand in a row in front of Tribuna Preferente.
     this.men.forEach((m, i) => { m.x = (m.team ? 1 : -1) * (2 + (i % 11) * 1.15); m.z = -FIELD.z + 7 })
     this.show(0)
