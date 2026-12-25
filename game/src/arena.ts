@@ -9,7 +9,7 @@ import { dark } from './textures'
 /**
  * Nueva Condomina, the ground of Real Murcia since 2006. Place, outline and size come from the map; the number of rows, their depth and
  * the distance to the pitch follow the published plans; colours and facade follow photographs. Details are simplified.
- * In its own frame x runs along the pitch to the north and z across it to the east. The main stand is in the west.
+ * In its own frame x runs along the pitch to the north and z across it to the east. Tribuna Preferente is in the west.
  */
 const CX = -1554.5, CZ = -6457.5
 export const ARENA = 'Nueva Condomina'
@@ -25,6 +25,18 @@ const BACK = HIGH.o + HIGH.rows * HIGH.deep, TOP = HIGH.y + HIGH.rows * HIGH.ris
 const RED = '#b01e26', DEEP = '#8e1a20', PALE = '#e9e7e1', GREY = '#b4b7b8', CONCRETE = '#a7a49d', DARK = '#23272b', STEEL = '#dfe2e3'
 /** Along the ring one block of seats and its stairs take this many metres. */
 const BLOCK = 12.6, AISLE = 1.25
+
+/** The official names, by side: west, north, east, south. */
+export const STANDS = ['Tribuna Preferente', 'Fondo Norte', 'Tribuna Lateral', 'Fondo Sur'] as const
+
+/** "REAL MURCIA" in red seats on the lower tier of Tribuna Lateral, read from the other side: seven lines from top to bottom, two rows each. */
+const GLYPHS: Record<string, string> = {
+  R: '11110 10001 10001 11110 10100 10010 10001', E: '11111 10000 10000 11110 10000 10000 11111', A: '01110 10001 10001 11111 10001 10001 10001', L: '10000 10000 10000 10000 10000 10000 11111',
+  M: '10001 11011 10101 10101 10001 10001 10001', U: '10001 10001 10001 10001 10001 10001 01110', C: '01111 10000 10000 10000 10000 10000 01111', I: '11111 00100 00100 00100 00100 00100 11111', ' ': '000 000 000 000 000 000 000',
+}
+const LINES = Array.from({ length: 7 }, (_, i) => [...'REAL MURCIA'].map(c => GLYPHS[c].split(' ')[i]).join('0')), DOT = 1.12
+/** Is this seat red? x: metres along the pitch, row: counted from the grass. */
+export const lettered = (x: number, row: number) => LINES[6 - Math.floor((row - 1) / 2)]?.[Math.floor(LINES[0].length / 2 - x / DOT)] === '1'
 
 interface Post { cx: number; cz: number; nx: number; nz: number; s: number; side: 0 | 1 | 2 | 3 | -1; along: number }
 /** Points around the pitch with the direction outwards. side: 0 west, 1 north, 2 east, 3 south, -1 a corner. */
@@ -101,6 +113,13 @@ class Loft {
       for (let k = 0; k < 6; k++) this.col.push(c.r, c.g, c.b)
     }
     return this
+  }
+  /** A piece of a row on the straight east side, from x0 down to x1. s: distance along the ring at x = 0. */
+  piece(x0: number, x1: number, o0: number, y0: number, o1: number, y1: number, colour: string, s: number, unit: number, v0: number, v1: number) {
+    const c = new THREE.Color(colour), u0 = (s - x0) / unit, u1 = (s - x1) / unit
+    this.pos.push(x0, y0, B + o0, x1, y0, B + o0, x1, y1, B + o1, x0, y0, B + o0, x1, y1, B + o1, x0, y1, B + o1)
+    this.uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1)
+    for (let k = 0; k < 6; k++) this.col.push(c.r, c.g, c.b)
   }
   geometry() {
     const g = new THREE.BufferGeometry()
@@ -181,13 +200,27 @@ export class Arena {
     }
 
     // ---- stands
-    const body = new Loft(posts, s), chairs = new Loft(posts, s), box_ = (p: Post) => p.side === 0 && Math.abs(p.along) < 40 // the boxes of the main stand
+    const body = new Loft(posts, s), chairs = new Loft(posts, s), box_ = (p: Post) => p.side === 0 && Math.abs(p.along) < 40 // the boxes of Tribuna Preferente
     body.strip(0, 0, 0, LOW.y, PALE).strip(0, LOW.y, LOW.o, LOW.y, CONCRETE)
+    const east = s[posts.findIndex(p => p.side === 2)] + SIDE_A
     const tier = (t: typeof LOW, seat: string) => {
+      const keep = (p: Post, q: Post) => t !== LOW || p.side !== 2 || q.side !== 2 // those rows come below, with the letters
       for (let i = 0; i < t.rows; i++) {
         const o = t.o + i * t.deep, y = t.y + i * t.rise
         body.strip(o, y, o + t.deep, y, CONCRETE).strip(o + t.deep, y, o + t.deep, y + t.rise, '#948f87')
-        chairs.strip(o + 0.3, y + 0.27, o + 0.62, y + 0.25, seat, undefined, unit, 0, 0.42).strip(o + 0.62, y + 0.25, o + 0.72, y + 0.62, seat, undefined, unit, 0.42, 1)
+        chairs.strip(o + 0.3, y + 0.27, o + 0.62, y + 0.25, seat, keep, unit, 0, 0.42).strip(o + 0.62, y + 0.25, o + 0.72, y + 0.62, seat, keep, unit, 0.42, 1)
+        if (t !== LOW) continue
+        for (let x = SIDE_A; x > -SIDE_A + 0.01;) { // seats of one colour in one piece
+          const red = lettered(x - 0.01, i)
+          let end = x
+          do end -= DOT / 2; while (end > -SIDE_A && lettered(end - 0.01, i) === red)
+          end = Math.max(-SIDE_A, end)
+          // Letters begin and end between two dots.
+          const c = red ? '#c21f29' : seat
+          chairs.piece(x, end, o + 0.3, y + 0.27, o + 0.62, y + 0.25, c, east, unit, 0, 0.42)
+          chairs.piece(x, end, o + 0.62, y + 0.25, o + 0.72, y + 0.62, c, east, unit, 0.42, 1)
+          x = end
+        }
       }
     }
     tier(LOW, '#f2f1ec')
@@ -206,7 +239,7 @@ export class Arena {
     const step = new THREE.InstancedMesh(tinted(new THREE.BoxGeometry(AISLE - 0.1, 0.24, 0.42), '#d5d2ca'), solid, steps.length)
     steps.forEach((m, i) => step.setMatrixAt(i, m))
     step.frustumCulled = false
-    // Boxes with glass above the main stand
+    // Boxes with glass above Tribuna Preferente
     body.strip(BACK - 1.4, TOP - 0.4, BACK - 1.4, TOP + 2.9, '#6f8791', box_).strip(BACK - 2, TOP + 2.9, BACK + 2.6, TOP + 2.9, PALE, box_).strip(BACK - 2, TOP + 2.7, BACK - 2, TOP + 3.3, RED, box_)
     for (let x = -40; x <= 40; x += 4) extra.push(box(0.16, 3.3, 0.2, x, TOP + 1.25, -(B + BACK - 1.45), PALE))
 
@@ -349,8 +382,8 @@ export class Arena {
           if (t === HIGH && p.side === 0 && Math.abs(p.along) < 41 && i > t.rows - 3) continue // boxes
           if (p.side < 0 && t === HIGH && i > 5 && corners.some((c, j) => j % 2 === 1 && Math.hypot(at(c.p, 25)[0] - x, at(c.p, 25)[1] - z) < 9)) continue // behind the screens
           const away = t === HIGH && p.side === 1 && p.along > 18 // guests sit in the north-east
-          const keen = r() + (p.side === 3 ? -0.45 : 0) + (t === LOW ? -0.12 : 0) + (i / t.rows) * 0.25 + (p.side < 0 ? 0.12 : 0) + (away ? (r() < 0.4 ? 0 : 9) : 0) // the south end fills first
-          all.push({ x, y, z, m: new THREE.Matrix4().makeRotationY(Math.atan2(-p.nx, -p.nz) + (r() - 0.5) * 0.35).setPosition(x, y, z), c: new THREE.Color(away ? ['#2456a6', '#e8e6df', '#24406b'][Math.floor(r() * 3)] : SHIRTS[Math.floor(r() * SHIRTS.length)]), keen })
+          const keen = r() + (p.side === 3 ? -0.45 : 0) + (t === LOW ? -0.12 : 0) + (i / t.rows) * 0.25 + (p.side < 0 ? 0.12 : 0) + (away ? (r() < 0.4 ? 0 : 9) : 0) // Fondo Sur fills first
+          all.push({ x, y, z, m: new THREE.Matrix4().makeRotationY(Math.atan2(-p.nx, -p.nz) + (r() - 0.5) * 0.35).setPosition(x, y, z), c: new THREE.Color(away ? ['#2456a6', '#e8e6df', '#24406b'][Math.floor(r() * 3)] : t === LOW && p.side === 2 && r() < 0.85 ? (lettered(x, i) ? '#b3161f' : '#f1ece2') : SHIRTS[Math.floor(r() * SHIRTS.length)]), keen }) // on Tribuna Lateral the shirts keep the letters readable
         }
       }
     }
@@ -368,11 +401,31 @@ export class Arena {
       const p = along(best), [x, z] = at(p, t.o + (row + 0.62) * t.deep)
       this.places.push({ name, about, price, x, y: t.y + row * t.rise + 0.27, z, face: Math.atan2(-p.nx, -p.nz) })
     }
-    seat('South end', 'Behind the goal, with the loudest fans', 12, 3, 5, LOW, 12)
-    seat('East stand', 'Close to the grass, on the halfway line', 20, 2, -4, LOW, 9)
-    seat('Main stand', 'High up in the west, the best view', 32, 0, 5, HIGH, 6)
+    // Saved matches remember the number of the place, so new ones go at the end.
+    seat('Fondo Sur', 'Behind the goal, with the loudest fans', 12, 3, 5, LOW, 12)
+    seat('Tribuna Lateral', 'Close to the grass, on the halfway line', 20, 2, -4, LOW, 9)
+    seat('Tribuna Preferente', 'High up in the west, the best view', 32, 0, 5, HIGH, 6)
+    seat('Fondo Norte', 'Behind the other goal, near the guest fans', 12, 1, -6, HIGH, 3)
 
-    // Big flags in the south end
+    // ---- names of the stands: on the wall between the tiers, and outside above the doors
+    STANDS.forEach((name, i) => {
+      const plate = (dark_: boolean) => lit(new THREE.MeshLambertMaterial({ map: picture(1024, 96, g => { g.fillStyle = dark_ ? RED : PALE; g.fillRect(0, 0, 1024, 96); g.fillStyle = dark_ ? '#fff' : RED; g.font = '700 78px Rubik, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name.toUpperCase(), 512, 52, 990) }).t }), 0.7)
+      const put_ = (where: number, wide: number, high: number, o: number, y: number, out: boolean, m: THREE.Material) => {
+        let p = posts[0], d = Infinity
+        for (let k = 0; k < 400; k++) { const q = along((k / 400) * long), e = Math.abs(q.along - where); if (q.side === i && e < d) { d = e; p = q } }
+        const [x, z] = at(p, o)
+        ;(out ? this.group : this.inside).add(new THREE.Mesh(new THREE.PlaneGeometry(wide, high).rotateY(Math.atan2(out ? p.nx : -p.nx, out ? p.nz : -p.nz)).translate(x, y, z), m))
+      }
+      // Between two of the dark ways out, which are at every second flight of stairs
+      const inner = plate(false), outer = plate(true), exits: number[] = []
+      for (let k = 0; k < blocks; k += 2) { const p = along((k + 0.5) * unit); if (p.side === i) exits.push(p.along) }
+      exits.sort((a, b) => a - b)
+      const gaps = exits.slice(1).map((e, k) => (e + exits[k]) / 2)
+      for (const w of gaps) put_(w, 17, 1.6, HIGH.o - 0.09, (lowTop + HIGH.y) / 2, false, inner)
+      for (const w of i ? [-20, 20] : [-39, 39]) put_(w, 20, 1.88, WALL + 0.12, 5.4, true, outer)
+    })
+
+    // Big flags in Fondo Sur
     const wave = new THREE.ShaderMaterial({
       side: THREE.DoubleSide, uniforms: { time: { value: 0 }, night: dark.night, up: { value: 0 } },
       vertexShader: `uniform float time, up; varying vec2 at; varying float bend; void main(){ at = uv; vec3 p = position; float t = time * 5.0 + instanceMatrix[3].z * 0.7; float a = sin(t * 0.45) * (0.35 + up * 0.5);

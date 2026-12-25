@@ -366,7 +366,7 @@ async function start() {
     const guest = GUESTS[games() % GUESTS.length]
     openPanel(ARENA, () => [
       { title: `${MURCIA.name} - ${guest.name}`, text: `League match, kick-off ${clock(KICKOFF)}. The match takes about six minutes.` },
-      ...arena!.places.map(p => ({ title: p.name, text: p.about, button: euro(p.price), off: wallet.p.money < p.price, act: () => { if (!wallet.pay(p.price)) return; sound?.coins(); closePanel(); attend(p, guest) } })),
+      ...[...arena!.places].sort((a, b) => a.price - b.price).map(p => ({ title: p.name, text: p.about, button: euro(p.price), off: wallet.p.money < p.price, act: () => { if (!wallet.pay(p.price)) return; sound?.coins(); closePanel(); attend(p, guest) } })),
       { title: 'Your season', text: record() },
     ])
   }

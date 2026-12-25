@@ -7,7 +7,7 @@ import { Navigation } from '../src/navigation'
 import { Delivery, payment } from '../src/delivery'
 import { medal, Race, tracks } from '../src/races'
 import { Pedestrians } from '../src/pedestrians'
-import { addArena, toArena, fromArena, arenaHeading, door as arenaDoor } from '../src/arena'
+import { addArena, toArena, fromArena, arenaHeading, door as arenaDoor, lettered } from '../src/arena'
 import { FIELD, GUESTS, League } from '../src/league'
 import { parkingBays } from '../src/lots'
 import { buildChunk, partition } from '../src/chunk'
@@ -440,6 +440,14 @@ test('on foot the camera swings behind the player, without spinning when steppin
   expect(after(Math.PI, 3, 3)).toBe(0) // straight towards the camera
   expect(after(1.2, 0, 3)).toBe(0) // standing still
   expect(follow(3.1, -3.1, 3, 1)).toBeGreaterThan(3.1) // takes the short way round
+})
+test('the red seats of Tribuna Lateral spell the name of the club, in the middle of the stand', () => {
+  const row = (i: number) => Array.from({ length: 112 }, (_, k) => (lettered(55.5 - k, i) ? '#' : '.')).join('') // from the north end to the south end, as seen from the other side
+  expect([row(0), row(15)].join('')).not.toContain('#') // the first and the last row stay white
+  const first = row(14).indexOf('#'), last = row(14).lastIndexOf('#')
+  expect(Math.abs(first + last - 111)).toBeLessThan(6)
+  expect(row(13).slice(first).startsWith('####')).toBe(true) // the R begins in the north, with its bow on top
+  expect(row(2).slice(first, first + 6)).toMatch(/^#+\.+#/) // and has two legs at the bottom
 })
 test('a match goes on at the same score and minute after the page was closed', () => {
   const make = () => new League(GUESTS[0], seeded(3), fromArena, arenaHeading), l = make()
