@@ -14,4 +14,4 @@ node pack.mjs /tmp/people                     # writes game/public/people/people
 
 `faces.py` takes the small portraits for choosing your character (`game/public/people/faces.webp`).
 
-`cast.txt` says who takes part. The order matters: `model` in `game/src/story.ts` and `game/src/police.ts` counts from 0 in this list, and so does `PERSONS` in `game/src/people.ts`, which says what each person looks like and what can be dyed.
+`cast.txt` says who takes part. The order matters: `model` in `game/src/story.ts` and `game/src/police.ts` counts from 0 in this list, and so does `PERSONS` in `game/src/people.ts`, which says what each person looks like and what can be dyed. Raise `CAST` in `game/src/folk.ts` when somebody changes.

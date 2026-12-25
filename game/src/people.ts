@@ -31,7 +31,7 @@ export function randomLook(r: () => number): Look {
 export const asMan = (l: Look): Look => ({ ...l, long: false, woman: false, style: l.style === 'curls' ? 'curls' : 'short' })
 /** The real models in their order (folk/cast.txt): how the simple figure should look until they arrive, and what can be dyed. */
 export const PERSONS: { style: Style; skin: number; hair: number; dye: string; beard?: boolean }[] = ([
-  ['tail', 0, 0xd6b069, 'sth'], ['tail', 0, 0x3a2618, 'sh'], ['long', 1, 0x241812, 'th'], ['short', 0, 0x241812, 'th'], ['long', 1, 0xe9e4da, ''], ['long', 0, 0x3a2618, 'sth'], ['bun', 0, 0x6b4526, 'th'],
+  ['tail', 0, 0xd6b069, 'sth'], ['tail', 0, 0x3a2618, 'sh'], ['long', 1, 0x241812, 'th'], ['short', 0, 0x241812, 'th'], ['tail', 0, 0x3a2618, 'th'], ['long', 0, 0x3a2618, 'sth'], ['bun', 0, 0x6b4526, 'th'],
   ['tail', 0, 0x3a2618, 'h'], ['short', 0, 0xd6b069, 'th'], ['short', 0, 0x6b4526, 'th'], ['bun', 0, 0xd6b069, 'sth'], ['curls', 2, 0x241812, 'h'], ['short', 3, 0x241812, 'h'], ['short', 0, 0x241812, 'th'],
   ['short', 0, 0x3a2618, 'sh'], ['short', 1, 0x241812, 'sth'], ['short', 0, 0x8d8a86, 'th'], ['curls', 3, 0x241812, 'th', true], ['short', 1, 0x8d8a86, 'th', true], ['curls', 1, 0x6b4526, 'sth'], ['short', 1, 0x3a2618, 'sth'],
   ['short', 0, 0x6b4526, 'sth'], ['short', 4, 0x241812, 't'], ['short', 1, 0x3a2618, 't'], ['short', 0, 0x6b4526, 'st'], ['short', 0, 0x9c7440, 'sth'], ['short', 3, 0x241812, 't', true], ['short', 0, 0x241812, 'h'],
