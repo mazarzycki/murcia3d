@@ -193,9 +193,10 @@ export function buildChunk(o: ChunkData): Chunk {
         const at = (k + (look === 'modern' ? 0.36 : 0.5)) * wide, x = ax + dx * at, z = az + dz * at
         put(balconies, x, z, M.compose(new THREE.Vector3(x, split + f * FLOOR + 0.06, z), turn, new THREE.Vector3(has, 1, 1)))
       }
+      // The top of the awning stays below the name of the shop.
       if (front === L.shopAwning || front === L.cafe) for (let k = 0; k < units; k++) {
         const w = len / units, at = (k + 0.5) * w, x = ax + dx * at, z = az + dz * at
-        put(awnings, x, z, M.compose(new THREE.Vector3(x, 3.1, z), turn, new THREE.Vector3(w * 0.86, 1, 1)), new THREE.Color(AWNINGS[(seed >> 3) % AWNINGS.length]))
+        put(awnings, x, z, M.compose(new THREE.Vector3(x, split * 0.72, z), turn, new THREE.Vector3(w * 0.86, 1, 1)), new THREE.Color(AWNINGS[(seed >> 3) % AWNINGS.length]))
       }
     }
     if (pitched) {

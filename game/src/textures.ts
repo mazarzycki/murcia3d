@@ -124,7 +124,7 @@ function paint(): Record<number, (p: Painter) => void> {
       p.wall('#fff', 3); p.r(0, 206, 256, 50, '#d8d4cb', true)
       for (const x of [6, 90, 174]) p.window(x + 2, 34, 74, 168, '#3e4347', 1)
     },
-    [L.shopAwning]: p => { front(p); p.r(16, 25, 224, 37, '#40352d'); p.window(26, 72, 132, 150, '#3a2f28', 2); p.window(176, 72, 56, 184, '#54382a', 1) },
+    [L.shopAwning]: p => { front(p); p.r(16, 16, 224, 37, '#40352d'); p.window(26, 72, 132, 150, '#3a2f28', 2); p.window(176, 72, 56, 184, '#54382a', 1) },
     [L.shopGlass]: p => {
       front(p); p.r(6, 18, 244, 34, '#26323a')
       p.window(10, 60, 150, 172, '#cfd3d5', 2); p.window(172, 60, 74, 196, '#cfd3d5', 1)
@@ -137,7 +137,7 @@ function paint(): Record<number, (p: Painter) => void> {
       for (const x of [147, 184]) for (const y of [66, 130, 194]) { p.r(x, y, 25, 50, '#6d4830'); p.r(x, y, 25, 3, 'rgba(0,0,0,.35)') }
     },
     [L.cafe]: p => {
-      front(p); p.r(0, 22, 256, 32, '#7c2f22')
+      front(p); p.r(0, 16, 256, 36, '#7c2f22')
       p.window(12, 66, 104, 190, '#5c3b28', 2); p.window(132, 66, 112, 130, '#5c3b28', 3); p.r(132, 196, 112, 32, '#6d4830')
     },
     [L.garage]: p => {

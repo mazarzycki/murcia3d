@@ -145,5 +145,5 @@ export const SHOP_CODE = `
     if (sheet == 11.0) { float c = mod(code + unit, 4.0); k = c < 1.5 ? 11.0 : c < 2.5 ? 10.0 : 0.0; }
     return vec2(k, n);
   }
-  vec4 plateOf(float sheet) { return sheet == 8.0 ? vec4(0.07, 0.766, 0.93, 0.895) : sheet == 9.0 ? vec4(0.023, 0.797, 0.977, 0.93) : vec4(0.02, 0.786, 0.98, 0.914); }
+  vec4 plateOf(float sheet) { return sheet == 8.0 ? vec4(0.07, 0.803, 0.93, 0.932) : sheet == 9.0 ? vec4(0.023, 0.797, 0.977, 0.93) : vec4(0.02, 0.805, 0.98, 0.932); }
   vec4 paneOf(float sheet) { return sheet == 8.0 ? vec4(0.1, 0.133, 0.617, 0.72) : sheet == 9.0 ? vec4(0.04, 0.094, 0.625, 0.766) : vec4(0.516, 0.234, 0.953, 0.742); }`
