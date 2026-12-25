@@ -61,6 +61,7 @@ a{color:inherit;text-underline-offset:3px}
 /* ---- main page */
 #menu{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;justify-content:space-between;gap:20px;padding:max(22px,env(safe-area-inset-top)) clamp(20px,4vw,56px) max(18px,env(safe-area-inset-bottom));background:linear-gradient(78deg,rgba(16,31,62,.82) 0,rgba(16,31,62,.5) 34%,rgba(16,31,62,0) 62%)}
 h1{margin:0;font:400 1em/1 "Yeseva One",Georgia,serif;--t:clamp(46px,min(11vw,15vh),104px);width:max-content;max-width:100%}
+.sub b{display:inline-block;margin-left:.6em;padding:.28em .6em .3em;border-radius:6px;background:#ffd12e;color:#101f3e;font:600 .5em/1 Rubik,system-ui,sans-serif;vertical-align:.18em;text-shadow:none}
 .sign{display:grid;grid-template-columns:repeat(6,var(--t));gap:2px;width:max-content;padding:2px;background:var(--grout);position:relative;box-shadow:0 10px 34px rgba(8,18,40,.45)}
 .sign i{height:calc(var(--t)*1.12);display:grid;place-items:center;font-style:normal;font-size:calc(var(--t)*.68);color:var(--cobalt);padding-bottom:.04em;background:radial-gradient(120% 90% at 28% 16%,#fff 0,var(--glaze) 46%,#e4edf1 100%)}
 .sign i:first-child{padding-left:.16em}.sign i:last-child{padding-right:.14em}

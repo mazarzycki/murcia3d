@@ -216,10 +216,17 @@ export class Folk {
   }
   /** Fetches people and pictures. small: half the size, for simple phones. */
   static async load(scene: THREE.Scene, small: boolean, from = './people/') {
-    const get = async (f: string) => { const r = await fetch(from + f); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r }
-    const file = await get('people.bin'), raw = new Uint8Array(await new Response(file.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), lib = unpack(raw)
+    // On the road the connection comes and goes, so every file gets a few chances.
+    const get = async (f: string) => {
+      for (let n = 0; ; n++) {
+        try { const r = await fetch(from + f); if (!r.ok) throw new Error(String(r.status)); return await r.blob() }
+        catch (e) { if (n === 4) throw new Error(`${f}: ${e instanceof Error ? e.message : e}`); await new Promise(r => setTimeout(r, 700 * 2 ** n)) }
+      }
+    }
+    const file = await get('people.bin'), start = new Uint8Array(await file.slice(0, 2).arrayBuffer()), zipped = start[0] === 0x1f && start[1] === 0x8b // some servers unpack it themselves
+    const lib = unpack(new Uint8Array(await (zipped ? new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))) : file).arrayBuffer()))
     const pictures = await Promise.all(lib.people.map(async (_, i) => {
-      const t = new THREE.Texture(await createImageBitmap(await (await get(`${String(i).padStart(2, '0')}.webp`)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(small && { resizeWidth: 384, resizeHeight: 256 }) }))
+      const t = new THREE.Texture(await createImageBitmap(await get(`${String(i).padStart(2, '0')}.webp`), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(small && { resizeWidth: 384, resizeHeight: 256 }) }))
       t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; t.needsUpdate = true
       return t
     }))

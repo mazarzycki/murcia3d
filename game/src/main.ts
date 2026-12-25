@@ -240,6 +240,7 @@ async function start() {
   if (wallet.p.rides || wallet.p.cards.length) $('note').textContent = tr(`You have ${euro(wallet.p.money)} and ${wallet.p.cards.length} of ${postcards.length} postcards.`)
 
   if (TEST) {
+    document.querySelector('.sub')!.append(Object.assign(document.createElement('b'), { textContent: tr('Test version') }))
     $('note').textContent = tr('Test version: new things are tried here first. Your normal game stays as it is.')
     document.head.append(Object.assign(document.createElement('meta'), { name: 'robots', content: 'noindex' }))
   }
@@ -899,6 +900,7 @@ async function start() {
   }
   $('language').textContent = language === 'es' ? 'English' : 'Español'
   $('language').onclick = () => { if (begun) save(); setLanguage(language === 'es' ? 'en' : 'es') }
+  let real: 'loading' | 'here' | 'failed' = 'loading', trouble = ''
   $('settings').onclick = () => page('Settings', () => [
     { title: 'Graphics', text: tr({ low: 'Low: for older phones, or to save battery', high: 'High: shadows, balconies, more traffic and people', ultra: 'Ultra: also soft shadows in corners and glowing lights. For strong phones' }[quality]) + (measured ? `. ${tr(`Last minute of play: ${measured} frames per second`)}` : ''),
       choices: ([['low', 'Low'], ['high', 'High'], ['ultra', 'Ultra']] as const).map(([q, label]) => ({ label, now: quality === q, act: () => { if (quality !== q) measured = 0; setQuality(q); remember() } })) },
@@ -911,6 +913,7 @@ async function start() {
       if (!soundOn) hear(false)
       try { localStorage.setItem(`${SAVE}-sound`, soundOn ? 'on' : 'off') } catch { /* not remembered */ }
     } },
+    ...(TEST || real !== 'here' ? [{ title: 'Realistic people', text: real === 'here' ? 'They are in the streets' : real === 'loading' ? 'Still loading' : `${tr('Could not be loaded')} (${trouble})`, ...(real === 'failed' && { button: 'Try again', act: invite }) }] : []),
   ])
   $('story').onclick = () => page('Story', () => [
     ...(story.mission ? [{ title: 'Your task', text: story.now?.task ?? story.mission.title, button: 'Stop mission', act: () => story.stop() }]
@@ -1609,7 +1612,11 @@ async function start() {
   const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8
   setQuality(kept === 'low' || kept === 'high' || kept === 'ultra' ? kept : memory < 6 ? 'low' : 'high')
   const light = () => QUALITY[quality] === QUALITY.low
-  Folk.load(scene, light()).then(f => { f.quality(light() ? 0.6 : 1); crowd.folk = f }).catch(() => { /* without the models people stay simple */ })
+  function invite() {
+    real = 'loading'
+    Folk.load(scene, light()).then(f => { f.quality(light() ? 0.6 : 1); crowd.folk = f; real = 'here' }).catch(e => { real = 'failed'; trouble = e instanceof Error ? e.message : String(e) }) // until then people stay simple
+  }
+  invite()
 
   let last = now, played = 0, shown = 0, debt = 0, slow = 0, frames = 0
   let minutes = 0
