@@ -992,7 +992,7 @@ async function start() {
     if (on && soundOn) {
       try {
         audio ??= new AudioContext({ latencyHint: 'interactive' })
-        sound ??= new Sound(audio, city)
+        if (!sound) { sound = new Sound(audio, city); sound.load().catch(() => { sound = null /* no recordings now: play silently, try again after the next pause */ }) }
         void audio.resume()
         sound.volume(0.9)
       } catch { sound = null /* no audio on this device: play silently */ }
@@ -1019,7 +1019,8 @@ async function start() {
     if (!sound) return
     const at = seat ? { ...fromArena(seat.x, seat.z), y: 0 } : spotOutside()
     sound.stands(league ? Math.min(1, league.noise * 0.55 + league.heat * 0.35 + league.cheer * 0.4) * (league.phase === 'end' && !league.cheer ? 0.4 : 1) : null, dt)
-    sound.volume(interiors.inside ? 0.5 : 0.9)
+    const room = interiors.inside
+    sound.volume(!room ? 0.9 : room.height > 9 ? 0.85 : 0.5)
     if ((placeWait -= dt) < 0) { placeWait = 0.4; place = surroundings(city, at.x, at.z); if (plaza) place.river = Math.min(place.river, Plaza.far(at.x, at.z)) }
     for (const c of cars) { if (c.impact > 1.2 && c.x < 1e5) sound.crash(c, c.impact); c.impact = 0 }
     sound.update({
@@ -1027,6 +1028,8 @@ async function start() {
       car: driving && driving.y > -1 ? { speed: driving.speed, throttle: input.gas ? 1 : 0, slip: driving.slip, kind: driving.kind === SCOOTER ? 'scooter' : driving.kind === MOTORCYCLE ? 'motorcycle' : driving.kind === KICK ? 'kick' : null } : null,
       traffic: cars.filter(c => c !== driving && (Math.abs(c.speed) > 0.3 || traffic.has(c))).map(c => ({ id: c, x: c.x, z: c.z, speed: c.speed, high: c.bike })),
       people: [...walkers.list, ...terraces.people].filter(p => Math.abs(p.x - at.x) < 28 && Math.abs(p.z - at.z) < 28).length + (ground && Math.hypot(at.x - gate.x, at.z - gate.z) < 130 ? Math.round(match.full * 30) : 0),
+      guests: interiors.inside || seat ? 0 : terraces.people.filter(p => p.pose && Math.abs(p.x - at.x) < 16 && Math.abs(p.z - at.z) < 16).length,
+      hall: !!interiors.inside && interiors.inside.height > 9,
       night: daylight.night,
       siren: police.chasing.map(u => u.car).sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0] ?? null,
     }, dt)
@@ -1181,6 +1184,7 @@ async function start() {
       if (!found) return
       driving = 'fly' in found ? mount(found) : found
       if (!driving.bike) sound?.door()
+      if (!traffic.has(driving)) sound?.start(driving.kind === SCOOTER ? 'scooter' : driving.kind === MOTORCYCLE ? 'motorcycle' : driving.kind === KICK ? 'kick' : null)
       driving.tip = driving.thrown = 0
       const cop = driving.kind === POLICE
       if (traffic.has(driving) || police.has(driving)) { // someone was in it

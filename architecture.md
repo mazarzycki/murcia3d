@@ -33,7 +33,7 @@
 | Murcia album: 17 postcards with facts, 5 dishes | Built |
 | Puente Viejo, Puente Nuevo, Teatro Romea, bus stops, taxi ranks, Christmas lights | Built, simplified |
 | Graphics setting: high or low | Built, in the menu |
-| Sound: engine, traffic, steps, crashes, horn, river, birds, Cathedral bells | Built, made in code without audio files |
+| Sound: engine, traffic, steps, crashes, horn, river, birds, Cathedral bells | Built from 63 public domain recordings (CC0) |
 | Tram, Nueva Condomina with league matches, Plaza Circular, your own flat | Built |
 | Frame rate on a real phone | 73 to 109 per second on a Galaxy S25 Ultra. Older phones not measured |
 
@@ -105,7 +105,8 @@ murcia-open-world/
     │   ├── landmarks.ts          Cathedral model
     │   ├── splash.ts             Water splash
     │   ├── textures.ts           All facades and ground, painted in code
-    │   ├── sound.ts              All sounds, made from tones and noise
+    │   ├── sound.ts              Plays and mixes the recordings: engines, streets, people, animals
+    │   ├── soundList.ts          Where each sound is in the two sound files (written by sounds/make.py)
     │   ├── sky.ts                Sky picture and sun direction
     │   ├── trees.ts              Orange, palm, plane and cypress trees
     │   ├── carModels.ts          Car designs, drawn in bulk

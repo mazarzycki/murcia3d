@@ -31,7 +31,8 @@ import { cards, DISHES, spots } from '../src/murcia'
 import { Police } from '../src/police'
 import { Signals } from '../src/signals'
 import { MISSIONS, Story } from '../src/story'
-import { surfaceAt, surroundings } from '../src/sound'
+import { layers, surfaceAt, surroundings } from '../src/sound'
+import { HITS, LOOPS } from '../src/soundList'
 import { bill, Taxi } from '../src/taxi'
 import { steerTo, Traffic } from '../src/traffic'
 import { STATS, Vehicle } from '../src/vehicle'
@@ -786,4 +787,15 @@ test('parked scooters can be taken from the street', () => {
   clutter.remove(one)
   expect(of('scooter').length).toBe(n - 1)
   expect(clutter.bike({ x: one.x + 500, z: one.z + 900 }, 0.01)).toBe(null)
+})
+
+test('engines glide from one recording to the next, and no sound runs into another', () => {
+  for (const kind of ['car', 'scooter', 'motorcycle'] as const) for (let f = 20; f < 260; f++) {
+    const w = layers(kind, f), power = w.reduce((a, b) => a + b * b, 0)
+    expect(power).toBeGreaterThan(0.95)
+    expect(power).toBeLessThan(1.05)
+  }
+  for (const list of [Object.values(LOOPS).map(l => [l.at, l.long]), Object.values(HITS).flat()]) {
+    for (let i = 1; i < list.length; i++) expect(list[i][0]).toBeGreaterThan(list[i - 1][0] + list[i - 1][1])
+  }
 })

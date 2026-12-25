@@ -67,6 +67,7 @@ python mapbuilder/build_city.py build
 | Facts, dishes, garages | `game/src/murcia.ts` |
 | Traffic light timing | top of `game/src/signals.ts` |
 | Sounds and their volume | `game/src/sound.ts` |
+| The recordings themselves | `sounds/make.py`, listed in `sounds/SOURCES.md` |
 | Car designs | `DESIGNS` in `game/src/carModels.ts` |
 | Cathedral model | `game/src/landmarks.ts` |
 | Start position and church heights | `START`, `TALL` in `mapbuilder/build_city.py` |
