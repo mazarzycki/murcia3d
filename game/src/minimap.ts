@@ -1,51 +1,31 @@
 import type { City } from './city'
 import { arrow, drawRoute, pin } from './bigmap'
+import { MapSheets } from './mapSheets'
 import type { Vec } from './collision'
 import type { Route } from './navigation'
 import type { Vehicle } from './vehicle'
 
-/** Draws the whole map once, then shows a turning window onto it. */
+/** A turning window onto the map. */
 export class Minimap {
-  readonly map = document.createElement('canvas')
+  readonly sheets: MapSheets
   private g: CanvasRenderingContext2D
-  /** The part of the world on the picture, with its surroundings. */
-  readonly area: City['bounds']
-  private k = 1.8 // map pixels per metre
   constructor(private view: HTMLCanvasElement, city: City) {
-    this.area = city.outer.bounds
-    const [x0, z0, x1, z1] = this.area, k = this.k
-    this.map.width = (x1 - x0) * k
-    this.map.height = (z1 - z0) * k
-    const g = this.map.getContext('2d')!
-    g.setTransform(k, 0, 0, k, -x0 * k, -z0 * k)
-    const fill = (rings: number[][], c: string) => {
-      g.fillStyle = c
-      g.beginPath()
-      for (const r of rings) {
-        g.moveTo(r[0], r[1])
-        for (let i = 2; i < r.length; i += 2) g.lineTo(r[i], r[i + 1])
-        g.closePath()
-      }
-      g.fill('evenodd')
-    }
-    const colours = { pave: '#dccbab', path: '#efe0c2', park: '#9dbb6c', road: '#fffaf0', water: '#6fb0b5' }
-    for (const s of city.outer.surfaces) fill(s.r, colours[s.k])
-    for (const b of city.outer.buildings) fill(b.r, '#b98f6c')
-    g.fillStyle = 'rgba(201,180,141,.5)' // the surroundings are paler: you cannot go there
-    g.fillRect(x0, z0, x1 - x0, z1 - z0)
-    for (const s of city.surfaces) fill(s.r, colours[s.k])
-    for (const b of city.buildings) fill(b.r, '#b98f6c')
+    this.sheets = new MapSheets(city)
     this.g = view.getContext('2d')!
   }
 
   draw(x: number, z: number, yaw: number, heading: number, cars: Vehicle[], goal: Vec | null, route: Route | null) {
-    const g = this.g, s = this.view.width, [x0, z0, x1, z1] = this.area, k = 1.2
+    const g = this.g, s = this.view.width, k = 1.2, r = (s / k) * 0.71
     g.setTransform(1, 0, 0, 1, 0, 0)
     g.fillStyle = '#c9b48d'
     g.fillRect(0, 0, s, s)
     g.translate(s / 2, s / 2)
     g.rotate(yaw + Math.PI) // the direction you look at is up
-    g.drawImage(this.map, -(x - x0) * k, -(z - z0) * k, (x1 - x0) * k, (z1 - z0) * k)
+    g.save()
+    g.scale(k, k)
+    g.translate(-x, -z)
+    this.sheets.draw(g, x - r, z - r, x + r, z + r, k)
+    g.restore()
     if (route && goal) drawRoute(g, route, goal, (px, pz) => [(px - x) * k, (pz - z) * k], 5)
     g.fillStyle = '#2f5d8a'
     for (const c of cars) {

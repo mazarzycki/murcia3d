@@ -66,7 +66,7 @@ export class BigMap {
   show() {
     this.open = true
     this.root.hidden = false
-    this.scale = Math.max(this.least() * 1.25, 1.1)
+    this.scale = 1.1
     this.x = this.state.me.x
     this.z = this.state.me.z
     this.draw()
@@ -91,7 +91,7 @@ export class BigMap {
   private pick(sx: number, sy: number) {
     const x = this.x + (sx - innerWidth / 2) / this.scale, z = this.z + (sy - innerHeight / 2) / this.scale
     const [x0, z0, x1, z1] = this.city.bounds
-    if (x < x0 || x > x1 || z < z0 || z > z1) return
+    if (x < x0 || x > x1 || z < z0 || z > z1 || !inArea(this.city.area, x, z)) return
     const near = this.shown.map(p => ({ p, d: Math.hypot(p.x - x, p.z - z) * this.scale })).filter(o => o.d < 34).sort((a, b) => a.d - b.d)[0]?.p
     this.onPick(near ? { x: near.x, z: near.z, name: near.shop ? tr(near.n) : near.n } : { x, z, name: '' })
     this.draw()
@@ -111,9 +111,13 @@ export class BigMap {
     g.setTransform(r, 0, 0, r, 0, 0)
     g.fillStyle = '#c9b48d'
     g.fillRect(0, 0, w, h)
-    const [ax0, az0, ax1, az1] = this.base.area, [bx, by] = at(ax0, az0)
     g.imageSmoothingQuality = 'high'
-    g.drawImage(this.base.map, bx, by, (ax1 - ax0) * s, (az1 - az0) * s)
+    g.save()
+    g.translate(w / 2, h / 2)
+    g.scale(s, s)
+    g.translate(-this.x, -this.z)
+    this.base.sheets.draw(g, this.x - w / 2 / s, this.z - h / 2 / s, this.x + w / 2 / s, this.z + h / 2 / s, s, 99)
+    g.restore()
 
     const { me, cars, goal, route } = this.state
     if (route && goal) drawRoute(g, route, goal, at, 6)
@@ -134,7 +138,7 @@ export class BigMap {
     g.lineJoin = 'round'
     this.shown = []
     for (const p of this.city.places) {
-      if (p.k >= 2 && s < 1.6 || p.k >= 4 && s < 2.6) continue
+      if (p.k >= 1 && s < 0.4 || p.k >= 2 && s < 1.6 || p.k >= 4 && s < 2.6) continue
       const [x, y] = at(p.x, p.z)
       g.font = `700 ${p.k < 1 ? 16 : 14}px "Rubik Variable",system-ui,sans-serif`
       const name = p.shop ? tr(p.n) : p.n, text = name.length > 30 ? name.slice(0, 28) + '…' : name
@@ -162,6 +166,11 @@ export class BigMap {
   }
 }
 
+function inArea(r: number[], x: number, z: number) {
+  let inside = false
+  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) inside = !inside
+  return inside
+}
 function label(g: CanvasRenderingContext2D, text: string, x: number, y: number, colour: string) {
   g.strokeStyle = 'rgba(255,248,232,.92)'
   g.lineWidth = 4

@@ -1,9 +1,10 @@
 import * as THREE from 'three'
+import { Bath, bathroom, DOOR, outline } from './bath'
 import { Builder, picture, r, speckle, tiles } from './room'
 import type { Vec } from './collision'
 import { box, join, tinted } from './shapes'
 
-export type Thing = 'bed' | 'wardrobe' | 'shelf' | 'keys' | 'coffee'
+export type Thing = 'bed' | 'wardrobe' | 'shelf' | 'keys' | 'coffee' | 'shower' | 'basin' | 'toilet'
 export interface Keepsakes { medals: number[]; penalties: number; story: boolean; album: boolean; cards: boolean[] }
 
 const W = 9, L = 10, H = 2.9, DEEP = 2.9, WOOD = '#a9794c', DARK = '#6b452b', WHITE = '#f3efe6'
@@ -22,9 +23,12 @@ function faded(g: THREE.PlaneGeometry) {
 export class HomeParts {
   spots: (Vec & { id: Thing; r: number })[] = [
     { id: 'bed', x: 1.55, z: -3.1, r: 1.25 }, { id: 'wardrobe', x: 3, z: 2.2, r: 1.05 }, { id: 'shelf', x: 3.2, z: -0.25, r: 1.1 }, { id: 'keys', x: 2.3, z: 4.05, r: 0.95 }, { id: 'coffee', x: -2.95, z: 2.3, r: 1.1 },
+    { id: 'shower', x: 7, z: 2.55, r: 0.75 }, { id: 'basin', x: 5.75, z: 2.45, r: 0.85 }, { id: 'toilet', x: 7.1, z: 3.75, r: 0.7 },
   ]
   /** Feet of someone who lies in bed, with the head on the pillow. */
   bed = { x: 2.35, y: 0.47, z: -3.1, heading: -Math.PI / 2 }
+  readonly bath: Bath
+  private at = { x: 0, z: 0 }
   private group = new THREE.Group()
   private things: THREE.Mesh | null = null
   private canvas = document.createElement('canvas')
@@ -32,6 +36,7 @@ export class HomeParts {
   private board = document.createElement('canvas')
   private boardMap = new THREE.CanvasTexture(this.board)
   constructor(b: Builder) {
+    this.bath = new Bath(b)
     this.canvas.width = 1280; this.canvas.height = 720
     this.board.width = 640; this.board.height = 360
     this.view.colorSpace = this.boardMap.colorSpace = THREE.SRGBColorSpace
@@ -43,10 +48,16 @@ export class HomeParts {
     b.group.add(this.group)
   }
   moved(x: number, z: number) {
-    for (const s of [...this.spots, this.bed]) { s.x += x; s.z += z }
+    this.at = { x, z }
+    for (const s of [...this.spots, this.bed, this.bath.stand, this.bath.watch, this.bath.watch.to]) { s.x += x; s.z += z }
     return this
   }
-  near(p: Vec) { return this.spots.find(s => Math.hypot(s.x - p.x, s.z - p.z) < s.r) ?? null }
+  near(p: Vec) {
+    const far = (s: Vec) => Math.hypot(s.x - p.x, s.z - p.z)
+    return this.spots.filter(s => far(s) < s.r).sort((a, b) => far(a) - far(b))[0] ?? null
+  }
+  /** real: does the mirror reflect, or is that too much for this phone? */
+  see(p: Vec, real: boolean) { return this.bath.see({ x: p.x - this.at.x, z: p.z - this.at.z }, real) }
   /** Aims a camera from the roof, so that its picture fits behind the terrace. */
   static aim(camera: THREE.PerspectiveCamera, from: number[], to: number[]) {
     camera.position.set(from[0], from[1], from[2])
@@ -106,7 +117,7 @@ export class HomeParts {
 }
 const MATTE = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
 
-/** A flat under the roof: one room with bed, sofa and kitchen, and a terrace. */
+/** A flat under the roof: one room with bed, sofa and kitchen, a bathroom and a terrace. */
 export function home(b: Builder) {
   const floor = picture(256, 256, (g, w, h) => { // patterned cement tiles
     g.fillStyle = '#ded2ba'; g.fillRect(0, 0, w, h)
@@ -122,10 +133,12 @@ export function home(b: Builder) {
   b.face(new THREE.PlaneGeometry(W, L).rotateX(-Math.PI / 2), floor)
   b.add(new THREE.PlaneGeometry(W, L).rotateX(Math.PI / 2).translate(0, H, 0), '#efe6d6')
   b.add(new THREE.PlaneGeometry(W, H).rotateY(Math.PI).translate(0, H / 2, -Z), '#f2e7d2')
-  for (const s of [-1, 1]) b.add(new THREE.PlaneGeometry(L, H).rotateY(-s * Math.PI / 2).translate(s * W / 2, H / 2, 0), s > 0 ? '#c9d3cb' : '#f2e7d2')
+  b.add(new THREE.PlaneGeometry(L, H).rotateY(Math.PI / 2).translate(-W / 2, H / 2, 0), '#f2e7d2')
+  for (const [from, to, y] of [[-L / 2, DOOR.from, 0], [DOOR.to, L / 2, 0], [DOOR.from, DOOR.to, DOOR.high]]) b.add(new THREE.PlaneGeometry(to - from, H - y).rotateY(-Math.PI / 2).translate(W / 2, (H + y) / 2, (from + to) / 2), '#c9d3cb') // around the door of the bathroom
   for (let i = 0; i < 5; i++) b.box(0.16, 0.18, L, -3.6 + i * 1.8, H - 0.18, 0, WOOD)
-  for (const s of [-1, 1]) b.box(0.03, 0.12, L, s * (W / 2 - 0.02), 0, 0, WHITE)
-  b.walls.push({ r: [-W / 2, E, W / 2, E, W / 2, -Z, -W / 2, -Z], h: H })
+  b.box(0.03, 0.12, L, -W / 2 + 0.02, 0, 0, WHITE); b.box(0.03, 0.12, DOOR.from + L / 2, W / 2 - 0.02, 0, (DOOR.from - L / 2) / 2, WHITE)
+  b.walls.push({ r: outline(-W / 2, E, -Z), h: H })
+  bathroom(b)
   // Glass front: wall on both sides, folded doors, thin curtains
   for (const s of [-1, 1]) {
     b.box(1.9, H, 0.2, s * 3.55, 0, Z, '#f2e7d2'); b.block(s * 3.55, Z, 1.9, 0.24, H)

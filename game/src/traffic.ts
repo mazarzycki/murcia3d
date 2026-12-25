@@ -30,9 +30,8 @@ export class Traffic {
   private plan(city: City | null) {
     const N = this.net.nodes
     if (city) {
-      const [x0, z0, x1, z1] = city.bounds
       N.forEach((n, i) => {
-        if (Math.min(n.x - x0, x1 - n.x, n.z - z0, z1 - n.z) > 1.6) return
+        if (!this.world.atEdge(n, 1.6)) return
         const into = this.net.edges.find(e => (e.a === i && e.back) || (e.b === i && e.there))
         if (into) this.exits.set(i, this.wayOut(city, n, N[into.a === i ? into.b : into.a]))
       })
@@ -108,10 +107,22 @@ export class Traffic {
     return { x: p.x + dx * d - dz * o, z: p.z + dz * d + dx * o }
   }
 
+  private local: { a: number; e: Edge }[] = []
+  private from: Vec = { x: 1e9, z: 0 }
+  /** Streets around the player, looked up again after every 30 metres. */
+  private nearby(me: Vec) {
+    if (Math.hypot(me.x - this.from.x, me.z - this.from.z) > 30) {
+      this.from = { x: me.x, z: me.z }
+      const N = this.net.nodes
+      this.local = this.starts.filter(s => { const p = N[s.a], q = N[s.e.n]; return Math.hypot((p.x + q.x) / 2 - me.x, (p.z + q.z) / 2 - me.z) < FAR + s.e.d / 2 })
+    }
+    return this.local
+  }
   /** A free spot in the street for a car, out of sight. */
   spot(me: Vec, hidden: (x: number, z: number) => boolean, near = NEAR, far = FAR - 30, not?: Vehicle, tries = 20) {
-    for (let k = 0; k < tries; k++) {
-      const s = this.starts[Math.floor(this.rnd() * this.starts.length)], lane = this.rnd()
+    const starts = far <= FAR ? this.nearby(me) : this.starts
+    for (let k = 0; k < tries && starts.length; k++) {
+      const s = starts[Math.floor(this.rnd() * starts.length)], lane = this.rnd()
       const v = this.at(s.a, s.e, s.e.d * (0.2 + this.rnd() * 0.6), lane), d = Math.hypot(v.x - me.x, v.z - me.z)
       if (d < near || d > far || (d < 150 && !hidden(v.x, v.z)) || !this.world.isFree(v.x, v.z, 1.05)) continue
       if (this.cars.some(c => c !== not && Math.abs(c.x - v.x) + Math.abs(c.z - v.z) < 12)) continue

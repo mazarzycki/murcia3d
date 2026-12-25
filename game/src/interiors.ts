@@ -203,7 +203,7 @@ const PLANS: Plan[] = [
   { id: 'Cathedral', fact: 'Work began in 1394, so Gothic, Renaissance and Baroque live under one roof. This interior is simplified.', build: cathedral, people: [[-9, -4, -1.6], [-8.4, -3.2, -2], [9.2, 5, 1.6], [0.2, -9.5, Math.PI], [-7.8, 14, 2.7], [8, -12, 0.4], [1, 17, Math.PI]] },
   { id: 'Mercado de Verónicas', fact: 'Fruit and vegetables from the huerta and fish from the coast. The stalls and their names are invented.', build: market, people: [[-11.6, -11, 1.57, { shirt: 0xf1ece2 }], [-11.6, -4, 1.57, { shirt: 0x2f6b4f }], [-11.6, 3.4, 1.57, { shirt: 0xf1ece2 }], [-11.6, 10.4, 1.57, { shirt: 0x8e2f2a }], [11.6, -11, -1.57, { shirt: 0xf1ece2 }], [11.6, -4, -1.57, { shirt: 0x5a3f6e }], [11.6, 3.4, -1.57, { shirt: 0xf1ece2 }], [11.6, 10.4, -1.57, { shirt: 0x4a6b3a }], [-7.4, -9.6, -1.5], [-7.2, 4.2, -1.7], [7.2, -3, 1.5], [7.4, 9.4, 1.6], [0.9, -6.6, -1.9], [-0.9, -7.6, 1], [2.6, 5, 2.4]] },
   { id: 'Real Casino', fact: 'The Arab patio was inspired by the Alhambra. The real one is far richer: more than 20,000 sheets of gold leaf.', build: casino, people: [[-1.2, -2.6, 0.6], [0.9, 0.3, -2.2], [4.9, -6.2, -0.5], [-5.4, 5, 2]] },
-  { id: 'Home', fact: 'Rest in bed, change clothes, look at your medals or ask for your car.', build: home, people: [] },
+  { id: 'Home', fact: 'Rest in bed, take a shower, change clothes, look at your medals or ask for your car.', build: home, people: [] },
 ]
 /** out: metres the light stands in front of the wall, for houses with columns or a deep front. */
 const DOORS: Record<string, { place: string; at?: [number, number]; to?: [number, number]; out?: number }> = {

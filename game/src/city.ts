@@ -2,13 +2,17 @@
 export type Ring = number[] // x, z, x, z...
 export interface Place { n: string; x: number; z: number; k: number; shop?: boolean }
 export interface City {
-  formatVersion: 5
+  formatVersion: 6
   name: string
   sample: boolean
-  bounds: [number, number, number, number]
+  bounds: [number, number, number, number] // around the whole area
+  area: Ring // where you can go
+  cut: Ring[] // the motorway runs down here
+  motorway: number[][]
+  tram: number[][]
   spawn: [number, number, number] // x, z, heading
   buildings: { h: number; s: number; r: Ring[]; e: number[] }[] // s = style, -1 is plain stone. e = walls: -1 street, 0 open, else covered up to that height
-  surfaces: { k: 'road' | 'path' | 'park' | 'pave' | 'water'; r: Ring[] }[]
+  surfaces: { k: 'road' | 'path' | 'park' | 'pave' | 'water' | 'lot' | 'tram' | 'field' | 'slab' | 'pool'; r: Ring[] }[]
   river: Ring[] // whole river, also below bridges
   deck: Ring[]
   rails: number[][]
@@ -18,9 +22,12 @@ export interface City {
   police: [number, number] | []
   roads: { n: string; w: number; c: 0 | 1; o: -1 | 0 | 1; j: 0 | 1; p: number[] }[]
   trees: number[]
+  groves: number[] // citrus trees in the fields
+  palms?: number[] // in front of the stadium
+  planted?: number[] // x, z, kind, size, height, level: trees placed by hand
   /** Real surroundings, only to look at. */
   outer: {
-    bounds: City['bounds']; surfaces: City['surfaces']; buildings: City['buildings']; river: Ring[]; trees: number[]
+    bounds: City['bounds']; area: Ring; surfaces: City['surfaces']; buildings: City['buildings']; river: Ring[]; trees: number[]
     roads: { w: number; p: number[] }[]
   }
   attribution: string[]
@@ -30,7 +37,7 @@ export async function loadCity(): Promise<City> {
   const res = await fetch('./world/city.json')
   if (!res.ok) throw new Error(`City file missing (${res.status})`)
   const city = (await res.json()) as City
-  if (city.formatVersion !== 5) throw new Error('City file has an unknown format')
+  if (city.formatVersion !== 6) throw new Error('City file has an unknown format')
   return city
 }
 

@@ -202,14 +202,45 @@ export class Sound {
     this.burst(out, 'bandpass', goal ? 620 : 520, 0.7, 0.8, goal ? 3.4 : 1.3, 0, goal ? 900 : 330)
     this.burst(out, 'bandpass', goal ? 1100 : 800, 1.1, 0.45, goal ? 2.8 : 1, 0.08, goal ? 1350 : 500)
   }
+  /** You sit in the middle of it: thousands of voices at once. */
+  roar(kind: 'goal' | 'chance' | 'sad' | 'sing') {
+    const out = this.exit(null, 0, 1)!
+    if (kind === 'goal') { this.burst(out, 'bandpass', 560, 0.6, 1, 5.5, 0, 820); this.burst(out, 'bandpass', 1150, 0.9, 0.6, 5, 0.05, 1400); this.burst(out, 'lowpass', 260, 0.7, 0.8, 4, 0.1) }
+    if (kind === 'chance') { this.burst(out, 'bandpass', 480, 0.8, 0.55, 1.5, 0, 760); this.burst(out, 'bandpass', 700, 0.9, 0.4, 1.6, 0.9, 330) }
+    if (kind === 'sad') this.burst(out, 'bandpass', 520, 0.8, 0.45, 2.2, 0, 230)
+    if (kind === 'sing') for (let i = 0; i < 5; i++) { this.burst(out, 'bandpass', 430 + i * 60, 2.2, 0.16, 0.42, 0, 470); this.burst(out, 'bandpass', 1500, 0.8, 0.24, 0.07, i * 0.012) }
+  }
+  /** The steady noise in the stadium, with a drum when the fans are loud. null: not in the stadium. */
+  stands(level: number | null, dt: number) {
+    this.din ??= [this.loop('bandpass', 430, 0.7), this.loop('bandpass', 980, 0.9)]
+    const now = this.ctx.currentTime
+    this.din[0].gain.setTargetAtTime(level === null ? 0 : 0.1 + level * 0.34, now, 0.4); this.din[1].gain.setTargetAtTime(level === null ? 0 : 0.02 + level * 0.14, now, 0.4)
+    if (level === null || level < 0.3 || (this.drum -= dt) > 0) return
+    this.drum = 3.2
+    const out = this.exit(null, 0, 1)!
+    for (const t of [0, 0.4, 0.8, 1, 1.2, 1.6, 2, 2.2, 2.4]) { this.tone(out, 'sine', 118, 52, 0.12 + level * 0.3, 0.2, t); if (t > 1.5) this.burst(out, 'bandpass', 1300, 0.7, level * 0.22, 0.06, t) }
+  }
+  private din?: GainNode[]
+  private drum = 1
   whistle(p: Vec, long: boolean) { const out = this.exit(p, 260, 0.5); if (out) for (let i = 0; i < (long ? 3 : 1); i++) this.tone(out, 'triangle', 2350, 2420, 0.35, i === 2 ? 0.8 : 0.28, i * 0.4) }
   kick(p: Vec) { const out = this.exit(p, 90, 1); if (out) this.tone(out, 'sine', 150, 55, 0.6, 0.12) }
   /** Countdown and checkpoints: higher = go. */
   beep(high: boolean) { const out = this.exit(null, 0, 1)!; this.tone(out, 'triangle', high ? 880 : 440, high ? 880 : 440, 0.24, high ? 0.45 : 0.16) }
   coins() { const out = this.exit(null, 0, 1)!; [1320, 1760, 2210].forEach((f, i) => this.tone(out, 'sine', f, f, 0.13, 0.28, i * 0.07)) }
   no() { const out = this.exit(null, 0, 1)!; this.tone(out, 'triangle', 230, 170, 0.2, 0.22) }
+  /** Two strokes on the bell of a tram. */
+  tram(p: Vec) { const out = this.exit(p, 90, 1); if (out) for (const t of [0, 0.28]) { this.tone(out, 'sine', 1180, 1170, 0.2, 0.9, t, 0.004); this.tone(out, 'sine', 2790, 2770, 0.07, 0.5, t, 0.004) } }
   /** Coffee from the moka pot. */
   pour() { const out = this.exit(null, 0, 1)!; for (let i = 0; i < 6; i++) this.burst(out, 'bandpass', 700 + i * 90, 5, 0.16, 0.09, i * 0.13) }
+  /** Warm water on a tiled floor. */
+  shower(on: boolean) {
+    this.spray ??= [this.loop('bandpass', 2600, 0.5), this.loop('bandpass', 820, 0.8)]
+    this.spray.forEach((g, i) => g.gain.setTargetAtTime(on ? [0.2, 0.13][i] : 0, this.ctx.currentTime, on ? 0.12 : 0.25))
+    const out = this.exit(null, 0, 1)!
+    for (const t of [0, 0.09]) this.burst(out, 'bandpass', on ? 1900 : 1500, 6, 0.12, 0.03, t) // the tap
+  }
+  private spray?: GainNode[]
+  flush() { const out = this.exit(null, 0, 1)!; this.burst(out, 'bandpass', 1900, 5, 0.18, 0.04); this.burst(out, 'bandpass', 900, 0.6, 0.7, 2.4, 0.12, 330); this.burst(out, 'bandpass', 2300, 0.6, 0.3, 1.8, 0.15, 900); for (let i = 0; i < 7; i++) this.tone(out, 'sine', 260 + this.rnd() * 160, 160, 0.07, 0.1, 1.5 + i * 0.13) }
   arrive() { const out = this.exit(null, 0, 1)!; [523, 659, 784].forEach((f, i) => this.tone(out, 'triangle', f, f, 0.16, 0.5, i * 0.13, 0.01)) }
   private chirp() {
     const out = this.ctx.createStereoPanner()

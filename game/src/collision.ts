@@ -8,25 +8,29 @@ export const WATER_Y = -3.2
 export const STREET = 1, RIVER = 2
 /** Added for traffic that may leave the map. */
 export const OUTSIDE = 4
+/** The border of the map, for everyone else. */
+const EDGE = 8
 
 /** Rooms you can enter lie beyond this line, far outside the map. */
 export const INDOORS = 3000
 /** The city is flat, so walls are lines on the ground looked up through a grid. */
 export class Collision {
   private grid = new Map<number, Wall[]>()
-  private bounds: City['bounds']
+  private area: Ring
   private river: Ring[]
   private deck: Ring[]
 
   constructor(city: City) {
-    this.bounds = city.bounds
+    this.area = city.area
+    this.addLine(city.area, 0, EDGE, true)
     this.river = city.river
     this.deck = city.deck
     for (const b of city.buildings) for (const r of b.r) this.addLine(r, b.h, STREET | RIVER, true)
     for (const r of city.river) this.addLine(r, 0, RIVER, true) // banks: you can fall in, not walk out
     for (const r of city.rails) this.addLine(r, 1, STREET, false)
-    for (let i = 0; i < city.trees.length; i += 2) { // trunks, as small squares
-      const x = city.trees[i], z = city.trees[i + 1], s = 0.22
+    const trunks = [...city.trees, ...city.groves, ...(city.palms ?? [])]
+    for (let i = 0; i < trunks.length; i += 2) { // as small squares
+      const x = trunks[i], z = trunks[i + 1], s = 0.22
       this.addLine([x - s, z - s, x + s, z - s, x + s, z + s, x - s, z + s], 1, STREET, true)
     }
   }
@@ -37,8 +41,12 @@ export class Collision {
   addPost(x: number, z: number, s = 0.12) { this.addLine([x - s, z - s, x + s, z - s, x + s, z + s, x - s, z + s], 1, STREET, true) }
   /** At the border of the map? */
   atEdge(p: Vec, reach = 1.3) {
-    const [x0, z0, x1, z1] = this.bounds
-    return Math.min(p.x - x0, x1 - p.x, p.z - z0, z1 - p.z) < reach
+    for (const w of this.near(p.x, p.z, reach + 1)) {
+      if (w.level !== EDGE) continue
+      const dx = w.bx - w.ax, dz = w.bz - w.az, t = Math.max(0, Math.min(1, ((p.x - w.ax) * dx + (p.z - w.az) * dz) / (dx * dx + dz * dz || 1)))
+      if (Math.hypot(p.x - w.ax - dx * t, p.z - w.az - dz * t) < reach) return true
+    }
+    return !within([this.area], p.x, p.z)
   }
 
   private key(cx: number, cz: number) { return (cx + 5000) * 10000 + cz + 5000 }
@@ -77,7 +85,7 @@ export class Collision {
     for (let pass = 0; pass < 3; pass++) {
       let hit = false
       for (const w of this.near(p.x, p.z, radius + 1)) {
-        if (!(w.level & level)) continue
+        if (!(w.level & level) && (w.level !== EDGE || level & OUTSIDE)) continue
         const dx = w.bx - w.ax, dz = w.bz - w.az
         const t = Math.max(0, Math.min(1, ((p.x - w.ax) * dx + (p.z - w.az) * dz) / (dx * dx + dz * dz || 1)))
         const nx = p.x - w.ax - dx * t, nz = p.z - w.az - dz * t
@@ -90,10 +98,6 @@ export class Collision {
       }
       if (!hit) break
     }
-    if (level & OUTSIDE || p.x > INDOORS) return { x: p.x - sx, z: p.z - sz }
-    const [x0, z0, x1, z1] = this.bounds
-    p.x = Math.max(x0 + radius, Math.min(x1 - radius, p.x))
-    p.z = Math.max(z0 + radius, Math.min(z1 - radius, p.z))
     return { x: p.x - sx, z: p.z - sz }
   }
 

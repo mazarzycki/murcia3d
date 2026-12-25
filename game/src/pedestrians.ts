@@ -51,9 +51,23 @@ export class Pedestrians {
       return v > 1 && d < half + 4 + v * 2.6 && (dx * Math.sin(c.heading) + dz * Math.cos(c.heading)) * Math.sign(c.speed) > 0
     })
   }
+  private local: { a: number; b: number }[] = []
+  private from = { x: 1e9, z: 0 }
+  private room = 1e9
+  /** Pavements around the player, looked up again after every 20 metres. */
+  private nearby(x: number, z: number) {
+    if (Math.hypot(x - this.from.x, z - this.from.z) > 20) {
+      this.from = { x, z }
+      const P = this.walks.points
+      this.local = this.walks.stretches.filter(s => { const a = P[s.a], b = P[s.b]; return Math.hypot((a.x + b.x) / 2 - x, (a.z + b.z) / 2 - z) < AREA + Math.hypot(a.x - b.x, a.z - b.z) / 2 })
+      this.room = this.local.reduce((s, e) => s + Math.hypot(P[e.a].x - P[e.b].x, P[e.a].z - P[e.b].z), 0) / 26 // out of town there are fewer people
+    }
+    return this.local
+  }
   private place(p: Person, x: number, z: number, hidden: (x: number, z: number) => boolean) {
-    for (let k = 0; k < 60; k++) {
-      const e = this.walks.stretches[Math.floor(this.rnd() * this.walks.stretches.length)]
+    const near = this.nearby(x, z)
+    for (let k = 0; k < 25; k++) {
+      const e = near[Math.floor(this.rnd() * near.length)]
       if (!e) break
       const a = this.walks.points[e.a], b = this.walks.points[e.b], f = this.rnd(), px = a.x + (b.x - a.x) * f, pz = a.z + (b.z - a.z) * f, d = Math.hypot(px - x, pz - z)
       if (d > AREA - 10 || (d < 45 && !hidden(px, pz)) || !this.world.isFree(px, pz, 0.3)) continue
@@ -84,8 +98,9 @@ export class Pedestrians {
     const fast = cars.filter(c => Math.abs(c.speed) > 1.2 && Math.hypot(c.x - me.x, c.z - me.z) < AREA + 20)
     const close = cars.filter(c => Math.hypot(c.x - me.x, c.z - me.z) < AREA)
     let placed = 0, n = 0
+    this.nearby(me.x, me.z)
     for (const p of this.list) {
-      const rest = n++ >= this.list.length * this.share
+      const rest = n++ >= Math.min(this.list.length, this.room) * this.share
       if (Math.hypot(p.x - me.x, p.z - me.z) > AREA) { if (rest) p.x = 1e6; else if (placed++ < 3) this.place(p, me.x, me.z, hidden); continue }
       if (p.lying > 0) { // knocked over: slide, lie still, get up again
         p.lying -= dt
