@@ -19,6 +19,7 @@ import { asPlaces, cards, DISHES, isChristmas, spots } from './murcia'
 import { POLICE, Police } from './police'
 import { Copies, tinted } from './shapes'
 import { Signals } from './signals'
+import { loadHorizon } from './horizon'
 import { addPlaza, PLAZA, Plaza, wallOff } from './plaza'
 import { Beacons, furniture } from './street'
 import { Taxi } from './taxi'
@@ -60,7 +61,7 @@ async function start() {
   if (TEST) try { // begin with the money, medals and settings of the normal game
     if (!localStorage.getItem(`${SAVE}-progress`)) for (const k of ['progress', 'quality', 'sound']) { const v = localStorage.getItem(`murcia-open-world-${k}`); if (v) localStorage.setItem(`${SAVE}-${k}`, v) }
   } catch { /* a fresh game */ }
-  const [city] = await Promise.all([loadCity(), loadMaterials()])
+  const [city, land] = await Promise.all([loadCity(), loadHorizon(), loadMaterials()]), horizon = city.sample ? null : land
   const hasGround = addStadium(city), hasArena = addArena(city), hasPlaza = addPlaza(city), world = new Collision(city)
   if (hasPlaza) wallOff(city, world)
   const view = $<HTMLCanvasElement>('view')
@@ -75,6 +76,7 @@ async function start() {
   const reflections = heaven.reflect(daylight)
   scene.fog = fog
   scene.add(heaven.dome, fill)
+  if (horizon) scene.add(horizon.mesh)
   const sun = new THREE.DirectionalLight('#ffecca', 2.5)
   sun.shadow.camera.left = sun.shadow.camera.bottom = -72
   sun.shadow.camera.right = sun.shadow.camera.top = 72
@@ -1300,6 +1302,7 @@ async function start() {
     const h = now24()
     daylight.set(h)
     heaven.set(daylight)
+    horizon?.draw(daylight, !seat && !interiors.inside)
     fog.color.copy(daylight.fog)
     fill.color.copy(daylight.sky); fill.groundColor.copy(daylight.earth); fill.intensity = daylight.fill
     sun.color.copy(daylight.sun); sun.intensity = daylight.power
