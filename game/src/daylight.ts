@@ -6,16 +6,16 @@ export const clock = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:$
 export const isNight = (h: number) => h >= 21 || h < 6
 
 interface Mood { h: number; top: string; low: string; fog: string; sun: string; power: number; sky: string; earth: string; fill: number; night: number }
-const NIGHT = { top: '#070d20', low: '#1b2542', fog: '#19213a', sun: '#8fa8e0', power: 0.5, sky: '#8d9cc6', earth: '#8a7466', fill: 1.45, night: 1 }
-const DAY = { top: '#2f78bd', low: '#d9e2de', fog: '#d3dcd8', sun: '#ffe6bd', power: 3.4, sky: '#cfe0f5', earth: '#c9a883', fill: 2.3, night: 0 }
+const NIGHT = { top: '#0a1230', low: '#24305a', fog: '#1d2745', sun: '#a9bff0', power: 0.85, sky: '#93a6da', earth: '#a5806a', fill: 2.05, night: 1 }
+const DAY = { top: '#2f78bd', low: '#d9e2de', fog: '#d3dcd8', sun: '#ffdca6', power: 4.1, sky: '#bdd2f7', earth: '#c79a72', fill: 2.02, night: 0 }
 const MOODS: Mood[] = [
   { h: 0, ...NIGHT }, { h: 5.4, ...NIGHT },
   { h: 6.5, top: '#3b5688', low: '#f2b48c', fog: '#c9a9a0', sun: '#ffb98a', power: 0.9, sky: '#b9bfe0', earth: '#a58a86', fill: 1.7, night: 0.45 },
-  { h: 8, ...DAY, sun: '#ffcf98', power: 3 }, { h: 10, ...DAY }, { h: 15.5, ...DAY },
-  { h: 17.3, ...DAY, top: '#3274b4', low: '#ecdcc0', fog: '#ded3bf', sun: '#ffd49a', power: 3.4, fill: 2.2 },
-  { h: 19, top: '#3a6ea8', low: '#ffd39a', fog: '#e3c6a4', sun: '#ffab5e', power: 2.9, sky: '#d6cfd8', earth: '#c49a72', fill: 1.9, night: 0 },
-  { h: 20, top: '#33457c', low: '#ff9a63', fog: '#c08f80', sun: '#ff8f55', power: 1.2, sky: '#b7a5c4', earth: '#94707a', fill: 1.55, night: 0.55 },
-  { h: 21, ...NIGHT, top: '#101a3a', low: '#4a4468', fog: '#2c2f4d' }, { h: 21.8, ...NIGHT }, { h: 24, ...NIGHT },
+  { h: 8, ...DAY, sun: '#ffc88a', power: 3.6 }, { h: 10, ...DAY }, { h: 15.5, ...DAY },
+  { h: 17.3, ...DAY, top: '#3274b4', low: '#ecdcc0', fog: '#ded3bf', sun: '#ffc985', power: 4, fill: 1.9 },
+  { h: 19, top: '#3a6ea8', low: '#ffd39a', fog: '#e3c6a4', sun: '#ffa352', power: 3.5, sky: '#bcbfe6', earth: '#c98f66', fill: 1.75, night: 0 },
+  { h: 20, top: '#33457c', low: '#ff9a63', fog: '#c08f80', sun: '#ff8f55', power: 1.2, sky: '#a99fd4', earth: '#a8767a', fill: 1.75, night: 0.55 },
+  { h: 21, ...NIGHT, top: '#131f46', low: '#574e7c', fog: '#30345a' }, { h: 21.8, ...NIGHT }, { h: 24, ...NIGHT },
 ]
 
 export class Daylight {

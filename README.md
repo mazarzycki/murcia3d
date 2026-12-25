@@ -53,6 +53,8 @@ python mapbuilder/build_city.py build
 | Picture shown when the link is shared | `game/public/preview.jpg` |
 | Colours and fonts of the interface | `game/src/style.css` |
 | Shop names and displays | `game/src/shops.ts` |
+| Colours of day, evening and night | `MOODS` in `game/src/daylight.ts` |
+| The Ultra setting: soft shadows and glow | `game/src/ultra.ts` |
 | Terraces, benches, bins and other things in the streets | `TRAITS` and `place` in `game/src/clutter.ts` |
 | Mountains | `game/src/horizon.ts`, made by `mapbuilder/build_horizon.py` |
 | Facts, dishes, garages | `game/src/murcia.ts` |

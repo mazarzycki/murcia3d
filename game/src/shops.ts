@@ -139,6 +139,7 @@ export function shopPictures() {
 
 /** Shader part: which shop, and where its name and its window are on one piece of wall (0 to 1). */
 export const SHOP_CODE = `
+  float shopLit(float awake) { return min(0.88, awake * 1.4 + 0.22); } // share of the shops with the lights on
   uniform sampler2D shopSigns, shopGoods;
   vec2 shopOf(float sheet, float code, float unit) { // kind and one of its four names
     float k = mod(code * 3.0 + unit * 5.0, 16.0), n = mod(code + unit * 3.0, 4.0);

@@ -23,7 +23,7 @@ export interface Arrays { pos: Float32Array; nor: Int8Array; col: Float32Array; 
 export interface Many { x: number; z: number; m: Float32Array; c: Float32Array | null }
 /** buildings and streets can be reached, far and rest are only looked at. around: streets of the neighbours, for the kerbs. */
 export interface ChunkData { key: string; buildings: City['buildings']; far: City['buildings']; streets: Ring[][]; around: Ring[][]; ground: City['surfaces']; roads: City['roads']; area: Ring; bays: number[]; x: number; z: number }
-export interface Chunk { key: string; body: Arrays | null; water: Arrays | null; lines: Arrays | null; shade: { pos: Float32Array; col: Float32Array } | null; balconies: Many[]; awnings: Many[]; tops: Many[] }
+export interface Chunk { key: string; body: Arrays | null; water: Arrays | null; lines: Arrays | null; shade: { pos: Float32Array; col: Float32Array } | null; spill: { pos: Float32Array; sur: Float32Array } | null; balconies: Many[]; awnings: Many[]; tops: Many[] }
 
 export class Batch {
   pos: number[] = []
@@ -131,6 +131,7 @@ function onEdge(area: Ring, x: number, z: number) {
 export function buildChunk(o: ChunkData): Chunk {
   const t = new Batch(), tint = new THREE.Color(), turn = new THREE.Quaternion(), upAxis = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4()
   type Pile = Map<string, { m: number[]; c: number[] }>
+  const spill: number[] = [], spilled: number[] = [] // light from shop windows on the pavement
   const balconies: Pile = new Map(), awnings: Pile = new Map(), tops = Array.from({ length: 5 }, () => ({ m: [] as number[], c: [] as number[] }))
   const put = (p: Pile, x: number, z: number, m: THREE.Matrix4, c?: THREE.Color) => {
     const key = `${Math.floor(x / NEAR)},${Math.floor(z / NEAR)}`
@@ -192,6 +193,10 @@ export function buildChunk(o: ChunkData): Chunk {
         if (look === 'classic' && (k + f + seed) % 3 === 2) continue
         const at = (k + (look === 'modern' ? 0.36 : 0.5)) * wide, x = ax + dx * at, z = az + dz * at
         put(balconies, x, z, M.compose(new THREE.Vector3(x, split + f * FLOOR + 0.06, z), turn, new THREE.Vector3(has, 1, 1)))
+      }
+      if (front === L.shopAwning || front === L.shopGlass || front === L.cafe) {
+        const z_ = code(front, i), q = [[ax, az, 0, 0], [bx, bz, units, 0], [bx + nx * 3, bz + nz * 3, units, 0.999], [ax, az, 0, 0], [bx + nx * 3, bz + nz * 3, units, 0.999], [ax + nx * 3, az + nz * 3, 0, 0.999]]
+        for (const [x, z, u, v] of q) { spill.push(x, 0.035, z); spilled.push(u, v, z_) }
       }
       // The top of the awning stays below the name of the shop.
       if (front === L.shopAwning || front === L.cafe) for (let k = 0; k < units; k++) {
@@ -269,6 +274,7 @@ export function buildChunk(o: ChunkData): Chunk {
   return {
     key: o.key, body: t.arrays, water: water.arrays, lines: roadLines(o).arrays,
     shade: shade.length ? { pos: new Float32Array(shade), col: new Float32Array(dimness) } : null,
+    spill: spill.length ? { pos: new Float32Array(spill), sur: new Float32Array(spilled) } : null,
     balconies: many(balconies), awnings: many(awnings), tops: tops.map(l => ({ x: 0, z: 0, m: new Float32Array(l.m), c: new Float32Array(l.c) })),
   }
 }

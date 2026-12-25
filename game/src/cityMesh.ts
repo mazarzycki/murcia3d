@@ -5,7 +5,7 @@ import { WATER_Y } from './collision'
 import { buildLandmarks } from './landmarks'
 import { box, join, tinted } from './shapes'
 import { ROOFTOPS } from './roofs'
-import { cityMaterial, L } from './textures'
+import { cityMaterial, dark, L, spillLight } from './textures'
 import { buildTrees } from './trees'
 import { CUT_Y } from './motorway'
 
@@ -26,6 +26,7 @@ export class Scenery {
   private worker: Worker | null = null
   private mat = cityMaterial()
   private soft = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+  private spill = spillLight()
   private solid = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
   private shapes = { balcony: balconyShape(), awning: awningShape(), tops: ROOFTOPS.map(f => f()) }
 
@@ -48,6 +49,7 @@ export class Scenery {
   }
   /** Fetches what comes into view and drops what is far behind. */
   update(x: number, z: number, hurry = false) {
+    this.spill.visible = dark.night.value > 0.02
     for (let n = hurry ? 6 : 1; n && this.arrived.length; n--) {
       const c = this.arrived.shift()!, p = this.parts.get(c.key)!
       this.asked.delete(c.key)
@@ -81,6 +83,14 @@ export class Scenery {
       const g = new THREE.BufferGeometry()
       g.setAttribute('position', new THREE.BufferAttribute(c.shade.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(c.shade.col, 4))
       const o = new THREE.Mesh(g, this.soft)
+      own.push(g)
+      group.add(o)
+    }
+    if (c.spill) {
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.BufferAttribute(c.spill.pos, 3)); g.setAttribute('surface', new THREE.BufferAttribute(c.spill.sur, 3))
+      const o = new THREE.Mesh(g, this.spill)
+      o.renderOrder = 1
       own.push(g)
       group.add(o)
     }

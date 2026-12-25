@@ -20,6 +20,7 @@ import { POLICE, Police } from './police'
 import { Copies, tinted } from './shapes'
 import { Signals } from './signals'
 import { Clutter } from './clutter'
+import { Ultra } from './ultra'
 import { loadHorizon } from './horizon'
 import { addPlaza, PLAZA, Plaza, wallOff } from './plaza'
 import { Beacons, furniture } from './street'
@@ -55,6 +56,7 @@ const PAINT = [0xc8372d, 0xf4f3ef, 0x2f5d8a, 0xf4f3ef, 0x3b3f45, 0xa7adb2, 0xe0a
 const QUALITY = {
   high: { ratio: 2.5, shadow: 2048, traffic: 34, people: 90, detail: 90 },
   low: { ratio: 1.3, shadow: 0, traffic: 16, people: 30, detail: 0 },
+  ultra: { ratio: 2.5, shadow: 3072, traffic: 34, people: 90, detail: 90 },
 }
 
 async function start() {
@@ -674,7 +676,7 @@ async function start() {
   }
 
   // ---- garage, food and album
-  type Row = { title: string; text: string; button?: string; off?: boolean; act?: () => void; colours?: number[]; now?: number; pick?: (c: number) => void; range?: { min: number; max: number; value: number; say: (n: number) => string } }
+  type Row = { title: string; text: string; button?: string; off?: boolean; act?: () => void; colours?: number[]; now?: number; pick?: (c: number) => void; range?: { min: number; max: number; value: number; say: (n: number) => string }; choices?: { label: string; now: boolean; act: () => void }[] }
   let refresh = () => {}
   function openPanel(title: string, rows: () => Row[]) {
     running = false
@@ -706,6 +708,18 @@ async function start() {
           k.disabled = !!o.off
           k.onclick = () => { o.act?.(); refresh() }
           li.append(k)
+        }
+        if (o.choices) {
+          const box = document.createElement('div')
+          box.className = 'choices'
+          for (const c of o.choices) {
+            const k = document.createElement('button')
+            k.textContent = tr(c.label)
+            if (c.now) k.ariaCurrent = 'true'
+            k.onclick = () => { c.act(); refresh() }
+            box.append(k)
+          }
+          li.append(box)
         }
         if (o.colours) {
           const box = document.createElement('div')
@@ -817,10 +831,8 @@ async function start() {
   $('language').textContent = language === 'es' ? 'English' : 'Español'
   $('language').onclick = () => { if (begun) save(); setLanguage(language === 'es' ? 'en' : 'es') }
   $('settings').onclick = () => page('Settings', () => [
-    { title: 'Graphics', text: tr(quality === 'high' ? 'High: shadows, balconies, more traffic and people' : 'Low: for older phones, or to save battery') + (measured ? `. ${tr(`Last minute of play: ${measured} frames per second`)}` : ''), button: quality === 'high' ? 'Use low' : 'Use high', act: () => {
-      setQuality(quality === 'high' ? 'low' : 'high')
-      try { localStorage.setItem(`${SAVE}-quality`, quality) } catch { /* not remembered */ }
-    } },
+    { title: 'Graphics', text: tr({ low: 'Low: for older phones, or to save battery', high: 'High: shadows, balconies, more traffic and people', ultra: 'Ultra: also soft shadows in corners and glowing lights. For strong phones' }[quality]) + (measured ? `. ${tr(`Last minute of play: ${measured} frames per second`)}` : ''),
+      choices: ([['low', 'Low'], ['high', 'High'], ['ultra', 'Ultra']] as const).map(([q, label]) => ({ label, now: quality === q, act: () => { if (quality !== q) measured = 0; setQuality(q); remember() } })) },
     { title: 'Time of day', text: era === 'auto' ? 'A day passes in about 20 minutes' : era === 'day' ? 'Always day' : 'Always night', button: era === 'auto' ? 'Always day' : era === 'day' ? 'Always night' : 'Let it pass', act: () => {
       era = era === 'auto' ? 'day' : era === 'day' ? 'night' : 'auto'
       try { localStorage.setItem(`${SAVE}-time`, era) } catch { /* not remembered */ }
@@ -951,20 +963,23 @@ async function start() {
   }
 
   // ---- quality
-  let quality: keyof typeof QUALITY = 'high'
+  let quality: keyof typeof QUALITY = 'high', ultra: Ultra | null = null
+  function remember() { try { localStorage.setItem(`${SAVE}-quality`, quality) } catch { /* not remembered */ } }
   function setQuality(q: keyof typeof QUALITY) {
     quality = q
     const s = QUALITY[q]
     ratio = Math.min(devicePixelRatio, s.ratio)
-    dark.relief.value = q === 'high' ? 1 : 0
+    dark.relief.value = q === 'low' ? 0 : 1
     const shadows = s.shadow > 0
     if (renderer.shadowMap.enabled !== shadows) scene.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) m.needsUpdate = true })
     renderer.shadowMap.enabled = sun.castShadow = shadows
-    if (shadows) sun.shadow.mapSize.set(s.shadow, s.shadow)
-    arena?.quality(q === 'high' ? 1 : 0.4)
+    if (shadows && sun.shadow.mapSize.x !== s.shadow) { sun.shadow.mapSize.set(s.shadow, s.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null }
+    if (q === 'ultra') ultra ??= new Ultra(renderer)
+    else { ultra?.dispose(); ultra = null }
+    arena?.quality(q === 'low' ? 0.4 : 1)
     traffic.resize(s.traffic)
     walkers.resize(s.people)
-    clutter.quality(q === 'high')
+    clutter.quality(q !== 'low')
     resize()
   }
   let greeted = false, told = false
@@ -1386,7 +1401,11 @@ async function start() {
     if (!driving && !seat) figures.push({ ...player, y: player.y + sway })
     crowd.draw([...figures, ...(league ? league.people : queue), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...match.people, ...(penalties.on ? [penalties.keeper] : []), ...(interiors.inside?.people ?? []), ...police.units.flatMap(u => u.officer ?? []), ...walkers.list], eye)
     splash.update(dt)
-    renderer.render(scene, camera)
+    paint()
+  }
+  function paint() {
+    if (ultra) ultra.render(scene, camera, interiors.inside ? 0.15 : daylight.night, interiors.inside ? 0.6 : 1)
+    else renderer.render(scene, camera)
   }
   function say(text: string) { notice = tr(text); noticeTime = 4 }
   function metres(m: number) { return m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toLocaleString(language, { maximumFractionDigits: 1 })} km` }
@@ -1453,7 +1472,7 @@ async function start() {
   let kept: string | null = null
   try { kept = localStorage.getItem(`${SAVE}-quality`) } catch { /* use the default */ }
   const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8
-  setQuality(kept === 'low' || kept === 'high' ? kept : memory < 6 ? 'low' : 'high')
+  setQuality(kept === 'low' || kept === 'high' || kept === 'ultra' ? kept : memory < 6 ? 'low' : 'high')
 
   let last = now, played = 0, shown = 0, debt = 0, slow = 0, frames = 0
   let minutes = 0
@@ -1483,7 +1502,8 @@ async function start() {
       if (played >= 60) { measured = Math.round(shown / played); played = shown = 0; minute() }
       slow += dt
       if (++frames === 90) {
-        if (slow / 90 > 0.025 && ratio > 1) { ratio = Math.max(1, ratio * 0.8); resize() }
+        if (slow / 90 > 0.025 && ultra && ratio < 1.7) { setQuality('high'); remember(); say('Ultra is too heavy for this phone. Back to High.') }
+        else if (slow / 90 > 0.025 && ratio > 1) { ratio = Math.max(1, ratio * 0.8); resize() }
         slow = frames = 0
       }
     } else if (running) debt = 0
@@ -1513,7 +1533,7 @@ async function start() {
   if (manual) Object.assign(window, { game: { clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, get camYaw() { return yaw }, set pitch(v: number) { pitch = v },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
-    camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); renderer.render(scene, camera) },
+    camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); paint() },
     show: (dt = 0.016) => { input.read(); moveCamera(dt); hudWait = 0; hud(dt); draw(dt) } } })
   // Phones sometimes take the 3D view away, for example after a long time in the background.
   view.addEventListener('webglcontextlost', e => {

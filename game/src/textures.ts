@@ -321,13 +321,41 @@ export function cityMaterial() {
           float layer = sheet, seed = floor((vSurface.z - layer) * 100.0);
           float shine = textureGrad(lamps, vec3(uv, layer), ux, uy).r;
           vec3 flat_ = vec3(floor(vSurface.xy) + 7.0, seed + layer * 3.0 + 1.0);
-          float chance = dice(flat_), on = step(chance, layer >= 8.0 ? min(0.85, awake * 1.5) : awake);
+          float chance = dice(flat_), on = step(chance, layer >= 8.0 ? shopLit(awake) : awake);
           vec3 warm = mix(vec3(1.0, 0.62, 0.28), vec3(1.0, 0.86, 0.62), dice(flat_ + 5.0));
           totalEmissiveRadiance += warm * mix(vec3(1.0), room * mix(1.45, 1.1, shown), glass) * shine * on * night * (layer >= 8.0 ? 0.62 : 0.72);
-          totalEmissiveRadiance += look.rgb * plate * night * 0.6; // names are lit at night
+          totalEmissiveRadiance += look.rgb * plate * night * 0.85; // names are lit at night
+          if (sheet == 8.0 || sheet == 9.0 || sheet == 11.0) { // and shine on the wall around them
+            vec4 sign_ = plateOf(sheet);
+            vec2 in_ = fract(vSurface.xy), off_ = max(max(sign_.xy - in_, in_ - sign_.zw), 0.0) * vec2(4.4, 4.1), shop = shopOf(sheet, floor((vSurface.z - sheet) * 100.0), floor(vSurface.x));
+            vec3 tone = textureLod(shopSigns, vec2((shop.y + 0.5) / 4.0, (15.5 - shop.x) / 16.0), 6.0).rgb;
+            totalEmissiveRadiance += diffuseColor.rgb * (tone * 1.6 + 0.1) * exp(-length(off_) * 2.6) * night * 0.75 * (1.0 - plate) * (1.0 - glass);
+          }
           // Light of the street lamps, strongest near the ground.
-          totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * night * 0.28 * exp(-max(vHigh, 0.0) * 0.24) * step(-0.5, vHigh);
+          totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.7, 0.4) * night * 0.4 * exp(-max(vHigh, 0.0) * 0.17) * step(-0.5, vHigh);
         }`)
   }
+  return m
+}
+
+/** Warm light that falls from lit shop windows on the pavement. It uses the same dice as the windows, so dark shops give no light. */
+export function spillLight() {
+  const m = new THREE.ShaderMaterial({
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, toneMapped: false,
+    uniforms: { night: dark.night, awake: dark.awake },
+    vertexShader: 'attribute vec3 surface; varying vec3 vSurface; varying float vFar; void main(){ vSurface = surface; vec4 p = viewMatrix * vec4(position, 1.0); vFar = -p.z; gl_Position = projectionMatrix * p; if (vFar > 260.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }',
+    fragmentShader: `uniform float night, awake; varying vec3 vSurface; varying float vFar;
+      float dice(vec3 p){ p = fract(p * vec3(0.1031, 0.1137, 0.1379)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }
+      float shopLit(float awake) { return min(0.88, awake * 1.4 + 0.22); }
+      void main(){
+        if (night < 0.02) discard;
+        float layer = floor(vSurface.z + 0.5), seed = floor((vSurface.z - layer) * 100.0), x = fract(vSurface.x);
+        vec3 flat_ = vec3(floor(vSurface.x) + 7.0, 7.0, seed + layer * 3.0 + 1.0);
+        if (dice(flat_) > shopLit(awake)) discard;
+        vec3 warm = mix(vec3(1.0, 0.62, 0.28), vec3(1.0, 0.86, 0.62), dice(flat_ + 5.0));
+        float y = vSurface.y, wide = 0.12 + y * 0.12, a = smoothstep(0.0, wide, x) * smoothstep(1.0, 1.0 - wide, x) * pow(1.0 - y, 1.5) * smoothstep(0.0, 0.05, y + 0.02);
+        gl_FragColor = vec4(warm * a * night * 0.34 * (1.0 - smoothstep(140.0, 250.0, vFar)), 1.0);
+      }`,
+  })
   return m
 }
