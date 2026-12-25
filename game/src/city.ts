@@ -12,7 +12,7 @@ export interface City {
   tram: number[][]
   spawn: [number, number, number] // x, z, heading
   buildings: { h: number; s: number; r: Ring[]; e: number[] }[] // s = style, -1 is plain stone. e = walls: -1 street, 0 open, else covered up to that height
-  surfaces: { k: 'road' | 'path' | 'park' | 'pave' | 'water' | 'lot' | 'tram' | 'field'; r: Ring[] }[]
+  surfaces: { k: 'road' | 'path' | 'park' | 'pave' | 'water' | 'lot' | 'tram' | 'field' | 'slab' | 'pool'; r: Ring[] }[]
   river: Ring[] // whole river, also below bridges
   deck: Ring[]
   rails: number[][]
@@ -24,6 +24,7 @@ export interface City {
   trees: number[]
   groves: number[] // citrus trees in the fields
   palms?: number[] // in front of the stadium
+  planted?: number[] // x, z, kind, size, height, level: trees placed by hand
   /** Real surroundings, only to look at. */
   outer: {
     bounds: City['bounds']; area: Ring; surfaces: City['surfaces']; buildings: City['buildings']; river: Ring[]; trees: number[]

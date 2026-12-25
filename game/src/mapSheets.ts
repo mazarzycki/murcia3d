@@ -1,7 +1,7 @@
 import type { City, Ring } from './city'
 
 const SHEET = 400, FINE = 1.8, ROUGH = 0.35, KEEP = 26 // metres per sheet, pixels per metre, sheets in memory
-const COLOURS = { pave: '#dccbab', path: '#efe0c2', park: '#9dbb6c', road: '#fffaf0', water: '#6fb0b5', lot: '#e9e2d6', tram: '#a9bf83', field: '#d3bf8c' }
+const COLOURS = { pave: '#dccbab', path: '#efe0c2', park: '#9dbb6c', road: '#fffaf0', water: '#6fb0b5', lot: '#e9e2d6', tram: '#a9bf83', field: '#d3bf8c', slab: '#d9d6d0', pool: '#6fb0b5' }
 type Shape = { r: Ring[]; c: string }
 
 /** The drawn map: a rough picture of everything, and sharp sheets that are drawn when they are needed. */

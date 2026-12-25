@@ -7,6 +7,8 @@ export const FIELD = { x: 52.5, z: 34 }
 /** Real seconds per half, the break, and before and after the match. */
 export const HALF = 150, BREAK = 14, WARM = 9, AFTER = 16
 export type Phase = 'warm' | 'first' | 'break' | 'second' | 'end'
+/** What is needed to go on with a match later. */
+export interface Kept { place: number; score: [number, number]; second: boolean; time: number }
 export type Event = 'goal' | 'shot' | 'save' | 'corner' | 'foul' | 'whistle' | 'over' | 'kick' | 'post'
 export interface Club { name: string; short: string; shirt: number; shorts: number; keeper: number; strong: number }
 export const HOME: Club = { name: 'Real Murcia', short: 'MUR', shirt: 0xc01522, shorts: 0xf4f1ea, keeper: 0xd8c22a, strong: 1.05 }
@@ -63,6 +65,18 @@ export class League {
     for (let i = 0; i < 3; i++) this.officials.push(new Person({ ...randomLook(rnd), long: false, plain: true, shirt: 0x22252b, trousers: 0x22252b, size: 1 }))
     // Before the match both teams stand in a row in front of the main stand.
     this.men.forEach((m, i) => { m.x = (m.team ? 1 : -1) * (2 + (i % 11) * 1.15); m.z = -FIELD.z + 7 })
+    this.show(0)
+  }
+  remember(place: number): Kept { const late = this.phase === 'break' || this.phase === 'second'; return { place, score: [this.score[0], this.score[1]], second: late, time: this.running ? this.time : 0 } }
+  /** Goes on with a kick-off at the same score and minute. */
+  resume(k: Kept) {
+    const whole = (n: number) => Math.max(0, Math.min(20, Math.floor(Number(n) || 0)))
+    this.score = [whole(k.score?.[0]), whole(k.score?.[1])]
+    if (!k.second && !k.time) return // it had not begun
+    this.phase = k.second ? 'second' : 'first'
+    this.time = Math.max(0, Math.min(HALF - 1, Number(k.time) || 0))
+    this.men.forEach(m => Object.assign(m, this.start(m)))
+    this.kickoff(this.rnd() < 0.5 ? 0 : 1)
     this.show(0)
   }
   /** Direction in which a team attacks. They change ends after the break. */

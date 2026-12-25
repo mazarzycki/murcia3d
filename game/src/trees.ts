@@ -122,9 +122,16 @@ function cypress() {
   return joined([trunk(0.14, 0.18, 1.2, '#6a5642'), solid(new THREE.IcosahedronGeometry(1, 2).scale(0.62, 3.1, 0.62).translate(0, 4.1, 0), '#263c25'), geometry(p)])
 }
 
+/** A clipped garden bush. */
+function bush() {
+  const p = part(), rnd = seeded(41), at: [number, number, number] = [0, 0.55, 0], r: [number, number, number] = [0.8, 0.62, 0.8]
+  crown(p, 64, at, r, 0.3, '#b7cc62', '#4c6b2c', rnd)
+  return joined([heart([1, 0.8, 1], at, '#41602a'), geometry(p)])
+}
+
 /** Streets keep one kind of tree, like in the real city. Returned per block, so unseen ones cost nothing. */
 export function buildTrees(city: City): THREE.InstancedMesh[] {
-  const kinds = [orange(), palm(), plane(), cypress()], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
+  const kinds = [orange(), palm(), plane(), cypress(), bush()], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
   const mat = new THREE.MeshLambertMaterial({ map: foliage(), vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.38, alphaToCoverage: true }), rnd = seeded(7)
   // Leaves are lit the same from both sides.
   mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);') }
@@ -141,6 +148,13 @@ export function buildTrees(city: City): THREE.InstancedMesh[] {
     const c = new THREE.Color().setScalar(0.88 + rnd() * 0.2), l = cells.get(key)
     if (l) l.push({ kind, m, c })
     else cells.set(key, [{ kind, m, c }])
+  }
+  const own = city.planted ?? [] // trees with a known kind and size
+  for (let i = 0; i < own.length; i += 6) {
+    const [x, z, kind, s, tall, y] = own.slice(i, i + 6), key = `own${kind},${Math.floor(x / 200)},${Math.floor(z / 200)}`, l = cells.get(key) ?? []
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), spin.setFromAxisAngle(up, i * 1.7), new THREE.Vector3(s, s * tall, s)), c = new THREE.Color().setScalar(0.88 + ((i * 7) % 11) / 55)
+    l.push({ kind, m, c })
+    cells.set(key, l)
   }
   return [...cells.values()].map(list => {
     const mesh = new THREE.InstancedMesh(kinds[list[0].kind], mat, list.length)

@@ -223,7 +223,7 @@ test('lights never show green to crossing streets at the same time', () => {
 test('every postcard, bar and garage can be reached on foot', () => {
   const { c, w, net } = life(), all = [...cards(c, net), ...spots(c, net)]
   for (const p of all) expect([p, w.isFree(p.x, p.z, 0.4)]).toEqual([p, true])
-  if (!c.sample) { expect(cards(c, net).length).toBe(15); expect(spots(c, net).length).toBeGreaterThanOrEqual(6) }
+  if (!c.sample) { expect(cards(c, net).length).toBe(16); expect(spots(c, net).length).toBeGreaterThanOrEqual(6) }
 })
 test('traffic never turns back in a dead end, and some of it leaves the map', () => {
   const { c, t, net, cars, sig } = life(6), me = { x: c.bounds[2] - 90, z: c.spawn[1] }
@@ -440,6 +440,24 @@ test('on foot the camera swings behind the player, without spinning when steppin
   expect(after(Math.PI, 3, 3)).toBe(0) // straight towards the camera
   expect(after(1.2, 0, 3)).toBe(0) // standing still
   expect(follow(3.1, -3.1, 3, 1)).toBeGreaterThan(3.1) // takes the short way round
+})
+test('a match goes on at the same score and minute after the page was closed', () => {
+  const make = () => new League(GUESTS[0], seeded(3), fromArena, arenaHeading), l = make()
+  expect(l.remember(1)).toEqual({ place: 1, score: [0, 0], second: false, time: 0 }) // before kick-off
+  while (l.minute < 30) l.step(1 / 60)
+  l.score = [2, 1]
+  const back = make()
+  back.resume(JSON.parse(JSON.stringify(l.remember(1))))
+  expect([back.phase, back.minute, back.score]).toEqual(['first', 30, [2, 1]])
+  while (l.phase !== 'second') l.step(1 / 60)
+  const late = make()
+  late.resume(l.remember(1))
+  expect([late.phase, late.minute]).toEqual(['second', 46])
+  for (let i = 0; i < 60 * 200 && late.phase !== 'end'; i++) late.step(1 / 60)
+  expect(late.phase).toBe('end')
+  const odd = make()
+  odd.resume({ place: 0, score: ['x', -4], second: true, time: 1e9 } as never) // a broken save does no harm
+  expect([odd.score, odd.minute]).toEqual([[0, 0], 90])
 })
 test('the old ground: a full match with goals, fans who arrive, and fair penalties', () => {
   const p = toWorld(12, -7), q = toLocal(p)

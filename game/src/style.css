@@ -33,7 +33,10 @@ a{color:inherit;text-underline-offset:3px}
 #stars{display:block;color:var(--lemon);font-size:24px;line-height:1;letter-spacing:2px}#stars.alarm{color:#7dbbff}
 #hud #pause{right:14px;top:14px;width:48px;height:48px;border-radius:10px}
 #hud #openmap{right:14px;top:70px;width:48px;height:48px;border-radius:10px;font-size:14px;padding:0}
+/* far away from Cheer and Zoom, so nobody walks out of a match by accident */
+#hud #exit{right:14px;top:126px;width:auto;min-width:48px;height:40px;border-radius:10px;font-size:14px;padding:0 10px}
 #hud #act{right:18px;bottom:204px;width:auto;min-width:160px;height:52px;border-radius:10px;padding:0 18px;background:var(--glaze);color:var(--ink);font-weight:600}
+#hud.seated #act{bottom:120px}
 #toast{left:50%;bottom:26px;transform:translateX(-50%);width:min(440px,46vw);padding:12px 16px;border-radius:10px;background:rgba(16,31,62,.9);font-weight:400;font-size:15px}
 #toast b{display:block;color:var(--lemon);font-size:17px;font-weight:600}
 #stick{left:26px;bottom:34px;width:124px;height:124px;border-radius:50%;background:rgba(16,31,62,.35);border:2px solid rgba(244,248,249,.5)}
