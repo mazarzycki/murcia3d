@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { City, Ring } from './city'
 import { WATER_Y } from './collision'
 import { hipRoof } from './roofs'
+import { FRONTS } from './shops'
 import { L } from './textures'
 
 /** Builds the 3D shapes for one square piece of the city. Runs in a worker, so it must not touch the page. */
@@ -147,7 +148,7 @@ export function buildChunk(o: ChunkData): Chunk {
     const set = look === 'brick' ? BRICK : look === 'modern' || look === 'office' ? MODERN : WARM
     const wall = new THREE.Color(shed ? '#dfdcd4' : stone ? '#e4d0a6' : set[(seed >> 2) % set.length]), layer = L[look as keyof typeof L]
     const pitched = stone ? null : hipRoof(b)
-    const top = b.h + (stone ? 0 : pitched ? 0.12 : 0.7), shop = [L.shopAwning, L.shopGlass, L.portal, L.cafe, L.shopGlass, L.garage, L.shopAwning, L.portal]
+    const top = b.h + (stone ? 0 : pitched ? 0.12 : 0.7)
     let e = 0
     const code = (l: number, i: number) => l + (((seed * 7 + i * 5) % 44) + 0.5) / 100 // so neighbours do not light the same windows
     for (const r of b.r) for (let i = 0; i < r.length; i += 2) {
@@ -168,7 +169,7 @@ export function buildChunk(o: ChunkData): Chunk {
         t.wall(ax, az, bx, bz, y, top, wall, len < 2 || seed % 3 ? L.side : code(layer, i), len < 2 ? len / 3.2 : bays, (top - y) / FLOOR, kind > 0 ? 1 : 0.78)
         continue
       }
-      const split = Math.min(BASE + 0.1, b.h), front = street ? shop[(seed + i) % shop.length] : L.side
+      const split = Math.min(BASE + 0.1, b.h), front = street ? FRONTS[(seed + i) % FRONTS.length] : L.side
       const units = Math.max(1, Math.round(len / 4.4))
       t.wall(ax, az, bx, bz, 0, split, wall, code(front, i), units, 1, 0.8)
       const floors = Math.round((b.h - split) / FLOOR)

@@ -9,6 +9,8 @@ import { medal, Race, tracks } from '../src/races'
 import { Pedestrians } from '../src/pedestrians'
 import { addArena, toArena, fromArena, arenaHeading, door as arenaDoor, lettered } from '../src/arena'
 import { FIELD, GUESTS, League } from '../src/league'
+import { Clutter } from '../src/clutter'
+import { shopKind } from '../src/shops'
 import { parkingBays } from '../src/lots'
 import { buildChunk, partition } from '../src/chunk'
 import { Match } from '../src/match'
@@ -448,6 +450,33 @@ test('the red seats of Tribuna Lateral spell the name of the club, in the middle
   expect(Math.abs(first + last - 111)).toBeLessThan(6)
   expect(row(13).slice(first).startsWith('####')).toBe(true) // the R begins in the north, with its bow on top
   expect(row(2).slice(first, first + 6)).toMatch(/^#+\.+#/) // and has two legs at the bottom
+})
+test('things in the streets leave room to walk and drive, and fly when a car hits them', () => {
+  const { c, w, net } = life(), walks = new Sidewalks(net, w), door = c.spawn, clutter = new Clutter(null, c, w, net, walks, [], [[door[0], door[1], 4]]), all = [...clutter.cells.values()].flat()
+  expect(all.length).toBeGreaterThan(c.sample ? 40 : 15000)
+  const wrong = all.filter(o => (o.kind !== 'chair' && net.onRoad(o.x, o.z, 0)) || Math.hypot(o.x - door[0], o.z - door[1]) < 4)
+  expect(wrong.map(o => [o.kind, o.x, o.z])).toEqual([])
+  // Nobody has to walk through a table.
+  const near = (x: number, z: number) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].flatMap(([a, b]) => clutter.cells.get(`${Math.floor(x / 40) + a},${Math.floor(z / 40) + b}`) ?? [])
+  let inWay = 0, steps = 0
+  for (const s of walks.stretches.filter((_, i) => i % (c.sample ? 1 : 12) === 0)) {
+    const p = walks.points[s.a], q = walks.points[s.b], n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 2)
+    for (let k = 0; k <= n; k++) { steps++; const x = p.x + ((q.x - p.x) * k) / n, z = p.z + ((q.z - p.z) * k) / n; if (near(x, z).some(o => Math.hypot(o.x - x, o.z - z) < 0.34)) inWay++ }
+  }
+  expect(inWay / steps).toBeLessThan(0.002)
+  // A car into a bin
+  const bin = all.find(o => ['bin', 'planter', 'tree'].includes(o.kind))!, car = new Vehicle(bin.x, bin.z - 2.3, 0, 0)
+  car.vz = 12
+  expect(clutter.step(1 / 60, null, car)).toBeGreaterThan(1)
+  expect(bin.fly).not.toBeNull()
+  for (let i = 0; i < 60 * 12; i++) clutter.step(1 / 60, null, null)
+  expect([bin.fly!.still, bin.fly!.y, w.isFree(bin.fly!.x, bin.fly!.z, 0.1)]).toEqual([true, 0, true])
+  // On foot you go around.
+  const other = all.find(o => o.kind === 'tree' && !o.fly && w.isFree(o.x + 0.8, o.z, 0.35) && w.isFree(o.x + 0.3, o.z, 0.35))
+  if (other) { const me = { x: other.x + 0.1, z: other.z }; for (let i = 0; i < 5; i++) clutter.step(1 / 60, me, null); expect(Math.hypot(me.x - other.x, me.z - other.z)).toBeGreaterThan(0.55) }
+}, 60000)
+test('every shop has one name and one display, on the wall and in the street', () => {
+  for (let code = 0; code < 44; code++) for (let unit = 0; unit < 12; unit++) { const k = shopKind(false, code, unit); expect(k >= 0 && k < 16).toBe(true); expect([0, 10, 11]).toContain(shopKind(true, code, unit)) }
 })
 test('a match goes on at the same score and minute after the page was closed', () => {
   const make = () => new League(GUESTS[0], seeded(3), fromArena, arenaHeading), l = make()

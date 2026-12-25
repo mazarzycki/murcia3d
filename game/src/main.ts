@@ -19,6 +19,7 @@ import { asPlaces, cards, DISHES, isChristmas, spots } from './murcia'
 import { POLICE, Police } from './police'
 import { Copies, tinted } from './shapes'
 import { Signals } from './signals'
+import { Clutter } from './clutter'
 import { loadHorizon } from './horizon'
 import { addPlaza, PLAZA, Plaza, wallOff } from './plaza'
 import { Beacons, furniture } from './street'
@@ -161,6 +162,14 @@ async function start() {
     p.heading = i * 2.1 + r()
     return p
   }).filter(p => world.isFree(p.x, p.z, 0.3)) : []
+  // Terraces, benches, bins and so on. Lights, doors, stops and race lines stay clear.
+  const clutter = new Clutter(scene, city, world, roads, walkers.walks, cars, [
+    ...places.map(p => [p.x, p.z, p.kind === 'garage' ? 6 : 3] as [number, number, number]), ...postcards.map(p => [p.x, p.z, 2.6] as [number, number, number]),
+    ...interiors.rooms.flatMap(q => [0, 2, 4].map(d => [q.door.x - Math.sin(q.door.heading) * d, q.door.z - Math.cos(q.door.heading) * d, 2.2] as [number, number, number])),
+    ...tram.stops.map(p => [p.x, p.z, 4] as [number, number, number]), ...(['stops', 'taxis', 'benches', 'fountains', 'signals'] as const).flatMap(k => city.street[k].map(p => [p[0], p[1], k === 'stops' ? 5 : 3] as [number, number, number])),
+    ...signals.junctions.map(j => [j.x, j.z, 9] as [number, number, number]), ...MISSIONS.flatMap(q => q.steps.flatMap(s => (s.at ? [[s.at[0], s.at[1], 5] as [number, number, number]] : []))),
+    [story.home.x, story.home.z, 3], [story.home.road.x, story.home.road.z, 3], [city.spawn[0], city.spawn[1], 4], [arenaDoor.x, arenaDoor.z, 9],
+  ], isChristmas(new Date()))
   const beacons = new Beacons(scene)
   city.places.push(...asPlaces(places))
   const smoke = new Copies(scene, tinted(new THREE.IcosahedronGeometry(0.3, 1), '#77736e'), new THREE.MeshBasicMaterial({ color: '#8b8680', transparent: true, opacity: 0.45, depthWrite: false }), 40, false)
@@ -955,6 +964,7 @@ async function start() {
     arena?.quality(q === 'high' ? 1 : 0.4)
     traffic.resize(s.traffic)
     walkers.resize(s.people)
+    clutter.quality(q === 'high')
     resize()
   }
   let greeted = false, told = false
@@ -1083,6 +1093,7 @@ async function start() {
   let crowded = false // extra traffic around the ground
   // ---- one fixed step
   function step() {
+    if (!nap && !wash && !seat && !penalties.on) { const bang = clutter.step(STEP, driving || player.y < 0 ? null : player, driving); if (bang) sound?.crash({ x: (driving ?? player).x, z: (driving ?? player).z }, bang) }
     if (nap || wash) return // the city waits while you sleep or take a shower
     if (seat && league) { // and while you watch football
       league.step(STEP)
@@ -1338,6 +1349,7 @@ async function start() {
     signals.draw(scene, eye)
     tram.draw(eye, daylight.night)
     plaza?.draw(eye, now / 1000, daylight.night)
+    if (!interiors.inside && !seat) clutter.draw(eye, driving ?? player)
     lights.draw(daylight.night, cars, driving, eye, CarFleet.lens)
     if (driving && driving.damage > 0.45 && Math.random() < dt * 14 * driving.damage) puffs.push({ x: driving.x + Math.sin(driving.heading) * 1.6, y: 0.9 + driving.y, z: driving.z + Math.cos(driving.heading) * 1.6, age: 0 })
     smoke.begin()
@@ -1498,7 +1510,7 @@ async function start() {
   last = now = performance.now()
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, get camYaw() { return yaw }, set pitch(v: number) { pitch = v },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); renderer.render(scene, camera) },

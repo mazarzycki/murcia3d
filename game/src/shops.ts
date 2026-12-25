@@ -20,6 +20,8 @@ const SHOPS: [plate: string, letters: string, names: [string, string, string, st
   ['#2b2440', '#e7cf9a', ['Joyería Perla', 'Relojes Tictac', 'El Quilate', 'Joyas Nácar']],
   ['#4a2331', '#f3dcae', ['Quesos y Vinos', 'La Bodega', 'La Despensa', 'Ultramarinos Rosa']],
 ]
+/** Ground floors in turn: awning, glass, front door, café, glass, garage, awning, front door. The numbers are layers of the wall textures. */
+export const FRONTS = [8, 9, 10, 11, 9, 12, 8, 10]
 /** Which shop is behind this piece of wall. The shader below counts in the same way. */
 export const shopKind = (cafe: boolean, code: number, unit: number) => (cafe ? [11, 11, 10, 0][(code + unit) % 4] : (code * 3 + unit * 5) % 16)
 
