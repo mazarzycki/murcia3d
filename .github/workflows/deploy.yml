@@ -64,6 +64,21 @@ jobs:
         run: npm run build
         working-directory: game
 
+      # The branch north is a test version at /next/. If it fails, the normal game is published anyway.
+      - name: Build the test version
+        continue-on-error: true
+        run: |
+          git fetch --depth 1 origin north || exit 0
+          git worktree add /tmp/next FETCH_HEAD
+          mkdir -p /tmp/next/data/raw
+          git fetch --depth 1 origin map-wide
+          git archive FETCH_HEAD osm.json.gz heights.json.gz | tar x -C /tmp/next/data/raw
+          gunzip /tmp/next/data/raw/osm.json.gz
+          cd /tmp/next
+          python mapbuilder/build_city.py build
+          cd game && npm ci && npm run build
+          cp -r dist "$GITHUB_WORKSPACE/game/dist/next"
+
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with: { path: game/dist }
