@@ -2,35 +2,19 @@ name: Download map data
 on:
   push:
     branches: ['map-area**']
-concurrency: { group: map, cancel-in-progress: true }
-permissions: { contents: write }
+permissions:
+  contents: write
 jobs:
-  heights:
-    strategy:
-      fail-fast: false
-      matrix: { include: [ { n: 1, os: ubuntu-latest }, { n: 2, os: ubuntu-24.04-arm }, { n: 4, os: windows-latest }, { n: 5, os: ubuntu-latest }, { n: 6, os: ubuntu-22.04 } ] }
-    runs-on: ${{ matrix.os }}
-    continue-on-error: true
-    timeout-minutes: 40
-    defaults: { run: { shell: bash } }
+  horizon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: '3.13' }
-      - run: pip install -r mapbuilder/requirements.txt
-      - run: PYTHONPATH=mapbuilder python mapbuilder/fetch_heights.py
-      - uses: actions/upload-artifact@v5
-        with: { name: 'heights-${{ matrix.n }}', path: wide }
-  save:
-    needs: [heights]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with: { ref: map-wide, path: map }
-      - uses: actions/download-artifact@v6
-        with: { path: got }
+      - run: pip install httpx numpy pillow
+      - run: python mapbuilder/fetch_horizon.py
       - run: |
-          C=$(ls -d got/heights-* | head -1); cp "$C"/heights.json.gz map/ && cd map && ls -la
-          printf 'osm.json.gz: (c) OpenStreetMap contributors, ODbL.\nheights.json.gz: Direccion General del Catastro, outlines and floors only.\n' > README.md
-          git add -A && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Building heights"
-          git push origin map-wide
+          git add horizon.npz
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Heights around Murcia"
+          git push origin HEAD:map-area-north
