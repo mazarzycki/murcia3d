@@ -2,10 +2,12 @@ import { language } from './i18n'
 import type { Look } from './people'
 import type { Tune } from './vehicle'
 
+/** Matches of Real Murcia you have watched to the end. */
+export interface Season { won: number; drawn: number; lost: number; goals: number; against: number }
 export interface OwnCar { kind: number; colour: number; tune: Tune; damage: number }
 /** Everything that lasts between games, apart from where you stand. */
-export interface Progress { v: 1; money: number; cars: OwnCar[]; cards: string[]; dishes: string[]; rides: number; best: number; done: boolean; deliveries: number; races: Record<string, number>; story: number; penalties: number; rooms: string[]; home: boolean; look: Partial<Look> }
-const fresh = (): Progress => ({ v: 1, money: 20, cars: [], cards: [], dishes: [], rides: 0, best: 0, done: false, deliveries: 0, races: {}, story: 0, penalties: 0, rooms: [], home: false, look: {} })
+export interface Progress { v: 1; money: number; cars: OwnCar[]; cards: string[]; dishes: string[]; rides: number; best: number; done: boolean; deliveries: number; races: Record<string, number>; story: number; penalties: number; rooms: string[]; home: boolean; look: Partial<Look>; season: Season }
+const fresh = (): Progress => ({ v: 1, money: 20, cars: [], cards: [], dishes: [], rides: 0, best: 0, done: false, deliveries: 0, races: {}, story: 0, penalties: 0, rooms: [], home: false, look: {}, season: { won: 0, drawn: 0, lost: 0, goals: 0, against: 0 } })
 
 export class Wallet {
   p: Progress = fresh()

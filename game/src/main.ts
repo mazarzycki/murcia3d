@@ -25,11 +25,13 @@ import { Delivery, SPACE } from './delivery'
 import { medal, PRIZES, Race, tracks, type Track } from './races'
 import { Match } from './match'
 import { Penalties, SHOTS, SPOT } from './penalties'
+import { addArena, ARENA, Arena, arenaHeading, door as arenaDoor, fromArena, toArena, type Place as Seat } from './arena'
+import { GUESTS, HOME as MURCIA, League } from './league'
 import { addStadium, gate, headingOf, NAME as GROUND, PITCH, Stadium, toLocal, toWorld } from './stadium'
 import { MISSIONS, Story } from './story'
 import { euro, Wallet } from './wallet'
-import { keepOut, Pedestrians } from './pedestrians'
-import { CLOTHES, Crowd, HAIRS, HERO } from './people'
+import { keepOut, Pedestrians, Person } from './pedestrians'
+import { CLOTHES, Crowd, HAIRS, HERO, randomLook } from './people'
 import { advance, clock, Daylight, isNight } from './daylight'
 import { Lights } from './lamps'
 import { sky } from './sky'
@@ -58,7 +60,7 @@ async function start() {
     if (!localStorage.getItem(`${SAVE}-progress`)) for (const k of ['progress', 'quality', 'sound']) { const v = localStorage.getItem(`murcia-open-world-${k}`); if (v) localStorage.setItem(`${SAVE}-${k}`, v) }
   } catch { /* a fresh game */ }
   const [city] = await Promise.all([loadCity(), loadMaterials()])
-  const hasGround = addStadium(city), world = new Collision(city)
+  const hasGround = addStadium(city), hasArena = addArena(city), world = new Collision(city)
   const view = $<HTMLCanvasElement>('view')
   const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' })
   const scene = new THREE.Scene()
@@ -146,6 +148,15 @@ async function start() {
   // The old football ground: only in the real city.
   const ground = hasGround ? new Stadium(scene, world) : null, match = new Match(roads, walkers.walks, world, dice), penalties = new Penalties(dice)
   const groundStop = { ...roads.spot(gate, true), name: GROUND }
+  // Nueva Condomina: Real Murcia plays here, and you can buy a ticket.
+  const arena = hasArena ? new Arena(scene) : null, arenaSign = arena ? doorSign(ARENA, tr('Tickets')) : null
+  if (arenaSign) { arenaSign.position.set(arenaDoor.x, 4.6, arenaDoor.z); scene.add(arenaSign) }
+  let seat: Seat | null = null, league: League | null = null, invited = false
+  const queue = arena ? Array.from({ length: 16 }, (_, i) => {
+    const r = seeded(i + 90), a = Math.floor(i / 3), p = Object.assign(new Person({ ...randomLook(r), shirt: r() < 0.75 ? 0xb3161f : 0xf1ece2 }), fromArena(-22 + a * 8.6 + (i % 3) * 0.9 - (i % 2) * 0.4, -90.6 - (a % 2) * 1.6 - (i % 3 === 1 ? 1 : 0)))
+    p.heading = i * 2.1 + r()
+    return p
+  }).filter(p => world.isFree(p.x, p.z, 0.3)) : []
   const beacons = new Beacons(scene)
   city.places.push(...asPlaces(places))
   const smoke = new Copies(scene, tinted(new THREE.IcosahedronGeometry(0.3, 1), '#77736e'), new THREE.MeshBasicMaterial({ color: '#8b8680', transparent: true, opacity: 0.45, depthWrite: false }), 40, false)
@@ -171,6 +182,7 @@ async function start() {
   $('pause').onclick = pause
   $('reset').onclick = () => {
     interiors.inside = null
+    seat = league = null
     wake()
     penalties.stop()
     endRace()
@@ -187,6 +199,11 @@ async function start() {
     ? 'Test city with invented streets. The real centre of Murcia replaces it when the map data is built.'
     : 'Drive a taxi, dodge the police and get to know the real streets of Murcia.')
   if (wallet.p.rides || wallet.p.cards.length) $('note').textContent = tr(`You have ${euro(wallet.p.money)} and ${wallet.p.cards.length} of ${postcards.length} postcards.`)
+
+  if (TEST) {
+    $('note').textContent = tr('Test version: drive or take the tram to Nueva Condomina and watch Real Murcia. Your normal game stays as it is.')
+    document.head.append(Object.assign(document.createElement('meta'), { name: 'robots', content: 'noindex' }))
+  }
 
   function openMap() {
     running = false
@@ -339,6 +356,72 @@ async function start() {
     lookIdle = 0
     toast(`${n} of ${SHOTS} penalties scored${more ? `, +${euro(more)}` : ''}`, n === SHOTS ? 'Perfect! The keeper wants your shirt.' : n > 2 ? 'Well done! Can you score all five?' : 'Watch the ring and tap when it is where you want it.', 7)
   }
+  // ---- a day at Nueva Condomina
+  const KICKOFF = 20.5, games = () => { const s = wallet.p.season; return s.won + s.drawn + s.lost }
+  const record = () => { const s = wallet.p.season; return games() ? `Won ${s.won}, drawn ${s.drawn}, lost ${s.lost}. Goals ${s.goals}:${s.against}` : 'You have not seen a match yet.' }
+  function tickets() {
+    const guest = GUESTS[games() % GUESTS.length]
+    openPanel(ARENA, () => [
+      { title: `${MURCIA.name} - ${guest.name}`, text: `League match, kick-off ${clock(KICKOFF)}. The match takes about six minutes.` },
+      ...arena!.places.map(p => ({ title: p.name, text: p.about, button: euro(p.price), off: wallet.p.money < p.price, act: () => { if (!wallet.pay(p.price)) return; sound?.coins(); closePanel(); attend(p, guest) } })),
+      { title: 'Your season', text: record() },
+    ])
+  }
+  function attend(p: Seat, guest: (typeof GUESTS)[number]) {
+    count('Match visited', true)
+    seat = p
+    league = new League(guest, dice, fromArena, arenaHeading)
+    Object.assign(player, { x: arenaDoor.x, z: arenaDoor.z, pace: 0 })
+    if (era === 'auto') hour = KICKOFF - 0.12
+    waiting.length = toastTime = 0
+    noticeTime = 0
+    yaw = arenaHeading(Math.sin(p.face), Math.cos(p.face))
+    pitch = 0.2
+    lookIdle = 9
+    const l = league, name = (t: number) => (t ? l.guest.name : MURCIA.name)
+    l.onEvent = (e, t) => {
+      if (e === 'goal') { sound?.roar(t ? 'sad' : 'goal'); toast(t ? `Goal for ${name(t)}` : `Goal for ${name(t)}!`, `${MURCIA.name} ${l.score[0]} - ${l.score[1]} ${l.guest.name}`, 5) }
+      if (e === 'shot' && t === 0) sound?.roar('chance')
+      if (e === 'post') { sound?.roar('chance'); say('Off the post!') }
+      if (e === 'save') say(t ? 'Saved by the guest keeper' : 'What a save!')
+      if (e === 'corner') say(`Corner for ${name(t)}`)
+      if (e === 'foul') { sound?.whistle(spotOutside(), false); say(`Free kick for ${name(t)}`) }
+      if (e === 'whistle' || e === 'over') sound?.whistle(spotOutside(), e === 'over')
+      if (e === 'over') { if (l.phase === 'end') fullTime(l); else say('Half-time') }
+    }
+    toast(`${MURCIA.name} - ${guest.name}`, 'Drag to look around, hold Zoom to look closer, and tap Cheer to push your team.', 8)
+  }
+  function fullTime(l: League) {
+    const [a, b] = l.score, s = wallet.p.season
+    if (a > b) s.won++; else if (a === b) s.drawn++; else s.lost++
+    s.goals += a
+    s.against += b
+    wallet.save()
+    count('Match watched to the end')
+    sound?.roar(a > b ? 'goal' : 'sad')
+    l.cheer = a > b ? 1 : 0.1
+    toast(`Full time: ${a} - ${b}`, `${a > b ? `${MURCIA.name} wins!` : a === b ? 'A draw. One point is better than none.' : 'Not today. The next match is a new chance.'}`, 10)
+  }
+  function goHome() {
+    if (!seat) return
+    seat = league = null
+    sound?.door()
+    Object.assign(player, { x: arenaDoor.x, z: arenaDoor.z, heading: arenaHeading(0, -1), pace: 0 })
+    world.push(player, 0.35)
+    yaw = player.heading
+    pitch = 0.1
+    save()
+  }
+  let lastCheer = 0
+  /** Tapping in rhythm helps most. */
+  function cheerOn() {
+    if (!league) return
+    const gap = now - lastCheer
+    lastCheer = now
+    league.noise = Math.min(1, league.noise + (gap > 330 && gap < 900 ? 0.09 : 0.04))
+    league.cheer = Math.max(league.cheer, 0.28)
+    sound?.roar('sing')
+  }
   let welcomed = false
   /** Tells what is going on when you reach the old ground, once per visit. */
   function welcome(at: { x: number; z: number }) {
@@ -466,10 +549,12 @@ async function start() {
         hour = (hour + minutes / 60) % 24
         Object.assign(player, { x: q.x, z: q.z, pace: 0 })
         world.push(player, 0.35)
-        const s = roads.spot(q, false)
-        yaw = player.heading = Math.atan2(s.x - q.x, s.z - q.z)
+        yaw = player.heading = q.heading
+        pitch = 0.05
         for (const c of cars) if (c.owned >= 0 && c !== driving) c.vx = c.vz = 0
-        toast(q.name, 'Have a nice day!', 3)
+        const match = arena && q.name.startsWith('Estadio')
+        if (match) { goal = { x: arenaDoor.x, z: arenaDoor.z, name: ARENA }; route = null; planWait = 0; invited = true }
+        toast(q.name, match ? 'The ticket office is at the main entrance, at the red light. The purple line shows the way.' : 'Have a nice day!', match ? 8 : 3)
       } }
     }))
   }
@@ -689,6 +774,7 @@ async function start() {
   const album = (): Row[] => [
     { title: `${wallet.p.cards.length} of ${postcards.length} postcards, ${wallet.p.dishes.length} of ${DISHES.length} dishes`, text: `${wallet.p.rides} taxi rides, best shift ${euro(wallet.p.best)}` },
     { title: 'Races and deliveries', text: `${wallet.p.deliveries} orders delivered` },
+    ...(arena ? [{ title: 'Matches of Real Murcia', text: record() }] : []),
     ...(ground ? [{ title: 'Penalties at La Condomina', text: wallet.p.penalties ? `Best: ${wallet.p.penalties} of ${SHOTS}` : 'Not tried yet' }] : []),
     ...courses.map(t => ({ title: `Race: ${t.id}`, text: wallet.p.races[t.id] ? `${medalName[medal(t, wallet.p.races[t.id])]}, ${secs(wallet.p.races[t.id])} s` : 'Not raced yet' })),
     { title: `${wallet.p.rooms.length} of ${open.length} buildings visited`, text: 'Look for the blue sign above the door.' },
@@ -699,6 +785,7 @@ async function start() {
   $('album').onclick = () => page('Album', album)
   /** What the extra button does here, if anything. */
   function chance(): { label: string; go: () => void } | null {
+    if (seat) return league && !league.over ? { label: 'Cheer!', go: cheerOn } : null
     const at = driving ?? player
     if (at.y < 0) return null
     const calmNow = !story.mission && taxi.state === 'off' && !delivery.active && !race.running
@@ -710,6 +797,7 @@ async function start() {
       const q = interiors.nearDoor(player)
       if (q) return { label: 'Go inside', go: () => enter(q) }
     }
+    if (arena && !driving && !race.running && !story.mission && Math.hypot(arenaDoor.x - player.x, arenaDoor.z - player.z) < 4.5) return { label: 'Tickets', go: () => (police.stars ? say('Lose the police first') : tickets()) }
     if (!driving && !race.running && !taxi.visible) {
       const q = tram.stops.find(o => Math.hypot(o.x - player.x, o.z - player.z) < 3.6)
       if (q && !story.mission && !police.stars) return { label: 'Take the tram', go: () => ride(q) }
@@ -781,7 +869,8 @@ async function start() {
   }
   function listen(dt: number) {
     if (!sound) return
-    const at = spotOutside()
+    const at = seat ? { ...fromArena(seat.x, seat.z), y: 0 } : spotOutside()
+    sound.stands(league ? Math.min(1, league.noise * 0.55 + league.heat * 0.35 + league.cheer * 0.4) * (league.phase === 'end' && !league.cheer ? 0.4 : 1) : null, dt)
     sound.volume(interiors.inside ? 0.5 : 0.9)
     if ((placeWait -= dt) < 0) { placeWait = 0.4; place = surroundings(city, at.x, at.z) }
     for (const c of cars) { if (c.impact > 1.2 && c.x < 1e5) sound.crash(c, c.impact); c.impact = 0 }
@@ -806,6 +895,7 @@ async function start() {
     if (renderer.shadowMap.enabled !== shadows) scene.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) m.needsUpdate = true })
     renderer.shadowMap.enabled = sun.castShadow = shadows
     if (shadows) sun.shadow.mapSize.set(s.shadow, s.shadow)
+    arena?.quality(q === 'high' ? 1 : 0.4)
     traffic.resize(s.traffic)
     walkers.resize(s.people)
     resize()
@@ -880,6 +970,7 @@ async function start() {
   }
   function use() {
     if (!running) return
+    if (seat) return goHome()
     if (penalties.on) { penalties.stop(); return }
     if (player.y < 0) {
       const p = player.y < WATER_Y ? world.climbSpot(player) : null
@@ -926,6 +1017,12 @@ async function start() {
   // ---- one fixed step
   function step() {
     if (nap) return // the city waits while you sleep
+    if (seat && league) { // and while you watch football
+      league.step(STEP)
+      hour = (hour + (STEP / 60) * 0.34) % 24
+      if (league.over && league.time > 28) goHome()
+      return
+    }
     if (penalties.on) {
       penalties.step(STEP)
       Object.assign(player, toWorld(penalties.shooter.x, penalties.shooter.z), { heading: headingOf(-1, 0), pace: penalties.stage === 'fly' ? 3 : 0 })
@@ -1012,7 +1109,29 @@ async function start() {
   // ---- drawing
   let now = performance.now()
   let dist = 6, level = 0
+  let zoom = 0
+  /** From your seat. The view follows the ball until you look somewhere else. */
+  function watch(dt: number) {
+    const p = fromArena(seat!.x, seat!.z), l = league!, tall = camera.aspect < 1, up = l.cheer > 0.5 || l.phase === 'warm' ? 1.62 : 1.18
+    zoom += ((input.run ? 1 : 0) - zoom) * (1 - Math.exp(-7 * dt))
+    const wide = tall ? 68 : 50, fov = wide - zoom * (wide - (tall ? 24 : 15))
+    yaw -= input.lookX * 0.006 * (fov / wide)
+    pitch = Math.max(-0.5, Math.min(0.9, pitch + input.lookY * 0.004 * (fov / wide)))
+    lookIdle = input.lookX || input.lookY || input.looking ? 0 : lookIdle + dt
+    input.lookX = input.lookY = 0
+    level += (up - level) * (1 - Math.exp(-4 * dt))
+    camera.position.set(p.x, seat!.y + level, p.z)
+    if (lookIdle > 1.6) {
+      const b = fromArena(l.ball.x * 0.94, l.ball.z * 0.9), dx = b.x - p.x, dz = b.z - p.z, k = 1 - Math.exp(-(2.4 + zoom * 2) * dt)
+      yaw = turnTo(yaw, Math.atan2(dx, dz), k)
+      pitch += (Math.atan2(camera.position.y - 1 - l.ball.y * 0.5, Math.hypot(dx, dz)) - (tall ? 0.02 : 0.03) - pitch) * k
+    }
+    camera.lookAt(p.x + Math.sin(yaw) * Math.cos(pitch), camera.position.y - Math.sin(pitch), p.z + Math.cos(yaw) * Math.cos(pitch))
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+  }
   function moveCamera(dt: number) {
+    if (seat) return watch(dt)
     const t = driving ?? player
     yaw -= input.lookX * 0.006
     pitch = Math.max(-0.75, Math.min(1.1, pitch + input.lookY * 0.004))
@@ -1081,7 +1200,7 @@ async function start() {
     const tall = camera.aspect < 1
     camera.setViewOffset(innerWidth, innerHeight, tall ? 0 : -innerWidth * 0.2, tall ? innerHeight * 0.1 : 0, innerWidth, innerHeight)
   }
-  const figures: typeof player[] = []
+  const figures: typeof player[] = [], LAMP = new THREE.Color('#f2f6ff')
   /** Draws the city from the roof once, and hands the picture to the terrace. */
   function lookOut() {
     const keep = { p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, aspect: camera.aspect, ...(camera.view?.enabled ? { view: { ...camera.view } } : {}) }, room = interiors.inside, was = begun
@@ -1100,7 +1219,7 @@ async function start() {
   }
   function draw(dt: number) {
     if (interiors.inside?.home && begun && (viewAge += dt) > 25) { viewAge = 0; lookOut() }
-    const at = begun ? driving ?? player : { ...sight, heading: 0 }, eye = camera.position
+    const at = seat ? { ...fromArena(0, 0), heading: 0 } : begun ? driving ?? player : { ...sight, heading: 0 }, eye = camera.position
     heaven.dome.position.set(eye.x, 0, eye.z)
     // The terrace looks towards -z, the real view towards the Cathedral: turn the sky, so the clouds fit together.
     heaven.dome.rotation.y = interiors.inside?.home ? Math.PI - Math.atan2(cathedral.x - ROOF[0], cathedral.z - ROOF[2]) : 0
@@ -1112,6 +1231,8 @@ async function start() {
     sun.color.copy(daylight.sun); sun.intensity = daylight.power
     const indoors = !!interiors.inside
     indoorSun.intensity = indoors ? 1.25 : 0
+    if (seat) { fill.color.lerp(LAMP, daylight.night); fill.groundColor.lerp(LAMP, daylight.night * 0.6); fill.intensity += daylight.night * 1.15; sun.color.lerp(LAMP, daylight.night); sun.intensity += daylight.night * 0.6 } // floodlights
+    scenery.group.visible = !seat // nothing of the city can be seen from the stands
     if (interiors.inside?.home) indoorSun.intensity = 1.35 - daylight.night * 0.3
     if (indoors) { fill.color.set('#fff1dc'); fill.groundColor.set(interiors.inside?.home ? '#dccbb4' : '#a8896a'); fill.intensity = interiors.inside?.home ? 1.85 - daylight.night * 0.45 : 1.75; sun.intensity = 0 }
     dark.night.value = daylight.night
@@ -1122,7 +1243,7 @@ async function start() {
     const SUN = daylight.dir
     // The shadow area follows a point ahead of the player, in whole texels so edges do not crawl.
     if (sun.castShadow) {
-      const wide = begun ? 72 : 150, texel = (wide * 2) / sun.shadow.mapSize.x, ahead = begun ? 34 : 0, box = sun.shadow.camera
+      const wide = begun ? 72 : 150, texel = (wide * 2) / sun.shadow.mapSize.x, ahead = begun && !seat ? 34 : 0, box = sun.shadow.camera
       if (box.right !== wide) { box.left = box.bottom = -wide; box.right = box.top = wide; box.updateProjectionMatrix() }
       const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize(), up = new THREE.Vector3().crossVectors(SUN, right)
       const p = new THREE.Vector3(at.x + Math.sin(yaw) * ahead, 0, at.z + Math.cos(yaw) * ahead)
@@ -1156,18 +1277,23 @@ async function start() {
     if (race.track) race.track.gates.slice(race.gate, race.gate + 3).forEach((g, i) => marks.push({ x: g.p.x, z: g.p.z, colour: i ? '#ffb3cc' : '#ff4f8b', size: i ? g.w * 0.35 : g.w * 0.55 + 1 }))
     if (ground && !penalties.on && match.phase !== 'play') { const p = toWorld(SPOT + 1.6, 0); marks.push({ x: p.x, z: p.z, colour: '#ff5a3c', size: 1.4 }) }
     ground?.draw({ eye, time: now / 1000, full: match.full, cheer: match.cheer, ball: penalties.on ? penalties.ball : match.phase === 'play' ? match.ball : null, aim: penalties.on && penalties.stage !== 'fly' && penalties.stage !== 'rest' ? penalties.aim : null, board: match.board })
-    for (const s of [...signs, ...tramSigns]) { // larger from afar, so they can be read across a square
+    if (arena) {
+      const l = league, b = l ? { left: MURCIA.short, right: l.guest.short, score: l.phase === 'warm' ? '20:30' : `${l.score[0]}-${l.score[1]}`, line: l.phase === 'warm' ? '¡Bienvenidos!' : l.phase === 'break' ? 'Descanso' : l.phase === 'end' ? 'Final' : `${l.minute}'`, a: MURCIA.shirt, b: l.guest.shirt } : { left: MURCIA.short, right: '', score: clock(KICKOFF), line: 'Próximo partido', a: MURCIA.shirt, b: 0x1a2430 }
+      arena.draw({ eye, time: now / 1000, full: l ? (l.phase === 'end' ? Math.max(0.12, 1 - Math.max(0, l.time - 9) / 14) : 1) : 0, cheer: l ? Math.min(1, l.cheer + (l.running ? Math.max(0, l.noise - 0.75) * 0.5 : 0)) : 0, sad: l?.groan ?? 0, ball: l && l.phase !== 'end' ? l.ball : null, board: b, seat })
+    }
+    for (const s of [...signs, ...tramSigns, ...(arenaSign ? [arenaSign] : [])]) { // larger from afar, so they can be read across a square
       const d = Math.hypot(s.position.x - eye.x, s.position.z - eye.z), k = Math.max(1, Math.min(2.4, d / 12))
-      s.visible = begun && d < 110 && world.clear(at, s.position, 2.5) === 1
+      s.visible = begun && !seat && d < 110 && d > 4.4 && world.clear(at, s.position, 2.5) === 1
       s.scale.set(2.9 * k, k, 1)
       s.position.y = 2.8 + k * 0.5
     }
+    if (arena && !race.running) marks.push({ x: arenaDoor.x, z: arenaDoor.z, colour: '#ff3b45', size: 1.5 })
     if (!race.running && !penalties.on) for (const q of interiors.rooms) marks.push({ x: q.door.x, z: q.door.z, colour: q.home ? '#ff7a59' : '#ffe2a0', size: 1.1 })
     beacons.draw(begun ? marks : [], eye, now / 1000)
     const sway = player.y <= AFLOAT + 0.05 ? Math.sin(now / 500) * 0.05 : 0
     figures.length = 0
-    if (!driving) figures.push({ ...player, y: player.y + sway })
-    crowd.draw([...figures, ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...match.people, ...(penalties.on ? [penalties.keeper] : []), ...(interiors.inside?.people ?? []), ...police.units.flatMap(u => u.officer ?? []), ...walkers.list], eye)
+    if (!driving && !seat) figures.push({ ...player, y: player.y + sway })
+    crowd.draw([...figures, ...(league ? league.people : queue), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...match.people, ...(penalties.on ? [penalties.keeper] : []), ...(interiors.inside?.people ?? []), ...police.units.flatMap(u => u.officer ?? []), ...walkers.list], eye)
     splash.update(dt)
     renderer.render(scene, camera)
   }
@@ -1183,7 +1309,7 @@ async function start() {
     if (story.whole < 1) parts.push(`${tr(story.carry)} ${Math.round(story.whole * 100)}%`)
     return parts.join(', ')
   }
-  let hudWait = 0, planWait = 0
+  let hudWait = 0, planWait = 0, wasSeat: Seat | null = null
   let edgeWait = 0
   function hud(dt: number) {
     if ((edgeWait -= dt) < 0 && !interiors.inside && world.atEdge(driving ?? player, 1.6)) { edgeWait = 8; say('The map ends here') }
@@ -1198,12 +1324,13 @@ async function start() {
     hudWait = 0.08
     collect()
     if (!interiors.inside) welcome(driving ?? player)
+    if (arena && !invited && !seat && !race.running) { const p = driving ?? player; if (Math.hypot(p.x - arenaDoor.x, p.z - arenaDoor.z) < 170) { invited = true; toast(ARENA, 'The home of Real Murcia. Buy a ticket at the red light, in front of the main entrance.', 8) } }
     const at = spotOutside()
     map.draw(at.x, at.z, yaw, at.heading, cars, goal, route)
-    $('street').textContent = interiors.inside ? tr(interiors.inside.id) : at.y < 0 ? 'Río Segura' : streetAt(city, at.x, at.z)
+    $('street').textContent = seat ? ARENA : interiors.inside ? tr(interiors.inside.id) : at.y < 0 ? 'Río Segura' : streetAt(city, at.x, at.z)
     $('notice').hidden = noticeTime <= 0
     $('notice').textContent = notice
-    $('goal').textContent = race.track ? tr(`Gate ${Math.min(race.gate + 1, race.track.gates.length)} of ${race.track.gates.length}, ${secs(race.time)} s`) : penalties.on ? tr(`Penalty ${penalties.shot} of ${SHOTS}, goals: ${penalties.goals}`) : story.mission ? mission() : delivery.active && route ? tr(`Delivery, ${metres(route.metres)}, food ${Math.round(delivery.warm * 100)}% warm`) : goal && route ? `${goal === taxi.target && taxi.state === 'pickup' ? tr('Passenger') : goal.name}, ${metres(route.metres)}${taxi.state === 'ride' ? `, ${taxi.left > 0 ? `${Math.floor(taxi.left / 60)}:${String(Math.floor(taxi.left % 60)).padStart(2, '0')}` : tr('late')}` : ''}` : ''
+    $('goal').textContent = league ? (league.phase === 'warm' ? '' : tr(`${MURCIA.name} ${league.score[0]} - ${league.score[1]} ${league.guest.name}, ${league.phase === 'break' ? 'half-time' : league.phase === 'end' ? 'full time' : `${league.minute}'`}, noise ${Math.round(league.noise * 100)}%`)) : race.track ? tr(`Gate ${Math.min(race.gate + 1, race.track.gates.length)} of ${race.track.gates.length}, ${secs(race.time)} s`) : penalties.on ? tr(`Penalty ${penalties.shot} of ${SHOTS}, goals: ${penalties.goals}`) : story.mission ? mission() : delivery.active && route ? tr(`Delivery, ${metres(route.metres)}, food ${Math.round(delivery.warm * 100)}% warm`) : goal && route ? `${goal === taxi.target && taxi.state === 'pickup' ? tr('Passenger') : goal.name}, ${metres(route.metres)}${taxi.state === 'ride' ? `, ${taxi.left > 0 ? `${Math.floor(taxi.left / 60)}:${String(Math.floor(taxi.left % 60)).padStart(2, '0')}` : tr('late')}` : ''}` : ''
     $('money').textContent = euro(wallet.p.money)
     $('clock').textContent = clock(now24())
     $('stars').textContent = police.stars ? '★'.repeat(police.stars) + '☆'.repeat(3 - police.stars) : ''
@@ -1213,13 +1340,14 @@ async function start() {
     if (offer) $('act').textContent = tr(offer.label)
     $('speed').hidden = $('gas').hidden = $('brake').hidden = $('horn').hidden = !driving
     $('run').hidden = !!driving
+    if (seat !== wasSeat) { wasSeat = seat; $('run').textContent = tr(seat ? 'Zoom' : 'Run') }
     if (driving) $('speed').firstElementChild!.textContent = String(Math.round(Math.abs(driving.speed) * 3.6))
     const wading = player.y < 0 && !driving
     const show = wading ? !!world.climbSpot(player) : driving ? Math.abs(driving.speed) <= 4 && driving.y === 0 : !!nearestCar()
-    $('use').hidden = !show && !penalties.on
-    $('stick').hidden = penalties.on
+    $('use').hidden = !show && !penalties.on && !seat
+    $('stick').hidden = penalties.on || !!seat
     if (penalties.on) $('run').hidden = true
-    $('use').textContent = tr(penalties.on ? 'Leave' : wading ? 'Climb out' : driving ? 'Get out' : 'Get in')
+    $('use').textContent = tr(penalties.on || seat ? 'Leave' : wading ? 'Climb out' : driving ? 'Get out' : 'Get in')
   }
 
   let ratio = 1
@@ -1289,7 +1417,7 @@ async function start() {
   last = now = performance.now()
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { arena, tickets, attend, goHome, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, get camYaw() { return yaw }, set pitch(v: number) { pitch = v },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); renderer.render(scene, camera) },
@@ -1309,7 +1437,7 @@ async function start() {
 function parkCars(city: City, world: Collision, roads: Navigation, bays: number[]) {
   const NORTH = -760, rnd = seeded(11), cars: Vehicle[] = [], spots: [number, number, number][] = []
   for (const r of city.roads) {
-    if (!r.c || r.w < 5 || r.j || (r.w > 8.5 && r.p[1] < NORTH)) continue // nobody parks on the avenues to the north
+    if (!r.c || r.w < 5 || r.j || (r.w > 7.5 && r.p[1] < NORTH)) continue // nobody parks on the avenues to the north
     for (let i = 0; i + 3 < r.p.length; i += 2) {
       const [ax, az, bx, bz] = r.p.slice(i, i + 4), len = Math.hypot(bx - ax, bz - az)
       for (let d = 9; d < len - 9; d += 9) {

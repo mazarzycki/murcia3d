@@ -118,6 +118,14 @@ murcia-open-world/
     │   ├── story.ts              Missions as data, and the class that runs them
     │   ├── count.ts              Anonymous event counts (GoatCounter)
     │   ├── interiors.ts          Buildings you can enter, each a room far outside the map
+    │   ├── chunk.ts, chunk.worker.ts  The city in pieces of 200 m, built by a worker around the player
+    │   ├── cityMesh.ts           Shows and drops those pieces (690 m in, 900 m out), river banks, bridges
+    │   ├── mapSheets.ts          The drawn map: a rough picture, and sharp sheets on demand
+    │   ├── lots.ts               Parking bays on car parks
+    │   ├── motorway.ts           The A-7 in its cutting, with traffic to look at
+    │   ├── tram.ts               Line 1 from Plaza Circular to the stadium: rails, stops, trams
+    │   ├── arena.ts              Nueva Condomina: stands, roof, facade, crowd, screens
+    │   ├── league.ts             A league match: players, ball, goals, corners, noise
     │   ├── home.ts               Your flat: furniture, rest, medals, and a terrace with a live picture of the city
     │   ├── room.ts               Shared tools for building rooms
     │   ├── sidewalks.ts          Pavements, corners and crossings for people on foot
@@ -202,3 +210,11 @@ Saves belong to one browser. The game starts at the normal spawn point if a new 
 - Use an original name, characters and shop signs. No GTA branding or real logos.
 
 This is not legal advice.
+
+
+## The way north (test version)
+
+- The playable area is a polygon (`mapbuilder/area.json`), no longer a rectangle. `city.json` has format 6 with `area`, `cut`, `motorway`, `tram`, `groves`.
+- Map data comes from the branch `map-wide`: `osm.json.gz` (OpenStreetMap) and `heights.json.gz` (outlines and floors from the Catastro). `mapbuilder/fetch_wide.py` and `fetch_heights.py` made them, through the workflow in the branch `map-area-north`.
+- The branch `north` is published at `/next/` by the workflow in `main`. It keeps its own saved game (`murcia-next`) and is not counted.
+- Before `north` is merged into `main`, the step "Get saved map data" in `deploy.yml` has to read `map-wide` instead of `map-data`.

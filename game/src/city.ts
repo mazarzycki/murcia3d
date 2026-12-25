@@ -23,6 +23,7 @@ export interface City {
   roads: { n: string; w: number; c: 0 | 1; o: -1 | 0 | 1; j: 0 | 1; p: number[] }[]
   trees: number[]
   groves: number[] // citrus trees in the fields
+  palms?: number[] // in front of the stadium
   /** Real surroundings, only to look at. */
   outer: {
     bounds: City['bounds']; area: Ring; surfaces: City['surfaces']; buildings: City['buildings']; river: Ring[]; trees: number[]

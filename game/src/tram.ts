@@ -9,7 +9,7 @@ const STOPS: [string, number, number][] = [['Plaza Circular', -60, -927], ['Mari
 const UNITS = 4, PART = 6.3, PARTS = 5, HALF = 1.2, FAST = 15, WAIT = 14
 interface Track { x: number[]; z: number[]; d: number[]; long: number; stops: { name: string; d: number }[] }
 interface Unit { track: Track; d: number; v: number; wait: number; next: number; bell: number }
-export interface Stop extends Vec { name: string }
+export interface Stop extends Vec { name: string; heading: number }
 
 /** Trams between the centre and the stadium. They stop for whoever is on the rails. */
 export class Tram {
@@ -74,14 +74,18 @@ export class Tram {
     // A shelter beside each track, and one place per stop where you get on.
     const steel = '#50565b', shelter = join([box(6, 0.1, 1.7, 0, 2.6, 0, steel), box(5.8, 1.8, 0.05, 0, 1.4, -0.75, '#9fc0c9'), ...[-2.8, 0, 2.8].map(x => box(0.1, 2.6, 0.1, x, 1.3, -0.75, steel)), box(3, 0.08, 0.42, -1, 0.5, -0.45, '#8a6a48'), box(0.09, 3.1, 0.09, 3.4, 1.55, 0.3, steel), box(0.7, 0.7, 0.06, 3.4, 2.9, 0.3, '#3f9b4f')]), at: THREE.Matrix4[] = []
     for (const [name, x, z] of STOPS) {
-      let spot: Vec | null = null
+      let spot: (Vec & { heading: number }) | null = null
       for (const t of this.tracks) for (const along of [-6, 0, 6, -12, 12]) {
         const p = this.at(t, Math.max(2, Math.min(t.long - 2, this.nearest(t, { x, z }).d + along))), off = [3.1, 3.8, -3.1, -3.8, 4.8, -4.8].find(q => { const a = this.beside(p, q); return world.isFree(a.x, a.z, 0.9) && this.tracks.every(u => this.nearest(u, a).off > 2.6) })
         if (off === undefined) continue
         const a = this.beside(p, off), face = off > 0 ? p.h + Math.PI / 2 : p.h - Math.PI / 2 // the open side looks at the rails
         at.push(new THREE.Matrix4().makeRotationY(face).setPosition(a.x, 0, a.z))
-        const b = this.beside(p, off - Math.sign(off) * 1.1)
-        spot ??= world.isFree(b.x, b.z, 0.35) ? b : a
+        if (!spot) for (const e of [6.5, -6.5, 5, -5, 0]) { // next to the shelter, so nothing is in front of the camera
+          const q = this.at(t, Math.max(1, Math.min(t.long - 1, this.nearest(t, a).d + e))), b = this.beside(q, off - Math.sign(off) * 0.5)
+          if (!world.isFree(b.x, b.z, 0.4) || (e && Math.hypot(b.x - a.x, b.z - a.z) < 4.2)) continue
+          spot = { ...b, heading: q.h }
+          break
+        }
         break
       }
       if (spot) this.stops.push({ name, ...spot })
@@ -118,11 +122,11 @@ export class Tram {
   }
   step(dt: number, me: Vec, cars: Vehicle[], people: Vec[]) {
     for (const u of this.units) {
-      const s = u.track.stops[u.next], left = s ? s.d + 14 - u.d : 0 // the middle of the tram stops at the sign
+      const s = u.track.stops[u.next], left = s ? Math.min(u.track.long - 0.3, s.d + 14) - u.d : 0 // the middle of the tram stops at the sign
       u.bell -= dt
       if (u.wait > 0) { u.wait -= dt; u.v = 0; continue }
       if (!s || (left < 0.6 && u.v < 1.5)) {
-        if (u.next >= u.track.stops.length - 1) { u.d = u.track.stops[0].d + 14; u.next = 0 } else if (s) u.next++
+        if (u.next >= u.track.stops.length - 1) { u.d = Math.min(u.track.long - 0.3, u.track.stops[0].d + 14); u.next = 0 } else if (s) u.next++
         u.wait = WAIT
         u.v = 0
         continue

@@ -18,6 +18,7 @@ const CARDS: [find: string, title: string, fact: string][] = [
   ['Museo Ramón Gaya', 'Museo Ramón Gaya', 'Dedicated to the painter Ramón Gaya, who was born in Murcia in 1910.'],
   ['Palacio Episcopal de Murcia', 'Palacio Episcopal', 'The bishop’s palace from the 18th century, facing the Cathedral across Plaza del Cardenal Belluga.'],
   ['La Condomina', 'La Condomina', 'Real Murcia played here from 1924 to 2006. Today the club plays at Nueva Condomina, in the north of the city, and UCAM Murcia uses the old ground.'],
+  ['Nueva Condomina', 'Nueva Condomina', 'The home of Real Murcia since October 2006, with more than 31,000 seats. The official name is Estadio Enrique Roca. The matches in this game are invented.'],
   ['Muralla de Santa Eulalia', 'Muralla de Santa Eulalia', 'A preserved piece of the wall that protected medieval Murcia.'],
 ]
 export interface Dish { id: string; name: string; price: number; about: string }

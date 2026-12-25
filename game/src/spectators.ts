@@ -60,7 +60,7 @@ export class Spectators {
   private ball = { value: new THREE.Vector2() }
   private wait = 0
   private last = -1
-  constructor(group: THREE.Group, private seats: { m: THREE.Matrix4; c: THREE.Color; x: number; z: number }[], night: { value: number }) {
+  constructor(group: THREE.Group, private seats: { m: THREE.Matrix4; c: THREE.Color; x: number; y?: number; z: number }[], night: { value: number }, private reach?: [number, number]) {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, { night, cheer: this.cheer, time: this.time, ball: this.ball })
@@ -103,7 +103,7 @@ export class Spectators {
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.95, 1.0, 1.05) * night * 0.5;')
     }
     this.meshes = ([2, 1, 0] as const).map((level, i) => {
-      const m = new THREE.InstancedMesh(seated(level), mat, [260, 900, seats.length][i])
+      const m = new THREE.InstancedMesh(seated(level), mat, reach ? [100, 760, 1][i] : [260, 900, seats.length][i])
       m.setColorAt(0, new THREE.Color())
       m.count = 0
       m.frustumCulled = false
@@ -112,7 +112,7 @@ export class Spectators {
     })
   }
   /** eye and ball in the frame of the pitch, count: seats that are taken. */
-  draw(eye: { x: number; y: number; z: number }, time: number, count: number, cheer: number, ball: { x: number; z: number }) {
+  draw(eye: { x: number; y: number; z: number }, time: number, count: number, cheer: number, ball: { x: number; z: number }, not: { x: number; z: number } | null = null) {
     this.time.value = time % 1000
     this.cheer.value = cheer
     this.ball.value.lerp(new THREE.Vector2(ball.x, ball.z), 0.06)
@@ -121,7 +121,11 @@ export class Spectators {
     this.last = count
     const used = [0, 0, 0]
     for (let i = 0; i < count; i++) {
-      const s = this.seats[i], d = Math.hypot(s.x - eye.x, s.z - eye.z, eye.y * 0.7), k = d < 17 && used[0] < 260 ? 0 : d < 48 && used[1] < 900 ? 1 : 2, m = this.meshes[k], at = used[k]++
+      const s = this.seats[i], d = Math.hypot(s.x - eye.x, s.z - eye.z, (eye.y - (s.y ?? 0)) * 0.7)
+      if (this.reach && (d >= this.reach[1] || (not && Math.hypot(s.x - not.x, s.z - not.z) < 0.7))) continue // far away: someone else draws them. Your own seat is free.
+      const [a, b] = this.reach ?? [17, 48], k = d < a && used[0] < (this.reach ? 100 : 260) ? 0 : d < b && used[1] < (this.reach ? 760 : 900) ? 1 : 2, m = this.meshes[k]
+      if (this.reach && k === 2) continue
+      const at = used[k]++
       m.setMatrixAt(at, s.m)
       m.setColorAt(at, s.c)
     }

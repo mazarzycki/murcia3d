@@ -13,6 +13,7 @@ function flush() {
 }
 /** Counts an event. once: only the first time in this visit. */
 export function count(name: string, once = false) {
+  if (location.pathname.includes('/next/')) return // the test version does not count
   if (once && sent.has(name)) return
   sent.add(name)
   if (waiting.length < 20) waiting.push(name)

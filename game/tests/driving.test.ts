@@ -7,6 +7,10 @@ import { Navigation } from '../src/navigation'
 import { Delivery, payment } from '../src/delivery'
 import { medal, Race, tracks } from '../src/races'
 import { Pedestrians } from '../src/pedestrians'
+import { addArena, toArena, fromArena, arenaHeading, door as arenaDoor } from '../src/arena'
+import { FIELD, GUESTS, League } from '../src/league'
+import { parkingBays } from '../src/lots'
+import { buildChunk, partition } from '../src/chunk'
 import { Match } from '../src/match'
 import { Interiors } from '../src/interiors'
 import { Sidewalks } from '../src/sidewalks'
@@ -219,7 +223,7 @@ test('lights never show green to crossing streets at the same time', () => {
 test('every postcard, bar and garage can be reached on foot', () => {
   const { c, w, net } = life(), all = [...cards(c, net), ...spots(c, net)]
   for (const p of all) expect([p, w.isFree(p.x, p.z, 0.4)]).toEqual([p, true])
-  if (!c.sample) { expect(cards(c, net).length).toBe(14); expect(spots(c, net).length).toBeGreaterThanOrEqual(6) }
+  if (!c.sample) { expect(cards(c, net).length).toBe(15); expect(spots(c, net).length).toBeGreaterThanOrEqual(6) }
 })
 test('traffic never turns back in a dead end, and some of it leaves the map', () => {
   const { c, t, net, cars, sig } = life(6), me = { x: c.bounds[2] - 90, z: c.spawn[1] }
@@ -257,6 +261,48 @@ test('Spanish texts keep every changing part and never fall back for known sente
   for (const f of ['main', 'taxi', 'delivery', 'story']) for (const m of readFileSync(`src/${f}.ts`, 'utf8').matchAll(/(?:say|toast|tr|complain|fail)\('([^'$]+)'|(?:title|text|label|button): '([^'$]+)'/g)) translate(m[1] ?? m[2])
   expect([...missing]).toEqual(['¡Qué rico!'].filter(t => missing.has(t)))
 })
+test('league matches: goals from play, both halves, players on the pitch, and no two games alike', () => {
+  const results = new Set<string>()
+  let goals = 0, shots = 0, home = 0
+  for (let g = 0; g < 14; g++) {
+    const l = new League(GUESTS[g % GUESTS.length], seeded(g * 13 + 5), fromArena, arenaHeading), kinds = new Set<string>()
+    l.onEvent = e => { kinds.add(e) }
+    let n = 0, away = 0
+    while (!l.over && n++ < 30000) {
+      l.step(1 / 60)
+      if (l.running) for (const m of l.men) if (Math.abs(m.x) > FIELD.x + 6 || Math.abs(m.z) > FIELD.z + 4 || !Number.isFinite(m.x)) away++
+    }
+    expect([l.phase, away, kinds.has('kick'), kinds.has('shot'), kinds.has('over')]).toEqual(['end', 0, true, true, true])
+    expect(l.score[0] + l.score[1]).toBe(l.goals.length)
+    results.add(l.score.join('-'))
+    goals += l.goals.length
+    shots += l.shots[0] + l.shots[1]
+    if (l.score[0] > l.score[1]) home++
+  }
+  expect(goals / 14).toBeGreaterThan(1.3)
+  expect(goals / 14).toBeLessThan(5.5)
+  expect(shots / 14).toBeGreaterThan(5)
+  expect(results.size).toBeGreaterThan(4)
+  expect(home).toBeLessThan(14)
+}, 60000)
+test('the city falls into pieces without losing anything, and every piece can be built', () => {
+  const { c, w, net } = life(), bays = parkingBays(c, net, w), parts = [...partition(c, bays).values()]
+  expect(parts.reduce((s, p) => s + p.buildings.length, 0)).toBe(c.buildings.filter(b => b.s !== -2).length)
+  expect(parts.reduce((s, p) => s + p.ground.length, 0)).toBe(c.surfaces.length + c.outer.surfaces.length)
+  expect(parts.reduce((s, p) => s + p.bays.length, 0)).toBe(bays.length)
+  for (const p of parts.slice(0, 40)) {
+    const o = buildChunk(p)
+    if (o.body) { expect(o.body.pos.every(Number.isFinite)).toBe(true); expect(Math.max(...o.body.idx.slice(0, 5000))).toBeLessThan(o.body.pos.length / 3) }
+  }
+  if (c.sample) return
+  // From the Cathedral you can drive all the way to the ticket office, and walk the last steps.
+  const far = net.route({ x: c.spawn[0], z: c.spawn[1] }, arenaDoor, true)!
+  expect(far.metres).toBeGreaterThan(6500)
+  expect(far.metres).toBeLessThan(12000)
+  expect(Math.hypot(toArena(arenaDoor).x, toArena(arenaDoor).z)).toBeLessThan(95)
+  expect(addArena({ ...c, buildings: structuredClone(c.buildings) })).toBe(true)
+  expect(w.isFree(arenaDoor.x, arenaDoor.z, 0.5)).toBe(true)
+}, 60000)
 test('it gets dark at night and the sun always lights from above', () => {
   const d = new Daylight()
   let h = 0, jumps = 0, last = 0

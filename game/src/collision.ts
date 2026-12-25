@@ -28,7 +28,7 @@ export class Collision {
     for (const b of city.buildings) for (const r of b.r) this.addLine(r, b.h, STREET | RIVER, true)
     for (const r of city.river) this.addLine(r, 0, RIVER, true) // banks: you can fall in, not walk out
     for (const r of city.rails) this.addLine(r, 1, STREET, false)
-    const trunks = [...city.trees, ...city.groves]
+    const trunks = [...city.trees, ...city.groves, ...(city.palms ?? [])]
     for (let i = 0; i < trunks.length; i += 2) { // as small squares
       const x = trunks[i], z = trunks[i + 1], s = 0.22
       this.addLine([x - s, z - s, x + s, z - s, x + s, z + s, x - s, z + s], 1, STREET, true)
