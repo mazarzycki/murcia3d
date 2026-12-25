@@ -62,7 +62,8 @@ python mapbuilder/build_city.py build
 | Contrast, cool shadows and warm light | `game/src/film.ts` |
 | Cracks, repairs, oil, manhole covers and drains | `game/src/wear.ts` |
 | Real people in the streets: who is who, waiting, walking | `game/src/folk.ts`, made by `folk/` |
-| Simple figures: you, footballers, swimmers | `game/src/people.ts` |
+| Real fronts on Gran Vía | `LOOKS` in `game/src/granvia.ts` |
+| Simple figures: footballers, and everybody if the real people cannot be loaded | `game/src/people.ts` |
 | Terraces, benches, bins and other things in the streets | `TRAITS` and `place` in `game/src/clutter.ts` |
 | How full the terraces are at each hour | `BUSY` in `game/src/terraces.ts` |
 | Speed, grip and price of cars, scooters and motorcycles | `STATS` in `game/src/vehicle.ts` |

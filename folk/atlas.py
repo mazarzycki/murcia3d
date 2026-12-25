@@ -25,8 +25,8 @@ def picture(d):
 TOP=[1,2,3,4,6,7,8,10,11,12]; LEGS=[0,14,15,18,19]
 # whose shirt and trousers can have other colours; the rest keep what they wear
 SHIRT={'Female_Adult_01','Female_Adult_02','Female_Adult_08','Female_Adult_17','Male_Adult_01','Male_Adult_02','Male_Adult_06','Male_Adult_08','Male_Adult_11','Male_Adult_14','Male_Adult_16'}
-NO_TROUSERS={'Female_Adult_06','Female_Adult_12','Female_Party_02','Business_Male_02','Business_Female_01'}
-NO_HAIR={'Female_Adult_06','Male_Adult_13','Male_Adult_14','Male_Adult_12','Male_Adult_17'}
+NO_TROUSERS={'Female_Adult_12','Female_Party_02','Business_Male_02','Business_Female_01'}
+NO_HAIR={'Male_Adult_13','Male_Adult_14','Male_Adult_12','Male_Adult_17'}
 to_lab=lambda x: cv2.cvtColor(x.astype(np.float32)/255,cv2.COLOR_RGB2LAB)
 light=lambda x: [round(float(v),4) for v in ((x/255.0)**2.2).mean(0)]
 def without_crumbs(g,least):

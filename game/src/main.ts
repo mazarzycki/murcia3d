@@ -39,7 +39,7 @@ import { FIRST_MONEY, euro, Wallet } from './wallet'
 import { keepOut, Pedestrians, Person } from './pedestrians'
 import { become, CLOTHES, Crowd, HAIRS, HERO, HEROINE, likeness, PERSONS, randomLook, WOMEN, type Figure, type Look } from './people'
 import { filmColours, filmTime } from './film'
-import { Folk } from './folk'
+import { CAST, Folk } from './folk'
 import { Grass } from './grass'
 import { Terraces } from './terraces'
 import { Dogs } from './dogs'
@@ -787,7 +787,7 @@ async function start() {
         box.className = 'faces'
         for (const i of o.faces) {
           const k = document.createElement('button')
-          k.style.backgroundImage = 'url(./people/faces.webp)'
+          k.style.backgroundImage = `url(./people/faces.webp?v=${CAST})`
           k.style.backgroundPosition = `${((i % 14) / 13) * 100}% ${Math.floor(i / 14) * 100}%`
           k.ariaLabel = `${tr('Person')} ${(i % 14) + 1}`
           if (o.now === i) k.ariaCurrent = 'true'
@@ -1509,7 +1509,7 @@ async function start() {
       sun.position.copy(sun.target.position).addScaledVector(SUN, 230)
     }
     const reach = QUALITY[quality].detail
-    for (const n of scenery.near) n.mesh.visible = Math.abs(n.x - at.x) < reach + 50 && Math.abs(n.z - at.z) < reach + 50
+    for (const n of scenery.near) { const far = (n.r || reach) + 50; n.mesh.visible = Math.abs(n.x - at.x) < far && Math.abs(n.z - at.z) < far }
     fleet.draw(motorway.cars.length ? [...cars, ...motorway.cars] : cars, eye, dt, c => police.has(c) && !!police.stars)
     bikes.draw(cars, eye, dt)
     signals.draw(scene, eye)

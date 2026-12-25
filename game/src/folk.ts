@@ -166,6 +166,8 @@ const REST: Clips[] = ['idle', 'idle2', 'wait', 'look', 'listen', 'text', 'idle'
 /** From strolling to racing: the best movement at each speed, in metres a second. */
 const GEARS: [number, Clips | null][] = [[1.6, null], [2.2, 'brisk'], [2.8, 'jog'], [4.2, 'run'], [6.4, 'sprint']], WIDE = JOINTS * 3 + 3
 
+/** Goes up when `folk/cast.txt` changes, so that nobody gets old pictures with new people. */
+export const CAST = 2
 export class Folk {
   private lives = new WeakMap<Look, Life>()
   private used: number[] = []
@@ -232,7 +234,7 @@ export class Folk {
     // On the road the connection comes and goes, so every file gets a few chances.
     const get = async (f: string) => {
       for (let n = 0; ; n++) {
-        try { const r = await fetch(from + f); if (!r.ok) throw new Error(String(r.status)); return await r.blob() }
+        try { const r = await fetch(`${from}${f}?v=${CAST}`); if (!r.ok) throw new Error(String(r.status)); return await r.blob() }
         catch (e) { if (n === 4) throw new Error(`${f}: ${e instanceof Error ? e.message : e}`); await new Promise(r => setTimeout(r, 700 * 2 ** n)) }
       }
     }

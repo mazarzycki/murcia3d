@@ -8,6 +8,7 @@ export const L = {
   plain: 0, classic: 1, modern: 2, brick: 3, bay: 4, small: 5, ornate: 6, office: 7,
   shopAwning: 8, shopGlass: 9, portal: 10, cafe: 11, garage: 12,
   asphalt: 13, paving: 14, grass: 15, roof: 16, stone: 17, side: 18, tiles: 19,
+  brickwork: 20, pane2: 21, pane3: 22, // walls without windows, and windows without a wall, for fronts with real depth
 }
 const SIZE = 512, DRAWN = 256 // painted on a 256 grid, at twice the resolution
 const FLAT = 128 // height of the wall in the relief map: lower is set back, higher stands out
@@ -90,6 +91,20 @@ class Painter {
 
 function paint(): Record<number, (p: Painter) => void> {
   const slab = (p: Painter) => { p.r(0, 246, 256, 10, '#e9e3d8', true); p.r(0, 0, 256, 5, 'rgba(0,0,0,.2)') }
+  /** Only a window, from edge to edge. The frame takes the colour of the building. */
+  const sashes = (p: Painter, n: number) => {
+    p.wall('#fff', 2, 34)
+    const e = n > 2 ? 7 : 11, w = (256 - e * (n + 1)) / n, high = n > 2 ? 11 : 9
+    for (let i = 0; i < n; i++) {
+      const x = e + i * (w + e), g = p.a.createLinearGradient(x, 0, x + w, 256)
+      g.addColorStop(0, '#3b4a52'); g.addColorStop(1, '#1d262c')
+      p.r(x, high, w, 256 - high * 2, '#000')
+      p.a.fillStyle = g; p.a.fillRect(x, high, w, 256 - high * 2)
+      const lamp = p.n.createLinearGradient(0, 0, 0, 256)
+      lamp.addColorStop(0, 'rgb(255,255,128)'); lamp.addColorStop(1, 'rgb(120,255,128)')
+      p.n.fillStyle = lamp; p.n.fillRect(x, high, w, 256 - high * 2)
+    }
+  }
   const front = (p: Painter) => { p.wall('#fff', 5, 3); p.r(0, 226, 256, 30, '#b9b0a4'); p.r(0, 224, 256, 3, 'rgba(0,0,0,.3)') }
   return {
     [L.plain]: p => p.wall('#fff', 5),
@@ -152,6 +167,9 @@ function paint(): Record<number, (p: Painter) => void> {
     [L.roof]: p => p.wall('#fff', 3, 27),
     [L.tiles]: p => p.wall('#fff', 3, 31),
     [L.stone]: p => p.wall('#fff', 3, 28),
+    [L.brickwork]: p => p.wall('#fff', 3, 33),
+    [L.pane2]: p => sashes(p, 2),
+    [L.pane3]: p => sashes(p, 4),
   }
 }
 
@@ -207,12 +225,13 @@ export function cityMaterial() {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray layers, lamps;\nuniform float night, awake, relief;\nuniform vec3 skyHigh, skyLow;\nvarying vec3 vSurface;\nvarying float vHigh;\nvarying vec2 vPlan;\nvarying vec3 vWorldUp;\n' + PHOTO_CODE + SHOP_CODE + '\nfloat dice(vec3 p){ p = fract(p * vec3(0.1031, 0.1137, 0.1379)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }')
       .replace('#include <color_fragment>', `
-        float sheet = floor(vSurface.z + 0.5), glass = 0.0, reveal = 0.0, shown = 0.0, plate = 0.0;
+        float sheet = floor(vSurface.z + 0.5), glass = 0.0, reveal = 0.0, shown = 0.0, plate = 0.0, blind = 0.0;
+        bool pane = sheet > 20.5; // a window of a front with real depth
         vec3 room = vec3(1.0);
         vec2 lean = vec2(0.0); // how far the view shifts sideways per metre behind the wall
         vec2 uv = vSurface.xy, ux = dFdx(uv), uy = dFdy(uv);
         vec3 facing = normalize(vNormal), toEye = normalize(vViewPosition);
-        bool front = sheet > 0.5 && sheet < 12.5;
+        bool front = (sheet > 0.5 && sheet < 12.5) || pane;
         if (front) {
           // Windows and doors are set back: walk along the view ray until it meets the wall or the glass.
           float near = relief * (1.0 - smoothstep(35.0, 60.0, vViewPosition.z));
@@ -224,7 +243,7 @@ export function cityMaterial() {
               lean = along;
               float deep = 0.0;
               vec2 at = uv;
-              for (int i = 1; i <= 8; i++) {
+              if (!pane) for (int i = 1; i <= 8; i++) {
                 float d = float(i) / 8.0 * 0.2 * near;
                 vec2 q = uv - along * d;
                 float floor_ = (0.5 - textureGrad(lamps, vec3(q, sheet), ux, uy).b) * 0.5 * near;
@@ -245,9 +264,15 @@ export function cityMaterial() {
             }
           }
           glass = smoothstep(0.4, 0.6, textureGrad(lamps, vec3(uv, sheet), ux, uy).g) * (1.0 - reveal);
+          if (pane) { // every window has its blind at another height
+            float die = dice(vec3(floor(uv) + 5.0, 3.0)), down = die < 0.34 ? 0.0 : die < 0.68 ? (die - 0.34) * 2.4 : die < 0.93 ? 1.0 : 0.12;
+            vec2 in_ = fract(uv);
+            blind = step(1.0 - down, in_.y) * step(0.018, in_.x) * step(in_.x, 0.982);
+            glass *= 1.0 - blind;
+          }
           if (glass > 0.01 && near > 0.0) {
             // A simple room behind each window: follow the view to the first wall, floor, ceiling or the back.
-            bool shop_ = sheet > 7.5;
+            bool shop_ = sheet > 7.5 && !pane;
             vec2 cell = floor(uv), in_ = fract(uv), go = -lean;
             float back = shop_ ? 4.6 : 3.4, tx = go.x > 0.0 ? (1.0 - in_.x) / max(go.x, 1e-4) : in_.x / max(-go.x, 1e-4);
             float top_ = shop_ ? 0.86 : 0.97, ty = go.y > 0.0 ? max(0.0, top_ - in_.y) / max(go.y, 1e-4) : in_.y / max(-go.y, 1e-4);
@@ -290,11 +315,15 @@ export function cityMaterial() {
             plate = 1.0; glass = 0.0; reveal = 0.0;
           }
         }
+        if (blind > 0.0) {
+          float die = dice(vec3(floor(uv) + 9.0, 5.0)), slat = fract(uv.y * 26.0), soft = clamp(fwidth(uv.y) * 26.0, 0.0, 1.0);
+          look = vec4(mix(mix(vec3(0.71, 0.69, 0.64), vec3(0.58, 0.55, 0.49), step(0.62, die)), vec3(0.42, 0.35, 0.27), step(0.93, die)) * (1.0 - 0.2 * mix(step(slat, 0.22), 0.22, soft)), 0.0);
+        }
         diffuseColor.rgb *= look.rgb * mix(vec3(1.0), vColor.rgb, look.a);
         diffuseColor.rgb *= 1.0 - reveal * 0.42;
         vec3 wn = normalize(vWorldUp);
         vec2 spot_ = onSurface(vec3(vPlan.x, vHigh, vPlan.y), wn);
-        int kind_ = sheet == 3.0 ? ${M.brick} : sheet == 13.0 ? ${M.asphalt} : sheet == 14.0 ? ${M.slabs} : sheet == 15.0 ? ${M.grass} : sheet == 16.0 ? ${M.terrace} : sheet == 17.0 ? ${M.stone} : sheet == 19.0 ? ${M.clay} : abs(wn.y) > 0.8 ? -1 : ${M.plaster};
+        int kind_ = pane ? -1 : sheet == 3.0 || sheet == 20.0 ? ${M.brick} : sheet == 13.0 ? ${M.asphalt} : sheet == 14.0 ? ${M.slabs} : sheet == 15.0 ? ${M.grass} : sheet == 16.0 ? ${M.terrace} : sheet == 17.0 ? ${M.stone} : sheet == 19.0 ? ${M.clay} : abs(wn.y) > 0.8 ? -1 : ${M.plaster};
         if (sheet == 19.0) spot_ = vec2(vSurface.x * 1.9, vSurface.y * 2.4);
         float worn = look.a * (1.0 - glass) * (1.0 - reveal * 0.5);
         if (kind_ >= 0) diffuseColor.rgb *= mix(vec3(1.0), photoOf(kind_, spot_), worn);
@@ -318,11 +347,11 @@ export function cityMaterial() {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if (night > 0.01) {
           float layer = sheet, seed = floor((vSurface.z - layer) * 100.0);
-          float shine = textureGrad(lamps, vec3(uv, layer), ux, uy).r;
+          float shine = textureGrad(lamps, vec3(uv, layer), ux, uy).r * (1.0 - blind * 0.88);
           vec3 flat_ = vec3(floor(vSurface.xy) + 7.0, seed + layer * 3.0 + 1.0);
-          float chance = dice(flat_), on = step(chance, layer >= 8.0 ? shopLit(awake) : awake);
+          float chance = dice(flat_), on = step(chance, layer >= 8.0 && !pane ? shopLit(awake) : awake);
           vec3 warm = mix(vec3(1.0, 0.62, 0.28), vec3(1.0, 0.86, 0.62), dice(flat_ + 5.0));
-          totalEmissiveRadiance += warm * mix(vec3(1.0), room * mix(1.45, 1.1, shown), glass) * shine * on * night * (layer >= 8.0 ? 0.62 : 0.72);
+          totalEmissiveRadiance += warm * mix(vec3(1.0), room * mix(1.45, 1.1, shown), glass) * shine * on * night * (layer >= 8.0 && !pane ? 0.62 : 0.72);
           totalEmissiveRadiance += look.rgb * plate * night * 0.85; // names are lit at night
           if (sheet == 8.0 || sheet == 9.0 || sheet == 11.0) { // and shine on the wall around them
             vec4 sign_ = plateOf(sheet);

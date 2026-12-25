@@ -1,3 +1,4 @@
+import { bays, lookOf, LOOKS } from '../src/granvia'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { ShapeUtils, Vector2 } from 'three'
@@ -865,4 +866,30 @@ test('you can be any of the real people, and an old character becomes someone al
   const light = likeness({ shirt: 0, trousers: 0, skin: 0xf0c8a8, hair: 0xd8b060, long: false, size: 1 }), dark = likeness({ shirt: 0, trousers: 0, skin: 0x5a3a28, hair: 0x181010, long: false, size: 1 })
   const lum = (c: number) => (c >> 16) + ((c >> 8) & 255) + (c & 255)
   expect(lum(PERSONS[light].skin)).toBeGreaterThan(lum(PERSONS[dark].skin))
+})
+test('the real fronts of Gran Vía stand on their own buildings and have no holes in their numbers', () => {
+  expect(bays('(Pssss)*P', 96.9)).toMatch(/^(Pssss){8}P$/)
+  expect(bays('wwB', 14)).toBe('wwB')
+  expect(bays('w*', 1)).toBe('w')
+  const { c: town } = life(), mine = town.buildings.filter(b => lookOf(b)), found = new Set(mine.map(b => lookOf(b)))
+  if (town.sample) return // the small test city has no Gran Vía
+  assignShops(town.buildings)
+  expect(LOOKS.filter(l => !found.has(l)).map(l => l.name)).toEqual([])
+  for (const l of found) { // one building each, not two with the same number
+    const all = mine.filter(b => lookOf(b) === l)
+    for (const b of all) expect([l!.name, Math.hypot(b.r[0][0] - all[0].r[0][0], b.r[0][1] - all[0].r[0][1]) < 110]).toEqual([l!.name, true])
+    if (l!.temple) expect(all.every(b => !b.shops?.some(s => s?.length))).toBe(true)
+  }
+  let walls = 0
+  for (const c of partition(town, []).values()) if (c.buildings.some(b => lookOf(b))) {
+    const o = buildChunk(c)
+    expect(o.rails && o.fine.length).toBeTruthy()
+    for (const a of [o.body!, o.rails!, ...o.fine.map(f => f.a)]) {
+      expect(a.pos.every(Number.isFinite) && a.sur.every(Number.isFinite)).toBe(true)
+      expect(a.idx.reduce((m, v) => Math.max(m, v), 0)).toBeLessThan(a.pos.length / 3)
+      walls += a.idx.length / 3
+    }
+  }
+  expect(walls).toBeGreaterThan(100000)
+  expect(walls).toBeLessThan(900000)
 })

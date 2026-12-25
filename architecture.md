@@ -252,3 +252,7 @@ This is not legal advice.
   - `pass` drives round something that stands in the lane: you, your car, a fallen cyclist. `lane` moves a lane away from walls that stick into it.
   - If two drivers still block each other after 8 seconds, one slips past the other (`thin`).
 - `bikes.ts`: scooters, motorcycles and electric scooters. They are vehicles like cars (`kind` 8 to 10) with their own size and weight in `vehicle.ts`. Parked ones belong to `clutter.ts` until you get on. A knock of more than 7.5 m/s throws the rider off (`thrown`, `tip`, and `tumble` in `main.ts`).
+- `granvia.ts`: the real fronts of Gran Vía. `LOOKS` describes each building with colours and a row of letters, one per bay, for example `(Pssss)*P`. `lookOf` finds the building in the map by its place and number. `rowsOf` joins the walls along the streets and rounds the corners, `band` draws the bays with real depth, `temple` the two classical buildings.
+  - It runs in the worker, for the pieces in `chunk.ts`. What is too thin to see from far away goes into `mid` (220 m) and `fine` (close by). Rails have their own see-through material.
+  - The layers `pane2` and `pane3` in `textures.ts` are windows without a wall. The shader gives each its own blind, room and light.
+  - To add another street: look at the photos, write the looks, and widen the box in `lookOf`.
