@@ -4,6 +4,7 @@ import { WATER_Y } from './collision'
 import { hipRoof } from './roofs'
 import { FRONTS } from './shopList'
 import { L } from './textures'
+import { wearDown, type Traces } from './wear'
 
 /** Builds the 3D shapes for one square piece of the city. Runs in a worker, so it must not touch the page. */
 export const TILE = 200
@@ -15,7 +16,7 @@ const BRICK = ['#b57a60', '#c08a6a', '#a86d56', '#c79c7c']
 const ROOFS = ['#bd8064', '#c6937a', '#b09a88', '#c1b1a0']
 const CLAY = ['#c4805c', '#cf8f68', '#b8734f', '#c99a78']
 const AWNINGS = ['#2f6b4f', '#8e2f22', '#c98a2e', '#2f5575', '#e8dcc2', '#7b3b52']
-const GROUND = { road: '#8b8783', path: '#bdae97', park: '#8fab66', pave: '#aea69b', water: '#4f8a83', lot: '#96928c', tram: '#93a673', field: '#b3a07c', slab: '#a3a4a6', pool: '#a3a4a6' }
+const GROUND = { road: '#878688', path: '#b9ae9e', park: '#8fab66', pave: '#aca69f', water: '#4f8a83', lot: '#929194', tram: '#93a673', field: '#b3a07c', slab: '#a3a4a6', pool: '#a3a4a6' }
 const GROUND_LAYER = { road: L.asphalt, path: L.paving, park: L.grass, pave: L.paving, water: L.plain, lot: L.asphalt, tram: L.grass, field: L.grass, slab: L.paving, pool: L.paving }
 
 export interface Arrays { pos: Float32Array; nor: Int8Array; col: Float32Array; sur: Float32Array; idx: Uint32Array }
@@ -23,7 +24,7 @@ export interface Arrays { pos: Float32Array; nor: Int8Array; col: Float32Array; 
 export interface Many { x: number; z: number; m: Float32Array; c: Float32Array | null }
 /** buildings and streets can be reached, far and rest are only looked at. around: streets of the neighbours, for the kerbs. */
 export interface ChunkData { key: string; buildings: City['buildings']; far: City['buildings']; streets: Ring[][]; around: Ring[][]; ground: City['surfaces']; roads: City['roads']; area: Ring; bays: number[]; x: number; z: number }
-export interface Chunk { key: string; body: Arrays | null; water: Arrays | null; lines: Arrays | null; shade: { pos: Float32Array; col: Float32Array } | null; spill: { pos: Float32Array; sur: Float32Array } | null; balconies: Many[]; awnings: Many[]; tops: Many[] }
+export interface Chunk { key: string; body: Arrays | null; water: Arrays | null; lines: Arrays | null; wear: Traces | null; shade: { pos: Float32Array; col: Float32Array } | null; spill: { pos: Float32Array; sur: Float32Array } | null; balconies: Many[]; awnings: Many[]; tops: Many[] }
 
 export class Batch {
   pos: number[] = []
@@ -250,12 +251,13 @@ export function buildChunk(o: ChunkData): Chunk {
     return { r, x0, z0, x1, z1 }
   }
   const own = o.streets.map(boxed), streets = [...own, ...o.around.map(boxed).filter(s => s.x1 > o.x - 60 && s.x0 < o.x + TILE + 60 && s.z1 > o.z - 60 && s.z0 < o.z + TILE + 60)]
-  const isStreet = (x: number, z: number) => streets.some(s => {
+  const within = (list: ReturnType<typeof boxed>[], x: number, z: number) => list.some(s => {
     if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) return false
     let inside = false
     for (const r of s.r) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) inside = !inside
     return inside
   })
+  const isStreet = (x: number, z: number) => within(streets, x, z), paved = o.ground.filter(s => s.k === 'pave' || s.k === 'path').map(s => boxed(s.r))
   const kerb = new THREE.Color('#c9c2b6'), riser = new THREE.Color('#7d7870'), KERB = 0.09
   for (const s of own) for (const r of s.r) for (let i = 0; i < r.length; i += 2) {
     const j = (i + 2) % r.length, len = Math.hypot(r[j] - r[i], r[j + 1] - r[i + 1])
@@ -268,6 +270,10 @@ export function buildChunk(o: ChunkData): Chunk {
       const q = left ? -1 : 1, ox = dz * q * 0.2, oz = -dx * q * 0.2 // away from the street
       t.quad([[ax, KERB, az], [bx, KERB, bz], [bx + ox, KERB, bz + oz], [ax + ox, KERB, az + oz]], [0, 1, 0], kerb, L.plain, true)
       t.quad([[ax, 0, az], [bx, 0, bz], [bx, KERB, bz], [ax, KERB, az]], [-ox * 5, 0, -oz * 5], riser, L.plain, true)
+      // Dust and dirt gather in the gutter.
+      const y = 0.018, gx = -ox * 3.4, gz = -oz * 3.4
+      shade.push(ax, y, az, bx, y, bz, bx + gx, y, bz + gz, ax, y, az, bx + gx, y, bz + gz, ax + gx, y, az + gz)
+      for (const v of [0.4, 0.4, 0, 0.4, 0, 0]) dimness.push(0.055, 0.045, 0.035, v)
     }
   }
   const water = new Batch()
@@ -279,6 +285,7 @@ export function buildChunk(o: ChunkData): Chunk {
   const many = (p: Pile): Many[] => [...p].map(([key, l]) => { const [cx, cz] = key.split(',').map(Number); return { x: (cx + 0.5) * NEAR, z: (cz + 0.5) * NEAR, m: new Float32Array(l.m), c: l.c.length ? new Float32Array(l.c) : null } })
   return {
     key: o.key, body: t.arrays, water: water.arrays, lines: roadLines(o).arrays,
+    wear: wearDown(o.roads, o.bays, (x, z) => x >= o.x && x < o.x + TILE && z >= o.z && z < o.z + TILE, isStreet, (x, z) => within(paved, x, z)),
     shade: shade.length ? { pos: new Float32Array(shade), col: new Float32Array(dimness) } : null,
     spill: spill.length ? { pos: new Float32Array(spill), sur: new Float32Array(spilled) } : null,
     balconies: many(balconies), awnings: many(awnings), tops: tops.map(l => ({ x: 0, z: 0, m: new Float32Array(l.m), c: new Float32Array(l.c) })),
@@ -297,6 +304,17 @@ function roadLines(o: ChunkData) {
     const k = i + 3 < r.p.length ? i : i - 2, dx = r.p[k + 2] - r.p[k], dz = r.p[k + 3] - r.p[k + 1], l = Math.hypot(dx, dz) || 1
     car.set(`${r.p[i]},${r.p[i + 1]}`, { w: r.w, dx: dx / l, dz: dz / l })
   }
+  /** Lines between lanes stop where another street crosses. */
+  const crossed = (own: City['roads'][number], x: number, z: number, dx: number, dz: number) => o.roads.some(r => {
+    if (r === own || !r.c) return false
+    for (let i = 0; i + 3 < r.p.length; i += 2) {
+      const ax = r.p[i], az = r.p[i + 1], ex = r.p[i + 2] - ax, ez = r.p[i + 3] - az, l = Math.hypot(ex, ez)
+      if (l < 0.5 || Math.abs(ex * dz - ez * dx) / l < 0.4) continue
+      const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (l * l)))
+      if (Math.hypot(x - ax - ex * t, z - az - ez * t) < r.w / 2 + 1) return true
+    }
+    return false
+  })
   for (const r of o.roads) {
     if (!r.c) {
       for (let i = 0; i < r.p.length; i += 2) {
@@ -313,7 +331,7 @@ function roadLines(o: ChunkData) {
       const [ax, az, bx, bz] = r.p.slice(i, i + 4), len = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / len, dz = (bz - az) / len
       for (let n = 1; n < lanes; n++) {
         const q = (n / lanes - 0.5) * r.w
-        for (let d = 1; d + 2 < len; d += 6) if (mine(ax + dx * d, az + dz * d)) paint(ax + dx * d - dz * q, az + dz * d + dx * q, dx, dz, 2, 0.08)
+        for (let d = 1; d + 2 < len; d += 6) if (mine(ax + dx * d, az + dz * d) && !crossed(r, ax + dx * (d + 1) - dz * q, az + dz * (d + 1) + dx * q, dx, dz)) paint(ax + dx * d - dz * q, az + dz * d + dx * q, dx, dz, 2, 0.08)
       }
     }
   }

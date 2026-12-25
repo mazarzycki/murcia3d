@@ -38,6 +38,7 @@ import { MISSIONS, Story } from './story'
 import { FIRST_MONEY, euro, Wallet } from './wallet'
 import { keepOut, Pedestrians, Person } from './pedestrians'
 import { CLOTHES, Crowd, HAIRS, HERO, HEROINE, randomLook, STYLES, type Figure, type Look } from './people'
+import { filmColours, filmTime } from './film'
 import { Grass } from './grass'
 import { Terraces } from './terraces'
 import { Dogs } from './dogs'
@@ -78,8 +79,7 @@ async function start() {
   const view = $<HTMLCanvasElement>('view')
   const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' })
   const scene = new THREE.Scene()
-  renderer.toneMapping = THREE.NeutralToneMapping
-  renderer.toneMappingExposure = 0.98
+  filmColours(renderer)
   renderer.shadowMap.type = THREE.PCFShadowMap
   const heaven = sky(renderer)
   const daylight = new Daylight(), fog = new THREE.Fog('#d3dcd8', 170, 640), fill = new THREE.HemisphereLight()
@@ -992,7 +992,7 @@ async function start() {
     if (on && soundOn) {
       try {
         audio ??= new AudioContext({ latencyHint: 'interactive' })
-        sound ??= new Sound(audio, city)
+        if (!sound) { sound = new Sound(audio, city); sound.load().catch(() => { sound = null /* no recordings now: play silently, try again after the next pause */ }) }
         void audio.resume()
         sound.volume(0.9)
       } catch { sound = null /* no audio on this device: play silently */ }
@@ -1019,7 +1019,8 @@ async function start() {
     if (!sound) return
     const at = seat ? { ...fromArena(seat.x, seat.z), y: 0 } : spotOutside()
     sound.stands(league ? Math.min(1, league.noise * 0.55 + league.heat * 0.35 + league.cheer * 0.4) * (league.phase === 'end' && !league.cheer ? 0.4 : 1) : null, dt)
-    sound.volume(interiors.inside ? 0.5 : 0.9)
+    const room = interiors.inside
+    sound.volume(!room ? 0.9 : room.height > 9 ? 0.85 : 0.5)
     if ((placeWait -= dt) < 0) { placeWait = 0.4; place = surroundings(city, at.x, at.z); if (plaza) place.river = Math.min(place.river, Plaza.far(at.x, at.z)) }
     for (const c of cars) { if (c.impact > 1.2 && c.x < 1e5) sound.crash(c, c.impact); c.impact = 0 }
     sound.update({
@@ -1027,6 +1028,8 @@ async function start() {
       car: driving && driving.y > -1 ? { speed: driving.speed, throttle: input.gas ? 1 : 0, slip: driving.slip, kind: driving.kind === SCOOTER ? 'scooter' : driving.kind === MOTORCYCLE ? 'motorcycle' : driving.kind === KICK ? 'kick' : null } : null,
       traffic: cars.filter(c => c !== driving && (Math.abs(c.speed) > 0.3 || traffic.has(c))).map(c => ({ id: c, x: c.x, z: c.z, speed: c.speed, high: c.bike })),
       people: [...walkers.list, ...terraces.people].filter(p => Math.abs(p.x - at.x) < 28 && Math.abs(p.z - at.z) < 28).length + (ground && Math.hypot(at.x - gate.x, at.z - gate.z) < 130 ? Math.round(match.full * 30) : 0),
+      guests: interiors.inside || seat ? 0 : terraces.people.filter(p => p.pose && Math.abs(p.x - at.x) < 16 && Math.abs(p.z - at.z) < 16).length,
+      hall: !!interiors.inside && interiors.inside.height > 9,
       night: daylight.night,
       siren: police.chasing.map(u => u.car).sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0] ?? null,
     }, dt)
@@ -1181,6 +1184,7 @@ async function start() {
       if (!found) return
       driving = 'fly' in found ? mount(found) : found
       if (!driving.bike) sound?.door()
+      if (!traffic.has(driving)) sound?.start(driving.kind === SCOOTER ? 'scooter' : driving.kind === MOTORCYCLE ? 'motorcycle' : driving.kind === KICK ? 'kick' : null)
       driving.tip = driving.thrown = 0
       const cop = driving.kind === POLICE
       if (traffic.has(driving) || police.has(driving)) { // someone was in it
@@ -1459,13 +1463,14 @@ async function start() {
     if (seat) { fill.color.lerp(LAMP, daylight.night); fill.groundColor.lerp(LAMP, daylight.night * 0.6); fill.intensity += daylight.night * 1.15; sun.color.lerp(LAMP, daylight.night); sun.intensity += daylight.night * 0.6 } // floodlights
     scenery.group.visible = !seat // nothing of the city can be seen from the stands
     if (interiors.inside?.home) { indoorSun.intensity = 1.35 - daylight.night * 0.3; tiled += ((interiors.inside.home.see(player, quality !== 'low') ? 1 : 0) - tiled) * Math.min(1, dt * 4) }
-    if (indoors) { fill.color.set('#fff1dc'); fill.groundColor.set(interiors.inside?.home ? '#dccbb4' : '#a8896a'); fill.intensity = interiors.inside?.home ? 1.85 - daylight.night * 0.45 : 1.75; sun.intensity = 0 }
+    if (indoors) { fill.color.set('#fff1dc'); fill.groundColor.set(interiors.inside?.home ? '#dccbb4' : '#a8896a'); fill.intensity = interiors.inside?.home ? 1.95 - daylight.night * 0.45 : 1.95; sun.intensity = 0 }
     if (interiors.inside?.home) { fill.color.lerp(LAMP, tiled * 0.7); fill.groundColor.lerp(LAMP, tiled * 0.45); fill.intensity += tiled * 0.9 } // white tiles make a bright room
     dark.night.value = daylight.night
     dark.high.value.copy(daylight.top); dark.low.value.copy(daylight.low)
     dark.awake.value = h > 12 ? Math.max(0.12, 0.62 - Math.max(0, h - 21.5) * 0.17) : h < 5 ? 0.1 : 0.3 // people go to bed
     fleet.shine(1 - daylight.night * 0.86)
     scenery.water.envMapIntensity = 0.8 - daylight.night * 0.68
+    filmTime(renderer, indoors ? 0 : daylight.golden, indoors ? 0 : daylight.night)
     const SUN = daylight.dir
     // The shadow area follows a point ahead of the player, in whole texels so edges do not crawl.
     if (sun.castShadow) {

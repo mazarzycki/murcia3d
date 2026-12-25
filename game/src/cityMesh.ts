@@ -8,6 +8,7 @@ import { ROOFTOPS } from './roofs'
 import { cityMaterial, dark, L, spillLight } from './textures'
 import { buildTrees } from './trees'
 import { CUT_Y } from './motorway'
+import { wearMaterial } from './wear'
 
 /** Nothing beyond the fog can be seen, so pieces are fetched just before that and dropped well behind it. */
 const LOAD = 690, DROP = 900
@@ -27,6 +28,7 @@ export class Scenery {
   private mat = cityMaterial()
   private soft = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })
   private spill = spillLight()
+  private wear = wearMaterial()
   private solid = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
   private shapes = { balcony: balconyShape(), awning: awningShape(), tops: ROOFTOPS.map(f => f()) }
 
@@ -85,6 +87,12 @@ export class Scenery {
       const o = new THREE.Mesh(g, this.soft)
       own.push(g)
       group.add(o)
+    }
+    if (c.wear) {
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.BufferAttribute(c.wear.pos, 3)); g.setAttribute('spot', new THREE.BufferAttribute(c.wear.spot, 3))
+      own.push(g)
+      group.add(new THREE.Mesh(g, this.wear))
     }
     if (c.spill) {
       const g = new THREE.BufferGeometry()

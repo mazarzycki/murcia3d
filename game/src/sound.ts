@@ -1,112 +1,173 @@
 import type { City } from './city'
 import type { Vec } from './collision'
+import { HITS, LOOPS } from './soundList'
 
 export type Surface = 'hard' | 'grass' | 'water'
+type Ride = 'scooter' | 'motorcycle' | 'kick'
+type Loop = keyof typeof LOOPS
+type Hit = keyof typeof HITS
 /** Everything the ear needs to know about this moment. */
 export interface Scene {
   x: number; z: number; yaw: number
-  car: { speed: number; throttle: number; slip: number; /** Two wheels sound higher, and an electric scooter only hums. */ kind?: 'scooter' | 'motorcycle' | 'kick' | null } | null
+  car: { speed: number; throttle: number; slip: number; kind?: Ride | null } | null
   /** Moving cars nearby, with something that stays the same per car. */
   traffic: { id: object; x: number; z: number; speed: number; high?: boolean }[]
-  people: number // walking within earshot
+  people: number // within earshot
+  guests?: number // of them, sitting at tables
   river: number // metres to the water
   green: number // 0 to 1, trees around
+  hall?: boolean // in a big stone room, like the Cathedral
   siren?: Vec | null
   night?: number
 }
-interface Voice { id: object | null; osc: OscillatorNode; sub: OscillatorNode; tone: BiquadFilterNode; hiss: GainNode; gain: GainNode; pan: StereoPannerNode; turn: number }
-const GEARS = [0, 7, 14, 22, 30, 60], VOICES = 5
+const GEARS = [0, 7, 14, 22, 30, 60], VOICES = 6, SOUND_SPEED = 343
+/** The recordings of each engine, from slow to fast. */
+const ENGINES: Record<'car' | 'scooter' | 'motorcycle', { loops: Loop[]; between: [number, number][] }> = {
+  car: { loops: ['carIdle', 'carLow', 'carHigh'], between: [[34, 62], [98, 145]] },
+  motorcycle: { loops: ['motoIdle', 'motoHigh'], between: [[48, 85]] },
+  scooter: { loops: ['scooterIdle', 'scooterHigh'], between: [[48, 72]] },
+}
+const mix = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+/** How loud each recording of an engine is at this many explosions per second. */
+export function layers(kind: keyof typeof ENGINES, f: number): number[] {
+  const { loops, between } = ENGINES[kind]
+  return loops.map((_, i) => {
+    const up = i ? mix(...between[i - 1], f) : 1, down = i < between.length ? 1 - mix(...between[i], f) : 1
+    return Math.sqrt(up * down)
+  })
+}
+interface Tape { src: AudioBufferSourceNode; gain: GainNode; base: number }
+interface Voice { id: object | null; kind: 'car' | 'scooter'; tapes: Tape[]; tyres: Tape | null; tone: BiquadFilterNode; gain: GainNode; pan: StereoPannerNode; turn: number; d: number; drift: number }
 
-/** All sounds are made here from tones and noise, there are no audio files. */
+/** Plays recordings (see sounds/SOURCES.md). Only a few things nobody recorded are made from tones and noise. */
 export class Sound {
   private out: GainNode
+  private wet: GainNode; private hall: GainNode
   private noise: AudioBuffer
-  private engine: { a: OscillatorNode; b: OscillatorNode; tone: BiquadFilterNode; gain: GainNode; air: GainNode }
-  private skid: GainNode
-  private cricket: GainNode
-  private siren: { gain: GainNode; pan: StereoPannerNode }
-  private wind: GainNode
-  private hum: GainNode
-  private murmur: GainNode
-  private water: GainNode
+  private loops: AudioBuffer | null = null; private hits: AudioBuffer | null = null
+  private zero = { loops: 0, hits: 0 }
+  /** True when the recordings have arrived. Until then the game is silent. */
+  get ready() { return !!this.loops && !!this.hits }
   private voices: Voice[] = []
-  private rpm = 900
-  private bird = 2
-  private bell = 14
+  private beds: Partial<Record<Loop, { tape: Tape; tone: BiquadFilterNode }>> = {}
+  private engine: { kind: 'car' | 'scooter' | 'motorcycle'; tapes: Tape[]; tone: BiquadFilterNode; gain: GainNode; age: number } | null = null
+  private whine: { a: OscillatorNode; b: OscillatorNode; gain: GainNode }
+  private air: GainNode; private squeal: [GainNode, GainNode]
+  private siren: { gain: GainNode; pan: StereoPannerNode; tone: BiquadFilterNode }
+  private rpm = 26; private pull = 0; private shift = 0; private gear = 0
+  private bird = 2; private bell = 14; private chat = 3
+  private last: Partial<Record<Hit, number>> = {}
   private lastCrash = { time: -9, strength: 0 }
   private at = { x: 0, z: 0, yaw: 0 }
-  private tower: Vec | null
+  private tower: Vec | null; private inside = false
 
   constructor(private ctx: BaseAudioContext, city: City, private rnd = Math.random) {
     const t = city.landmarks.find(l => l.k === 'cathedral')
     this.tower = t ? { x: t.tower[0], z: t.tower[1] } : null
     const limit = ctx.createDynamicsCompressor()
-    limit.threshold.value = -14; limit.ratio.value = 8; limit.attack.value = 0.004; limit.release.value = 0.2
+    limit.threshold.value = -10; limit.knee.value = 8; limit.ratio.value = 6; limit.attack.value = 0.004; limit.release.value = 0.2
     this.out = ctx.createGain()
     this.out.gain.value = 0
     this.out.connect(limit).connect(ctx.destination)
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
     const d = this.noise.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = rnd() * 2 - 1
-
-    const tone = ctx.createBiquadFilter(), gain = ctx.createGain(), a = ctx.createOscillator(), b = ctx.createOscillator(), low = ctx.createGain()
-    tone.type = 'lowpass'; tone.Q.value = 1.2; gain.gain.value = 0; low.gain.value = 0.8
-    // A rough wave: a real engine is a row of uneven explosions, not a clean tone.
-    a.setPeriodicWave(ctx.createPeriodicWave(new Float32Array([0, 1, 0.75, 0.3, 0.5, 0.16, 0.24, 0.1, 0.13]), new Float32Array([0, 0.2, 0.4, 0.5, 0.1, 0.3, 0.1, 0.1, 0.05])))
-    b.type = 'triangle'
-    a.connect(tone); b.connect(low).connect(tone); tone.connect(gain).connect(this.out)
-    a.start(); b.start()
-    this.engine = { a, b, tone, gain, air: this.loop('bandpass', 420, 0.8) }
-    const wail = ctx.createOscillator(), swap = ctx.createOscillator(), deep = ctx.createGain(), sg = ctx.createGain(), sp = ctx.createStereoPanner(), sf = ctx.createBiquadFilter()
-    wail.type = 'square'; wail.frequency.value = 505; swap.type = 'square'; swap.frequency.value = 0.9; deep.gain.value = 72; sg.gain.value = 0; sf.type = 'lowpass'; sf.frequency.value = 1500
-    swap.connect(deep).connect(wail.frequency); wail.connect(sf).connect(sg).connect(sp).connect(this.out) // two tones, as in most of Europe
-    wail.start(); swap.start()
-    this.siren = { gain: sg, pan: sp }
-    this.skid = this.loop('bandpass', 1150, 2.2)
-    this.wind = this.loop('highpass', 1400, 0.5)
-    this.hum = this.loop('lowpass', 210, 0.4)
-    this.murmur = this.loop('bandpass', 520, 1.4)
-    this.water = this.loop('bandpass', 760, 0.7)
-    const c = ctx.createOscillator(), trill = ctx.createOscillator(), depth = ctx.createGain(), gate = ctx.createGain()
-    c.frequency.value = 4300; trill.type = 'square'; trill.frequency.value = 17; depth.gain.value = 0.5; gate.gain.value = 0.5
-    this.cricket = ctx.createGain(); this.cricket.gain.value = 0
-    trill.connect(depth).connect(gate.gain); c.connect(gate).connect(this.cricket); c.start(); trill.start()
-    this.wobble(this.cricket, 0.8, 0.5)
-    this.wobble(this.murmur, 2.3, 0.4)
-    this.wobble(this.water, 0.35, 0.45)
+    // House fronts throw the sound back a little, a church for a long time.
+    this.wet = this.room(0.55, 2600, 0.16); this.hall = this.room(3.4, 1900, 0)
+    this.air = this.hiss('highpass', 1100, 0.4)
+    this.squeal = [this.hiss('bandpass', 930, 22), this.hiss('bandpass', 1390, 26)]
+    const a = ctx.createOscillator(), b = ctx.createOscillator(), low = ctx.createBiquadFilter(), gain = ctx.createGain()
+    a.type = b.type = 'triangle'; low.type = 'lowpass'; low.frequency.value = 1500; gain.gain.value = 0
+    a.connect(low); b.connect(low); low.connect(gain).connect(this.out); a.start(); b.start()
+    this.whine = { a, b, gain }
+    const sg = ctx.createGain(), sp = ctx.createStereoPanner(), st = ctx.createBiquadFilter()
+    sg.gain.value = 0; st.type = 'lowpass'; st.frequency.value = 3000
+    st.connect(sg).connect(sp).connect(this.out)
+    this.siren = { gain: sg, pan: sp, tone: st }
+  }
+  /** Fetches the recordings. */
+  async load(from = './sounds/') {
+    const get = async (name: string) => this.ctx.decodeAudioData(await (await fetch(`${from}${name}.mp3`)).arrayBuffer())
+    const [loops, hits] = await Promise.all([get('loops'), get('hits')])
+    this.begin(loops, hits)
+  }
+  begin(loops: AudioBuffer, hits: AudioBuffer) {
+    this.zero = { loops: this.click(loops), hits: this.click(hits) }
+    this.loops = loops; this.hits = hits
+    for (const n of ['traffic', 'terrace', 'river', 'crickets', 'tyres'] as const) this.bed(n)
+    const s = this.tape('siren')
+    s.gain.gain.value = 1; s.gain.connect(this.siren.tone)
     for (let i = 0; i < VOICES; i++) this.voices.push(this.voice(i))
+  }
+  /** Unpacking adds a few thousandths of a second at the start. The click in the file shows how many. */
+  private click(b: AudioBuffer) {
+    const d = b.getChannelData(0), n = Math.min(d.length, b.sampleRate * 0.19)
+    for (let i = 0; i < n; i++) if (Math.abs(d[i]) > 0.3) return i / b.sampleRate
+    return 0.1
   }
 
   volume(v: number) { this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.06) }
 
-  /** Endless filtered noise, silent until its gain is raised. */
-  private loop(type: BiquadFilterType, freq: number, q: number, to: AudioNode = this.out) {
+  // ---- building blocks
+  /** An echo: noise that dies away and gets duller. */
+  private room(length: number, bright: number, level: number) {
+    const c = this.ctx, n = Math.floor(length * c.sampleRate), b = c.createBuffer(2, n, c.sampleRate), g = c.createGain(), r = c.createConvolver()
+    for (const ch of [0, 1]) {
+      const d = b.getChannelData(ch)
+      let low = 0
+      for (let i = 0; i < n; i++) { const t = i / n, k = Math.min(1, (bright * (1 - 0.7 * t) * 6.28) / c.sampleRate); low += ((this.rnd() * 2 - 1) * Math.exp(-6 * t) - low) * k; d[i] = i < c.sampleRate * 0.012 ? 0 : low }
+    }
+    r.buffer = b; g.gain.value = level
+    r.connect(g).connect(this.out)
+    const send = c.createGain()
+    send.connect(r)
+    this.sends.push(send)
+    return g
+  }
+  private sends: GainNode[] = []
+  private hiss(type: BiquadFilterType, freq: number, q: number) {
     const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain()
     s.buffer = this.noise; s.loop = true
     f.type = type; f.frequency.value = freq; f.Q.value = q
     g.gain.value = 0
-    s.connect(f).connect(g).connect(to)
+    s.connect(f).connect(g).connect(this.out)
     s.start(0, this.rnd() * 2.5)
     return g
   }
-  /** Slow swelling, as a second stage behind a loop. */
-  private wobble(g: GainNode, speed: number, depth: number) {
-    const stage = this.ctx.createGain(), lfo = this.ctx.createOscillator(), d = this.ctx.createGain()
-    g.disconnect()
-    stage.gain.value = 1 - depth
-    lfo.frequency.value = speed
-    d.gain.value = depth
-    lfo.connect(d).connect(stage.gain)
-    g.connect(stage).connect(this.out)
-    lfo.start()
+  /** An endless recording, silent until its gain is raised. */
+  private tape(name: Loop): Tape {
+    const l = LOOPS[name], src = this.ctx.createBufferSource(), gain = this.ctx.createGain(), at = this.zero.loops + l.at
+    src.buffer = this.loops; src.loop = true; src.loopStart = at; src.loopEnd = at + l.long
+    gain.gain.value = 0
+    src.connect(gain)
+    src.start(0, at + this.rnd() * l.long)
+    return { src, gain, base: 'base' in l ? l.base : 1 }
+  }
+  private bed(name: Loop) {
+    const tape = this.tape(name), tone = this.ctx.createBiquadFilter()
+    tone.type = 'lowpass'; tone.frequency.value = 9000
+    tape.gain.connect(tone).connect(this.out)
+    return (this.beds[name] = { tape, tone })
+  }
+  private level(name: Loop, v: number, time = 0.4, bright?: number) {
+    if (!this.loops) return
+    const b = this.beds[name] ?? this.bed(name), now = this.ctx.currentTime
+    b.tape.gain.gain.setTargetAtTime(v, now, time)
+    if (bright) b.tone.frequency.setTargetAtTime(bright, now, time)
   }
   private voice(i: number): Voice {
-    const c = this.ctx, osc = c.createOscillator(), sub = c.createOscillator(), tone = c.createBiquadFilter(), gain = c.createGain(), pan = c.createStereoPanner()
-    osc.type = 'sawtooth'; sub.type = 'triangle'; tone.type = 'lowpass'; tone.frequency.value = 300; gain.gain.value = 0
-    osc.connect(tone); sub.connect(tone); tone.connect(gain).connect(pan).connect(this.out)
-    const hiss = this.loop('bandpass', 700, 0.6, gain)
-    osc.start(); sub.start()
-    return { id: null, osc, sub, tone, hiss, gain, pan, turn: 0.92 + i * 0.05 }
+    const c = this.ctx, tone = c.createBiquadFilter(), gain = c.createGain(), pan = c.createStereoPanner(), tyres = this.tape('tyres')
+    tone.type = 'lowpass'; tone.frequency.value = 2000; gain.gain.value = 0
+    tone.connect(gain).connect(pan).connect(this.out); gain.connect(this.sends[0])
+    tyres.gain.connect(tone)
+    const v: Voice = { id: null, kind: 'car', tapes: [], tyres, tone, gain, pan, turn: 0.86 + i * 0.055, d: 0, drift: 0 }
+    this.tune(v, 'car')
+    return v
+  }
+  private tune(v: Voice, kind: 'car' | 'scooter') {
+    for (const t of v.tapes) { t.src.stop(this.ctx.currentTime + 0.05); }
+    v.kind = kind
+    v.tapes = ENGINES[kind].loops.map(l => { const t = this.tape(l); t.gain.connect(v.tone); return t })
   }
 
   /** Loudness and direction of something in the world. */
@@ -114,210 +175,194 @@ export class Sound {
     const dx = p.x - this.at.x, dz = p.z - this.at.z, d = Math.hypot(dx, dz), side = (-dx * Math.cos(this.at.yaw) + dz * Math.sin(this.at.yaw)) / (d + 4)
     return { gain: Math.max(0, 1 - d / reach) ** 2, pan: Math.max(-0.85, Math.min(0.85, side)), d }
   }
-  private exit(p: Vec | null, reach: number, level: number): AudioNode | null {
-    const g = this.ctx.createGain()
-    if (!p) { g.gain.value = level; g.connect(this.out); return g }
-    const s = this.place(p, reach)
-    if (s.gain < 0.004) return null
-    const pan = this.ctx.createStereoPanner()
-    pan.pan.value = s.pan
-    g.gain.value = level * s.gain
-    g.connect(pan).connect(this.out)
-    return g
+  /** Plays one of the versions of a sound, never the same twice in a row. Far away it is quieter and duller. */
+  private hit(name: Hit, p: Vec | null, reach: number, level: number, o: { wait?: number; speed?: number; pick?: number; echo?: number; cut?: number } = {}) {
+    if (!this.hits) return
+    const list = HITS[name] as readonly (readonly [number, number])[], c = this.ctx, s = p && this.place(p, reach), k = level * (s?.gain ?? 1)
+    if (k < 0.004) return
+    let i = o.pick ?? Math.floor(this.rnd() * list.length)
+    if (o.pick === undefined && list.length > 1 && i === this.last[name]) i = (i + 1) % list.length
+    this.last[name] = i
+    const [at, long] = list[i], src = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(), pan = c.createStereoPanner(), t = c.currentTime + (o.wait ?? 0)
+    src.buffer = this.hits; src.playbackRate.value = o.speed ?? 1
+    f.type = 'lowpass'; f.frequency.value = s ? Math.max(700, 16000 * Math.exp(-s.d / 45)) : 18000
+    pan.pan.value = s?.pan ?? 0; g.gain.value = k
+    if (o.cut) { g.gain.setValueAtTime(k, t + o.cut); g.gain.linearRampToValueAtTime(0, t + o.cut + 0.05) }
+    src.connect(f).connect(g).connect(pan).connect(this.out)
+    if (this.sends[0]) { const e = c.createGain(); e.gain.value = (o.echo ?? 1) * (s ? 0.6 + s.d / 40 : 0.5); g.connect(e); e.connect(this.sends[this.inside ? 1 : 0]) }
+    src.start(t, this.zero.hits + at, long)
   }
-  private burst(to: AudioNode, type: BiquadFilterType, freq: number, q: number, level: number, length: number, wait = 0, end = freq) {
-    const t = this.ctx.currentTime + wait, s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain()
-    s.buffer = this.noise
-    f.type = type; f.Q.value = q
-    f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(end, t + length)
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(level, t + Math.min(0.008, length / 4)); g.gain.exponentialRampToValueAtTime(0.0001, t + length)
-    s.connect(f).connect(g).connect(to)
-    s.start(t, this.rnd() * 2, length + 0.05)
-  }
-  private tone(to: AudioNode, type: OscillatorType, from: number, end: number, level: number, length: number, wait = 0, attack = 0.005) {
-    const t = this.ctx.currentTime + wait, o = this.ctx.createOscillator(), g = this.ctx.createGain()
-    o.type = type
-    o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(end, t + length)
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(level, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + length)
-    o.connect(g).connect(to)
-    o.start(t); o.stop(t + length + 0.02)
+  private vary(by = 0.06) { return 1 - by + this.rnd() * by * 2 }
+  /** A soft wooden tone, for signs of the game that are not sounds of the city. */
+  private mallet(f: number, level: number, wait = 0, long = 0.7) {
+    const c = this.ctx, t = c.currentTime + wait
+    for (const [m, v, l] of [[1, 1, 1], [3.93, 0.28, 0.35], [9.2, 0.07, 0.12]]) {
+      const o = c.createOscillator(), g = c.createGain()
+      o.frequency.value = f * m
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level * v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + long * l)
+      o.connect(g).connect(this.out); if (this.sends[0]) g.connect(this.sends[0])
+      o.start(t); o.stop(t + long * l + 0.02)
+    }
   }
 
   // ---- single sounds
   step(on: Surface, pace: number) {
-    const v = 0.1 + Math.min(1, pace / 7) * 0.16, out = this.exit(null, 0, 1)!, r = 0.88 + this.rnd() * 0.24
-    if (on === 'water') return this.burst(out, 'bandpass', 700 * r, 0.8, v * 1.5, 0.34, 0, 1500 * r)
-    if (on === 'grass') { this.burst(out, 'bandpass', 1900 * r, 0.6, v * 0.75, 0.13); this.burst(out, 'lowpass', 170 * r, 0.7, v * 1.6, 0.08); return }
-    this.burst(out, 'bandpass', 1500 * r, 1.1, v * 1.15, 0.055)
-    this.tone(out, 'sine', 140 * r, 62, v * 1.2, 0.07)
-    this.burst(out, 'highpass', 3600, 0.7, v * 0.3, 0.05, 0.045)
+    const v = 0.42 + Math.min(1, pace / 7) * 0.5
+    this.hit(on === 'water' ? 'stepWater' : on === 'grass' ? 'stepGrass' : 'stepHard', null, 0, on === 'hard' ? v * 1.25 : v, { speed: this.vary(0.09) * (pace > 5 ? 1.06 : 0.96) })
   }
-  door() {
-    const out = this.exit(null, 0, 1)!
-    this.burst(out, 'bandpass', 2300, 3, 0.12, 0.04)
-    this.tone(out, 'sine', 125, 48, 0.42, 0.16, 0.1)
-    this.burst(out, 'lowpass', 620, 0.8, 0.4, 0.1, 0.1)
+  door() { this.hit('door', null, 0, 0.75, { speed: this.vary(0.04) }) }
+  /** The starter turns, then the engine runs. */
+  start(kind?: Ride | null) {
+    if (kind !== 'kick') this.hit('start', null, 0, 0.5, { speed: kind === 'scooter' ? 1.5 : kind === 'motorcycle' ? 1.2 : 1, wait: kind ? 0.1 : 0.4 })
   }
   crash(p: Vec, strength: number) {
     const now = this.ctx.currentTime
     if (now - this.lastCrash.time < 0.35 && strength < this.lastCrash.strength * 1.4) return // scraping is one long crash
     this.lastCrash = { time: now, strength }
-    const v = Math.min(1, strength / 14) ** 0.6, out = this.exit(p, 90, 1)
-    if (!out || v < 0.2) return
-    this.tone(out, 'sine', 110, 34, 0.75 * v, 0.28)
-    this.burst(out, 'lowpass', 1500 + v * 2600, 0.7, 0.8 * v, 0.16 + v * 0.22, 0, 300)
-    for (const f of [410, 667, 1130, 1810]) this.tone(out, 'triangle', f * (0.93 + this.rnd() * 0.14), f * 0.9, 0.11 * v, 0.14 + v * 0.3)
-    if (v > 0.5) for (let i = 0; i < 9; i++) this.tone(out, 'sine', 2600 + this.rnd() * 3800, 2400 + this.rnd() * 2600, 0.05 * v, 0.07 + this.rnd() * 0.1, 0.05 + this.rnd() * 0.4) // glass
+    const v = Math.min(1, strength / 14) ** 0.6
+    if (v < 0.2) return
+    if (v > 0.72) { this.hit('crashBig', p, 110, v * 1.1, { speed: this.vary() }); if (v > 0.85) this.hit('glass', p, 80, 0.5 * v, { wait: 0.06, speed: this.vary() }) }
+    else this.hit('crash', p, 90, v, { speed: this.vary(0.12) })
+    this.hit('thud', p, 70, v * 0.9, { speed: 0.7 * this.vary() })
   }
-  thud(p: Vec) {
-    const out = this.exit(p, 60, 1)
-    if (!out) return
-    this.tone(out, 'sine', 120, 45, 0.4, 0.14)
-    this.burst(out, 'lowpass', 480, 0.7, 0.3, 0.12)
-  }
-  splash(p: Vec, size: number) {
-    const out = this.exit(p, 90, Math.min(2, 1.3 * size))
-    if (!out) return
-    this.burst(out, 'lowpass', 900, 0.6, 0.9, 0.5, 0, 260)
-    this.burst(out, 'bandpass', 1300, 0.5, 0.65, 1.1, 0.05, 3200)
-    for (let i = 0; i < 9; i++) { const f = 320 + this.rnd() * 650; this.tone(out, 'sine', f, f * 1.7, 0.07, 0.07, 0.35 + this.rnd() * 1.1) }
-  }
+  thud(p: Vec) { this.hit('thud', p, 60, 0.8, { speed: this.vary(0.1) }) }
+  splash(p: Vec, size: number) { this.hit(size > 1.3 ? 'splashBig' : 'splash', p, 90, Math.min(1.2, 0.8 * size), { speed: size > 1.3 ? 0.8 : this.vary() }) }
   /** A small dog barks high and fast, a big one low. */
-  bark(p: Vec, size: number) {
-    const out = this.exit(p, 55, 1)
-    if (!out) return
-    const f = 470 / size
-    for (let i = 0, t = 0; i < (size < 0.9 ? 3 : 2); i++, t += 0.17 + size * 0.1 + this.rnd() * 0.05) { this.tone(out, 'sawtooth', f * 1.25, f * 0.62, 0.13, 0.11, t, 0.008); this.burst(out, 'bandpass', f * 2.6, 1.4, 0.34, 0.1, t, f * 1.4) }
-  }
+  bark(p: Vec, size: number) { this.hit(size < 0.8 ? 'dogSmall' : size < 1.02 ? 'dogMid' : 'dogBig', p, 60, 0.9, { speed: this.vary(0.07), echo: 1.3 }) }
   /** A bicycle bell. */
-  ring(p: Vec) { const out = this.exit(p, 45, 1); if (out) for (const t of [0, 0.13]) { this.tone(out, 'sine', 2350, 2340, 0.12, 0.5, t, 0.003); this.tone(out, 'sine', 3890, 3870, 0.05, 0.3, t, 0.003) } }
+  ring(p: Vec) { this.hit('bicycle', p, 45, 0.6, { speed: this.vary(0.05) }) }
   horn(p: Vec | null, length = 0.42, pitch = 1) {
-    const out = this.exit(p, 110, p ? 1.1 : 0.85)
-    if (!out) return
-    const t = this.ctx.currentTime, f = this.ctx.createBiquadFilter(), g = this.ctx.createGain()
-    f.type = 'lowpass'; f.frequency.value = 2100
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.3, t + 0.02); g.gain.setValueAtTime(0.3, t + length); g.gain.linearRampToValueAtTime(0, t + length + 0.05)
-    f.connect(g).connect(out)
-    for (const h of [415, 523]) {
-      const o = this.ctx.createOscillator()
-      o.type = 'sawtooth'; o.frequency.value = h * pitch
-      o.connect(f); o.start(t); o.stop(t + length + 0.08)
-    }
+    if (p) return this.hit('honk', p, 110, 1, { speed: 0.94 + (pitch - 0.86) * 0.35, pick: Math.floor(pitch * 1000) % HITS.honk.length, cut: length + 0.35, echo: 1.4 })
+    if (!this.loops) return
+    const t = this.ctx.currentTime, h = this.tape('horn'), two = this.engine?.kind !== 'car' && this.engine
+    h.src.playbackRate.value = two ? 1.32 : 1
+    h.gain.gain.setValueAtTime(0, t); h.gain.gain.linearRampToValueAtTime(two ? 0.5 : 0.8, t + 0.012); h.gain.gain.setValueAtTime(two ? 0.5 : 0.8, t + length); h.gain.gain.linearRampToValueAtTime(0, t + length + 0.04)
+    h.gain.connect(this.out); h.gain.connect(this.sends[0])
+    h.src.stop(t + length + 0.1)
   }
   /** A stadium full of people: a goal, or only a sigh. */
-  crowd(p: Vec, goal: boolean) {
-    const out = this.exit(p, 330, goal ? 1 : 0.5)
-    if (!out) return
-    this.burst(out, 'bandpass', goal ? 620 : 520, 0.7, 0.8, goal ? 3.4 : 1.3, 0, goal ? 900 : 330)
-    this.burst(out, 'bandpass', goal ? 1100 : 800, 1.1, 0.45, goal ? 2.8 : 1, 0.08, goal ? 1350 : 500)
-  }
+  crowd(p: Vec, goal: boolean) { this.hit(goal ? 'goal' : 'chance', p, 330, goal ? 1 : 0.5) }
   /** You sit in the middle of it: thousands of voices at once. */
   roar(kind: 'goal' | 'chance' | 'sad' | 'sing') {
-    const out = this.exit(null, 0, 1)!
-    if (kind === 'goal') { this.burst(out, 'bandpass', 560, 0.6, 1, 5.5, 0, 820); this.burst(out, 'bandpass', 1150, 0.9, 0.6, 5, 0.05, 1400); this.burst(out, 'lowpass', 260, 0.7, 0.8, 4, 0.1) }
-    if (kind === 'chance') { this.burst(out, 'bandpass', 480, 0.8, 0.55, 1.5, 0, 760); this.burst(out, 'bandpass', 700, 0.9, 0.4, 1.6, 0.9, 330) }
-    if (kind === 'sad') this.burst(out, 'bandpass', 520, 0.8, 0.45, 2.2, 0, 230)
-    if (kind === 'sing') for (let i = 0; i < 5; i++) { this.burst(out, 'bandpass', 430 + i * 60, 2.2, 0.16, 0.42, 0, 470); this.burst(out, 'bandpass', 1500, 0.8, 0.24, 0.07, i * 0.012) }
+    if (kind === 'goal') this.hit('goal', null, 0, 1.25)
+    if (kind === 'chance') this.hit('chance', null, 0, 0.8, { speed: this.vary(0.04) })
+    if (kind === 'sad') this.hit('sad', null, 0, 0.7)
+    if (kind === 'sing') for (const t of [0, 0.42, 0.84, 1.05, 1.26]) this.hit('clap', null, 0, 0.75, { wait: t, speed: this.vary(0.04) })
   }
   /** The steady noise in the stadium, with a drum when the fans are loud. null: not in the stadium. */
   stands(level: number | null, dt: number) {
-    this.din ??= [this.loop('bandpass', 430, 0.7), this.loop('bandpass', 980, 0.9)]
-    const now = this.ctx.currentTime
-    this.din[0].gain.setTargetAtTime(level === null ? 0 : 0.1 + level * 0.34, now, 0.4); this.din[1].gain.setTargetAtTime(level === null ? 0 : 0.02 + level * 0.14, now, 0.4)
+    if (level === null && !this.beds.stands) return
+    this.level('stands', level === null ? 0 : 0.35 + level * 0.3, 0.5); this.level('roar', level === null ? 0 : level * level * 0.9, 0.5)
     if (level === null || level < 0.3 || (this.drum -= dt) > 0) return
     this.drum = 3.2
-    const out = this.exit(null, 0, 1)!
-    for (const t of [0, 0.4, 0.8, 1, 1.2, 1.6, 2, 2.2, 2.4]) { this.tone(out, 'sine', 118, 52, 0.12 + level * 0.3, 0.2, t); if (t > 1.5) this.burst(out, 'bandpass', 1300, 0.7, level * 0.22, 0.06, t) }
+    for (const t of [0, 0.4, 0.8, 1, 1.2, 1.6, 2, 2.2, 2.4]) { this.hit('thud', null, 0, 0.25 + level * 0.5, { wait: t, speed: 0.62, pick: 1 }); if (t > 1.5) this.hit('clap', null, 0, level * 0.5, { wait: t, speed: this.vary(0.03) }) }
   }
-  private din?: GainNode[]
   private drum = 1
-  whistle(p: Vec, long: boolean) { const out = this.exit(p, 260, 0.5); if (out) for (let i = 0; i < (long ? 3 : 1); i++) this.tone(out, 'triangle', 2350, 2420, 0.35, i === 2 ? 0.8 : 0.28, i * 0.4) }
-  kick(p: Vec) { const out = this.exit(p, 90, 1); if (out) this.tone(out, 'sine', 150, 55, 0.6, 0.12) }
+  whistle(p: Vec, long: boolean) { for (let i = 0; i < (long ? 3 : 1); i++) this.hit('whistle', p, 260, 0.6, { wait: i * 0.42, cut: i === 2 ? 0.85 : 0.26 }) }
+  kick(p: Vec) { this.hit('kick', p, 90, 1, { speed: this.vary() }) }
   /** Countdown and checkpoints: higher = go. */
-  beep(high: boolean) { const out = this.exit(null, 0, 1)!; this.tone(out, 'triangle', high ? 880 : 440, high ? 880 : 440, 0.24, high ? 0.45 : 0.16) }
-  coins() { const out = this.exit(null, 0, 1)!; [1320, 1760, 2210].forEach((f, i) => this.tone(out, 'sine', f, f, 0.13, 0.28, i * 0.07)) }
-  no() { const out = this.exit(null, 0, 1)!; this.tone(out, 'triangle', 230, 170, 0.2, 0.22) }
+  beep(high: boolean) { this.mallet(high ? 880 : 440, 0.34, 0, high ? 1 : 0.5) }
+  coins() { this.hit('coins', null, 0, 0.8, { speed: this.vary() }) }
+  no() { this.mallet(196, 0.3, 0, 0.35); this.mallet(165, 0.3, 0.12, 0.5) }
   /** Two strokes on the bell of a tram. */
-  tram(p: Vec) { const out = this.exit(p, 90, 1); if (out) for (const t of [0, 0.28]) { this.tone(out, 'sine', 1180, 1170, 0.2, 0.9, t, 0.004); this.tone(out, 'sine', 2790, 2770, 0.07, 0.5, t, 0.004) } }
+  tram(p: Vec) { for (const t of [0, 0.3]) this.hit('tram', p, 90, 0.9, { wait: t, pick: 0 }) }
   /** Coffee from the moka pot. */
-  pour() { const out = this.exit(null, 0, 1)!; for (let i = 0; i < 6; i++) this.burst(out, 'bandpass', 700 + i * 90, 5, 0.16, 0.09, i * 0.13) }
+  pour() { this.hit('pour', null, 0, 0.8) }
   /** Warm water on a tiled floor. */
-  shower(on: boolean) {
-    this.spray ??= [this.loop('bandpass', 2600, 0.5), this.loop('bandpass', 820, 0.8)]
-    this.spray.forEach((g, i) => g.gain.setTargetAtTime(on ? [0.2, 0.13][i] : 0, this.ctx.currentTime, on ? 0.12 : 0.25))
-    const out = this.exit(null, 0, 1)!
-    for (const t of [0, 0.09]) this.burst(out, 'bandpass', on ? 1900 : 1500, 6, 0.12, 0.03, t) // the tap
-  }
-  private spray?: GainNode[]
-  flush() { const out = this.exit(null, 0, 1)!; this.burst(out, 'bandpass', 1900, 5, 0.18, 0.04); this.burst(out, 'bandpass', 900, 0.6, 0.7, 2.4, 0.12, 330); this.burst(out, 'bandpass', 2300, 0.6, 0.3, 1.8, 0.15, 900); for (let i = 0; i < 7; i++) this.tone(out, 'sine', 260 + this.rnd() * 160, 160, 0.07, 0.1, 1.5 + i * 0.13) }
-  arrive() { const out = this.exit(null, 0, 1)!; [523, 659, 784].forEach((f, i) => this.tone(out, 'triangle', f, f, 0.16, 0.5, i * 0.13, 0.01)) }
-  private chirp() {
-    const out = this.ctx.createStereoPanner()
-    out.pan.value = this.rnd() * 1.6 - 0.8
-    out.connect(this.out)
-    const base = 2700 + this.rnd() * 1700, n = 2 + Math.floor(this.rnd() * 5), up = this.rnd() < 0.5
-    for (let i = 0; i < n; i++) this.tone(out, 'sine', base * (up ? 0.86 : 1.18), base * (0.96 + this.rnd() * 0.12), 0.022 + this.rnd() * 0.02, 0.09, i * (0.11 + this.rnd() * 0.04), 0.02)
-  }
+  shower(on: boolean) { this.level('tap', on ? 0.55 : 0, on ? 0.12 : 0.25, 6500) }
+  flush() { this.hit('flush', null, 0, 0.8) }
+  arrive() { [523, 659, 784].forEach((f, i) => this.mallet(f, 0.24, i * 0.13, 0.9)) }
   private bells() {
     if (!this.tower) return
-    const p = this.place(this.tower, 620)
-    if (p.gain < 0.01) return
-    const out = this.ctx.createGain(), pan = this.ctx.createStereoPanner(), far = this.ctx.createBiquadFilter()
-    far.type = 'lowpass'; far.frequency.value = 900 + 3600 * p.gain; pan.pan.value = p.pan * 0.6; out.gain.value = 0.2 * p.gain
-    out.connect(far).connect(pan).connect(this.out)
-    for (let k = 0; k < 4; k++) { // two bells in turn, each a stack of partials that are not quite in tune
-      const f = k % 2 ? 247 : 196
-      for (const [m, v, len] of [[0.5, 0.55, 5], [1, 0.8, 3.6], [1.19, 0.5, 3], [1.5, 0.35, 2.4], [2, 0.5, 2.2], [2.74, 0.25, 1.4], [3.76, 0.16, 0.9]]) this.tone(out, 'sine', f * m, f * m, v, len, k * 1.7, 0.006)
-    }
+    // Two bells in turn. In the narrow streets you hear them long before you see the tower.
+    for (let k = 0; k < 5; k++) this.hit('church', this.tower, 620, this.inside ? 0.28 : 0.6, { wait: k * 1.75, pick: k % 2, echo: this.inside ? 0.5 : 1.6 })
   }
 
   // ---- continuous sounds, called every frame
   update(s: Scene, dt: number) {
+    this.at = s; this.inside = !!s.hall
+    if (!this.ready) return
     const now = this.ctx.currentTime, to = (p: AudioParam, v: number, time = 0.07) => p.setTargetAtTime(v, now, time)
-    this.at = s
-    const e = this.engine
-    if (s.car) {
-      const v = Math.abs(s.car.speed), g = GEARS.findIndex((_, i) => v < GEARS[i + 1]), part = (v - GEARS[g]) / (GEARS[g + 1] - GEARS[g])
-      const goal = 850 + (g ? 1500 : 200) + part * (g ? 2100 : 3300) + (s.car.throttle > 0 ? 260 : 0) - (v < 0.4 ? 200 : 0)
-      this.rpm += (goal - this.rpm) * Math.min(1, dt * 7)
-      const two = s.car.kind, hum = two === 'kick', load = s.car.throttle > 0 ? 1 : 0.35, f = hum ? 150 + v * 62 : (this.rpm / 30) * (two === 'scooter' ? 1.75 : two === 'motorcycle' ? 1.3 : 1)
-      to(e.a.frequency, f, 0.03); to(e.b.frequency, f / 2, 0.03)
-      to(e.tone.frequency, 260 + this.rpm * 0.12 + load * 520)
-      to(e.gain.gain, hum ? Math.min(0.035, v * 0.008) : (0.13 + load * 0.11 + v * 0.0012) * (two === 'scooter' ? 0.75 : 1))
-      to(e.air.gain, (0.02 + v * 0.0045 + load * 0.015) * (hum ? 0.4 : 1))
-      to(this.skid.gain, v > 3 ? Math.min(0.75, Math.max(0, s.car.slip - 1.4) * 0.17) : 0, 0.04)
-      to(this.wind.gain, Math.min(two ? 0.12 : 0.06, v * v * (two ? 0.00016 : 0.00005)))
-    } else {
-      this.rpm = 850
-      for (const g of [e.gain, e.air, this.skid, this.wind]) to(g.gain, 0, 0.12)
-    }
+    this.drive(s.car, dt)
 
     // The nearest moving cars get a voice each and keep it while they are close.
-    const near = s.traffic.map(c => ({ c, d: Math.hypot(c.x - s.x, c.z - s.z) })).filter(o => o.d < 70).sort((a, b) => a.d - b.d).slice(0, VOICES)
+    const near = s.traffic.map(c => ({ c, d: Math.hypot(c.x - s.x, c.z - s.z) })).filter(o => o.d < 80).sort((a, b) => a.d - b.d).slice(0, VOICES)
     for (const v of this.voices) if (v.id && !near.some(o => o.c.id === v.id)) { v.id = null; to(v.gain.gain, 0, 0.15) }
-    for (const { c } of near) {
-      const v = this.voices.find(o => o.id === c.id) ?? this.voices.find(o => !o.id)
-      if (!v) continue
-      const p = this.place(c, 70), speed = Math.abs(c.speed), f = (31 + (speed % 6.5) * 5.5 + speed * 1.5) * v.turn * (c.high ? 1.7 : 1)
-      v.id = c.id
-      to(v.osc.frequency, f, 0.12); to(v.sub.frequency, f / 2, 0.12)
-      to(v.tone.frequency, 170 + speed * 34)
-      to(v.hiss.gain, 0.1 + speed * 0.07)
-      to(v.gain.gain, p.gain * (0.1 + speed * 0.008) * (s.car ? 0.7 : 1))
+    for (const { c, d } of near) {
+      let v = this.voices.find(o => o.id === c.id)
+      if (!v) {
+        v = this.voices.find(o => !o.id)
+        if (!v) continue
+        v.id = c.id; v.d = d; v.drift = 0
+        if (v.kind !== (c.high ? 'scooter' : 'car')) this.tune(v, c.high ? 'scooter' : 'car')
+      }
+      // Coming closer it sounds higher, driving away lower.
+      v.drift += (Math.max(-30, Math.min(30, (d - v.d) / Math.max(dt, 0.004))) - v.drift) * Math.min(1, dt * 6); v.d = d
+      const p = this.place(c, 80), speed = Math.abs(c.speed), pitch = (SOUND_SPEED / (SOUND_SPEED + v.drift)) * v.turn
+      const f = c.high ? 44 + Math.min(1, speed / 5) * 34 + speed * 2.6 : 27 + (speed % 6.5) * 4.6 + speed * 2.2, w = layers(v.kind, f)
+      v.tapes.forEach((t, i) => { to(t.src.playbackRate, Math.min(2.6, f / t.base) * pitch, 0.12); to(t.gain.gain, w[i] * (c.high ? 0.8 : 0.62), 0.12) })
+      to(v.tyres!.src.playbackRate, (0.7 + speed * 0.028) * pitch, 0.12); to(v.tyres!.gain.gain, Math.min(1.3, speed * speed * 0.0085), 0.12)
+      to(v.tone.frequency, Math.max(500, 7000 * Math.exp(-d / 28)))
+      to(v.gain.gain, (p.gain * (s.car && !s.car.kind ? 0.75 : 1.25)) / (1 + d / 12)) // passing by is loud, the end of the street is not
       to(v.pan.pan, p.pan)
     }
 
-    const far = s.siren ? this.place(s.siren, 170) : null
-    to(this.siren.gain.gain, far ? 0.015 + far.gain * 0.13 : 0, 0.15)
-    if (far) to(this.siren.pan.pan, far.pan)
+    const far = s.siren ? this.place(s.siren, 190) : null
+    to(this.siren.gain.gain, far ? 0.03 + far.gain * 0.5 : 0, 0.15)
+    if (far) { to(this.siren.pan.pan, far.pan); to(this.siren.tone.frequency, Math.max(900, 5200 * Math.exp(-far.d / 80))) }
 
-    const inside = s.car && !s.car.kind ? 0.55 : 1 // the car body keeps street noise out
-    to(this.hum.gain, 0.16 * inside, 0.5)
-    to(this.murmur.gain, Math.min(1, s.people / 14) * 0.18 * inside, 0.4)
-    to(this.water.gain, Math.max(0, 1 - s.river / 32) ** 2 * 0.19 * inside, 0.3)
-    if ((this.bird -= dt) < 0) { this.bird = 0.8 + this.rnd() * 5 * (1.6 - s.green); if (this.rnd() < s.green * (1 - (s.night ?? 0)) && !s.car) this.chirp() }
-    to(this.cricket.gain, s.car ? 0 : s.green * (s.night ?? 0) ** 2 * 0.02, 0.6)
+    const inside = s.car && !s.car.kind ? 0.5 : 1, night = s.night ?? 0, guests = s.guests ?? 0 // the car body keeps street noise out
+    to(this.hall.gain, s.hall ? 0.9 : 0, 0.3); to(this.wet.gain, s.hall ? 0 : 0.16, 0.3)
+    this.level('traffic', (0.5 - night * 0.2) * (1 - s.green * 0.45) * inside * (s.hall ? 0.15 : 1), 0.5, 2600 - s.green * 1200)
+    this.level('terrace', (Math.min(1, guests / 9) * 0.42 + Math.min(1, s.people / 14) * 0.15) * inside, 0.4)
+    this.level('river', Math.max(0, 1 - s.river / 34) ** 2 * 0.5 * inside, 0.3, 1500 + 7000 * Math.max(0, 1 - s.river / 26))
+    this.level('crickets', s.car ? 0 : s.green * night ** 2 * 0.22, 0.6)
+    if ((this.chat -= dt) < 0) { // glasses and laughter at the tables
+      this.chat = 1.4 + this.rnd() * 5
+      if (guests > 2 && !s.car) { const p = { x: s.x + (this.rnd() - 0.5) * 22, z: s.z + (this.rnd() - 0.5) * 22 }; this.hit(this.rnd() < 0.72 ? 'clink' : 'laugh', p, 34, 0.3 + this.rnd() * 0.3, { speed: this.vary(0.08) }) }
+    }
+    if ((this.bird -= dt) < 0) {
+      this.bird = 0.9 + this.rnd() * 5 * (1.6 - s.green)
+      if (this.rnd() < s.green * (1 - night) && !s.car && !s.hall) { const a = this.rnd() * 6.28, d = 10 + this.rnd() * 26; this.hit('bird', { x: s.x + Math.sin(a) * d, z: s.z + Math.cos(a) * d }, 80, 0.8, { speed: this.vary(0.06) }) }
+    }
     if ((this.bell -= dt) < 0) { this.bell = 210; this.bells() }
+  }
+  /** The vehicle under you. */
+  private drive(car: Scene['car'], dt: number) {
+    const now = this.ctx.currentTime, to = (p: AudioParam, v: number, time = 0.07) => p.setTargetAtTime(v, now, time)
+    const kind = !car || car.kind === 'kick' ? null : car.kind ?? 'car'
+    if (this.engine && this.engine.kind !== kind) { const e = this.engine; to(e.gain.gain, 0, 0.12); for (const t of e.tapes) t.src.stop(now + 0.8); this.engine = null }
+    if (kind && !this.engine) {
+      const tone = this.ctx.createBiquadFilter(), gain = this.ctx.createGain()
+      tone.type = 'lowpass'; tone.frequency.value = 900; gain.gain.value = 0
+      tone.connect(gain).connect(this.out); gain.connect(this.sends[0])
+      this.engine = { kind, tapes: ENGINES[kind].loops.map(l => { const t = this.tape(l); t.gain.connect(tone); return t }), tone, gain, age: 0 }
+      this.rpm = 26
+    }
+    const v = Math.abs(car?.speed ?? 0)
+    this.level('tyres', car ? Math.min(0.85, v * v * 0.0011) * (car.kind === 'kick' ? 9 : 1) : 0, 0.1, 1200 + v * 160)
+    if (car && this.beds.tyres) to(this.beds.tyres.tape.src.playbackRate, 0.7 + v * 0.02)
+    to(this.air.gain, car ? Math.min(car.kind ? 0.1 : 0.05, v * v * (car.kind ? 0.00014 : 0.00005)) : 0, 0.1)
+    const skid = car && v > 3 ? Math.min(1, Math.max(0, car.slip - 1.4) * 0.24) : 0
+    this.squeal.forEach((g, i) => to(g.gain, skid * (0.9 - i * 0.3) * (0.75 + 0.25 * Math.sin(now * (23 + i * 9))), 0.03))
+    const hum = car?.kind === 'kick' ? v : 0
+    to(this.whine.a.frequency, 180 + hum * 60); to(this.whine.b.frequency, 363 + hum * 121); to(this.whine.gain.gain, hum > 0.3 ? 0.003 + hum * 0.0009 : 0, 0.1)
+    const e = this.engine
+    if (!e || !car) return
+    e.age += dt
+    this.pull += ((car.throttle > 0 ? 1 : 0) - this.pull) * Math.min(1, dt * 7)
+    const g = GEARS.findIndex((_, i) => v < GEARS[i + 1]), part = (v - GEARS[g]) / (GEARS[g + 1] - GEARS[g])
+    if (g !== this.gear) { if (g > this.gear) this.shift = 0.16; this.gear = g }
+    this.shift = Math.max(0, this.shift - dt)
+    // Explosions per second. A scooter has no gears, a motorcycle turns much faster.
+    const goal = e.kind === 'scooter' ? 40 + mix(0, 5, v) * 22 + v * 3.2 + this.pull * 18 : ((v < 0.4 ? 26 : 34) + (g ? 46 : 0) + part * (g ? 76 : 96) + this.pull * 9) * (e.kind === 'motorcycle' ? 1.55 : 1)
+    this.rpm += (goal - this.rpm) * Math.min(1, dt * (this.shift ? 14 : 7))
+    const w = layers(e.kind, this.rpm), shake = 1 + Math.sin(now * 7.3) * 0.004
+    e.tapes.forEach((t, i) => { to(t.src.playbackRate, Math.max(0.4, Math.min(2.8, this.rpm / t.base)) * shake, 0.035); to(t.gain.gain, w[i], 0.06) })
+    // Foot down: open and loud. Foot off: dull and quiet.
+    to(e.tone.frequency, 700 + this.rpm * 14 + this.pull * 3600)
+    const on = Math.min(1, Math.max(0, e.age - 0.5) * 2.5)
+    to(e.gain.gain, on * (0.34 + this.pull * 0.4 + v * 0.004) * (this.shift ? 0.45 : 1) * (e.kind === 'scooter' ? 0.8 : 1), 0.05)
   }
 }
 
