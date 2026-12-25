@@ -52,7 +52,9 @@ python mapbuilder/build_city.py build
 | Length of the day, colours of the light | `game/src/daylight.ts` |
 | Picture shown when the link is shared | `game/public/preview.jpg` |
 | Colours and fonts of the interface | `game/src/style.css` |
-| Shop names and displays | `game/src/shops.ts` |
+| Kinds and names of shops | `game/src/shopList.ts` |
+| Displays in the shop windows | `game/src/shops.ts` |
+| Facts about real places | `game/src/murcia.ts`, with their sources in `FACTS.md` |
 | Colours of day, evening and night | `MOODS` in `game/src/daylight.ts` |
 | The Ultra setting: soft shadows and glow | `game/src/ultra.ts` |
 | Terraces, benches, bins and other things in the streets | `TRAITS` and `place` in `game/src/clutter.ts` |

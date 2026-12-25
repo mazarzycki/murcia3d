@@ -273,8 +273,8 @@ export function cityMaterial() {
               vec4 pane = paneOf(sheet);
               vec2 size_ = pane.zw - pane.xy, at_ = (in_ + go * 0.32 - pane.xy) / size_;
               if (in_.x < pane.z + 0.03 && in_.x > pane.x - 0.03 && at_.y > 0.0 && at_.y < 1.0) {
-                float kind = shopOf(sheet, floor((vSurface.z - sheet) * 100.0), floor(vSurface.x)).x;
-                vec4 good_ = textureGrad(shopGoods, vec2(mod(kind, 4.0) + clamp(fract(at_.x), 0.01, 0.99), 3.0 - floor(kind / 4.0) + clamp(at_.y, 0.01, 0.99)) / 4.0, ux / size_ / 4.0, uy / size_ / 4.0);
+                float kind = shopOf(sheet, vSurface.z).x;
+                vec4 good_ = textureGrad(shopGoods, goodsAt(kind, vec2(clamp(fract(at_.x), 0.01, 0.99), clamp(at_.y, 0.01, 0.99))), ux / size_ / vec2(7.0, 4.0), uy / size_ / vec2(7.0, 4.0));
                 shown = good_.a;
                 room = mix(room, good_.rgb / max(good_.a, 0.01), shown);
               }
@@ -286,8 +286,7 @@ export function cityMaterial() {
           vec4 sign_ = plateOf(sheet);
           vec2 size_ = sign_.zw - sign_.xy, at_ = (fract(vSurface.xy) - sign_.xy) / size_;
           if (at_.x > 0.0 && at_.x < 1.0 && at_.y > 0.0 && at_.y < 1.0) {
-            vec2 shop = shopOf(sheet, floor((vSurface.z - sheet) * 100.0), floor(vSurface.x));
-            look = vec4(textureGrad(shopSigns, vec2((shop.y + clamp(at_.x, 0.004, 0.996)) / 4.0, (15.0 - shop.x + clamp(at_.y, 0.03, 0.97)) / 16.0), ux / size_ / vec2(4.0, 16.0), uy / size_ / vec2(4.0, 16.0)).rgb, 0.0);
+            look = vec4(textureGrad(shopSigns, signAt(shopOf(sheet, vSurface.z), vec2(clamp(at_.x, 0.004, 0.996), clamp(at_.y, 0.03, 0.97))), ux / size_ / vec2(8.0, 42.0), uy / size_ / vec2(8.0, 42.0)).rgb, 0.0);
             plate = 1.0; glass = 0.0; reveal = 0.0;
           }
         }
@@ -327,8 +326,8 @@ export function cityMaterial() {
           totalEmissiveRadiance += look.rgb * plate * night * 0.85; // names are lit at night
           if (sheet == 8.0 || sheet == 9.0 || sheet == 11.0) { // and shine on the wall around them
             vec4 sign_ = plateOf(sheet);
-            vec2 in_ = fract(vSurface.xy), off_ = max(max(sign_.xy - in_, in_ - sign_.zw), 0.0) * vec2(4.4, 4.1), shop = shopOf(sheet, floor((vSurface.z - sheet) * 100.0), floor(vSurface.x));
-            vec3 tone = textureLod(shopSigns, vec2((shop.y + 0.5) / 4.0, (15.5 - shop.x) / 16.0), 6.0).rgb;
+            vec2 in_ = fract(vSurface.xy), off_ = max(max(sign_.xy - in_, in_ - sign_.zw), 0.0) * vec2(4.4, 4.1);
+            vec3 tone = textureLod(shopSigns, signAt(shopOf(sheet, vSurface.z), vec2(0.5)), 5.0).rgb;
             totalEmissiveRadiance += diffuseColor.rgb * (tone * 1.6 + 0.1) * exp(-length(off_) * 2.6) * night * 0.75 * (1.0 - plate) * (1.0 - glass);
           }
           // Light of the street lamps, strongest near the ground.

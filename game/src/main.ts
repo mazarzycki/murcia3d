@@ -21,6 +21,7 @@ import { Copies, tinted } from './shapes'
 import { Signals } from './signals'
 import { Clutter } from './clutter'
 import { Ultra } from './ultra'
+import { assignShops, LIVELY } from './shopList'
 import { loadHorizon } from './horizon'
 import { addPlaza, PLAZA, Plaza, wallOff } from './plaza'
 import { Beacons, furniture } from './street'
@@ -67,6 +68,7 @@ async function start() {
   const [city, land] = await Promise.all([loadCity(), loadHorizon(), loadMaterials()]), horizon = city.sample ? null : land
   const hasGround = addStadium(city), hasArena = addArena(city), hasPlaza = addPlaza(city), world = new Collision(city)
   if (hasPlaza) wallOff(city, world)
+  assignShops([...city.buildings, ...city.outer.buildings], city.places.filter(p => LIVELY.includes(p.n)))
   const view = $<HTMLCanvasElement>('view')
   const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' })
   const scene = new THREE.Scene()

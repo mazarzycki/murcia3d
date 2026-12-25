@@ -10,7 +10,7 @@ import { Pedestrians } from '../src/pedestrians'
 import { addArena, toArena, fromArena, arenaHeading, door as arenaDoor, lettered } from '../src/arena'
 import { FIELD, GUESTS, League } from '../src/league'
 import { Clutter } from '../src/clutter'
-import { shopKind } from '../src/shops'
+import { assignShops, kindOf, KINDS, LIVELY, NAMES, SHOPS, unitsOf } from '../src/shopList'
 import { parkingBays } from '../src/lots'
 import { buildChunk, partition } from '../src/chunk'
 import { Match } from '../src/match'
@@ -452,7 +452,9 @@ test('the red seats of Tribuna Lateral spell the name of the club, in the middle
   expect(row(2).slice(first, first + 6)).toMatch(/^#+\.+#/) // and has two legs at the bottom
 })
 test('things in the streets leave room to walk and drive, and fly when a car hits them', () => {
-  const { c, w, net } = life(), walks = new Sidewalks(net, w), door = c.spawn, clutter = new Clutter(null, c, w, net, walks, [], [[door[0], door[1], 4]]), all = [...clutter.cells.values()].flat()
+  const { c, w, net } = life(), walks = new Sidewalks(net, w), door = c.spawn
+  assignShops(c.buildings, c.places.filter(p => LIVELY.includes(p.n)))
+  const clutter = new Clutter(null, c, w, net, walks, [], [[door[0], door[1], 4]]), all = [...clutter.cells.values()].flat()
   expect(all.length).toBeGreaterThan(c.sample ? 40 : 15000)
   const wrong = all.filter(o => (o.kind !== 'chair' && net.onRoad(o.x, o.z, 0)) || Math.hypot(o.x - door[0], o.z - door[1]) < 4)
   expect(wrong.map(o => [o.kind, o.x, o.z])).toEqual([])
@@ -475,9 +477,32 @@ test('things in the streets leave room to walk and drive, and fly when a car hit
   const other = all.find(o => o.kind === 'tree' && !o.fly && w.isFree(o.x + 0.8, o.z, 0.35) && w.isFree(o.x + 0.3, o.z, 0.35))
   if (other) { const me = { x: other.x + 0.1, z: other.z }; for (let i = 0; i < 5; i++) clutter.step(1 / 60, me, null); expect(Math.hypot(me.x - other.x, me.z - other.z)).toBeGreaterThan(0.55) }
 }, 60000)
-test('every shop has one name and one display, on the wall and in the street', () => {
-  for (let code = 0; code < 44; code++) for (let unit = 0; unit < 12; unit++) { const k = shopKind(false, code, unit); expect(k >= 0 && k < 16).toBe(true); expect([0, 10, 11]).toContain(shopKind(true, code, unit)) }
-})
+test('every shop has its own name, and equal shops are not next to each other', () => {
+  expect(new Set(SHOPS.flatMap(q => q[2])).size).toBe(KINDS * NAMES)
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City, at: [number, number, number][] = [], t0 = performance.now()
+  assignShops(c.buildings, c.places.filter(p => LIVELY.includes(p.n)))
+  const took = performance.now() - t0
+  for (const b of c.buildings) {
+    let e = 0
+    for (const q of b.r) for (let i = 0; i < q.length; i += 2) {
+      const edge = e++, j = (i + 2) % q.length, len = Math.hypot(q[j] - q[i], q[j + 1] - q[i + 1]), ids = b.shops?.[edge] ?? []
+      expect(ids.length).toBe(unitsOf(b, i, b.e[edge], len))
+      ids.forEach((id, k) => { expect(kindOf(id)).toBeLessThan(KINDS); at.push([q[i] + ((q[j] - q[i]) * (k + 0.5)) / ids.length, q[i + 1] + ((q[j + 1] - q[i + 1]) * (k + 0.5)) / ids.length, id]) })
+    }
+  }
+  let close = 0, name = 0, kind = 0
+  for (let i = 0; i < at.length; i++) for (let k = i + 1; k < at.length; k++) {
+    const dx = Math.abs(at[i][0] - at[k][0]), dz = Math.abs(at[i][1] - at[k][1])
+    if (dx > 120 || dz > 120) continue
+    const d = Math.hypot(dx, dz), c = kindOf(at[i][2])
+    if (d < 120 && at[i][2] === at[k][2]) { name++; if (d < 40) close++ }
+    if (d < 20 && c === kindOf(at[k][2]) && ![11, 16, 17].includes(c)) kind++ // bars may stand side by side
+  }
+  console.log(Math.round(took), 'ms, shops', at.length, 'same name within 40 m', close, 'within 120 m', name, 'same kind within 20 m', kind)
+  expect(close).toBeLessThanOrEqual(at.length * 0.001)
+  expect(name).toBeLessThanOrEqual(at.length * 0.1)
+  expect(kind).toBeLessThanOrEqual(at.length * 0.01)
+}, 60000)
 test('a match goes on at the same score and minute after the page was closed', () => {
   const make = () => new League(GUESTS[0], seeded(3), fromArena, arenaHeading), l = make()
   expect(l.remember(1)).toEqual({ place: 1, score: [0, 0], second: false, time: 0 }) // before kick-off

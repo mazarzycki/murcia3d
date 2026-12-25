@@ -3,7 +3,7 @@ import { seeded, type City } from './city'
 import type { Collision, Vec } from './collision'
 import type { Navigation } from './navigation'
 import { box, Copies, join, tinted } from './shapes'
-import { FRONTS, shopKind } from './shops'
+import { FRONTS, hasTables, kindOf } from './shopList'
 import type { Sidewalks } from './sidewalks'
 import type { Vehicle } from './vehicle'
 
@@ -166,15 +166,16 @@ export class Clutter {
       if (b.s < 0) continue
       let e = 0
       for (const q of b.r) for (let i = 0; i < q.length; i += 2) {
-        const kind = b.e[e++], j = (i + 2) % q.length, len = Math.hypot(q[j] - q[i], q[j + 1] - q[i + 1])
+        const ids = b.shops?.[e], kind = b.e[e++], j = (i + 2) % q.length, len = Math.hypot(q[j] - q[i], q[j + 1] - q[i + 1])
         if (kind !== -1 || len < 2) continue
-        const front = FRONTS[(b.s + i) % FRONTS.length], units = Math.max(1, Math.round(len / 4.4)), dx = (q[j] - q[i]) / len, dz = (q[j + 1] - q[i + 1]) / len, nx = -dz, nz = dx, out = Math.atan2(nx, nz), code = (b.s * 7 + i * 5) % 44
+        const front = FRONTS[(b.s + i) % FRONTS.length], units = Math.max(1, Math.round(len / 4.4)), dx = (q[j] - q[i]) / len, dz = (q[j + 1] - q[i + 1]) / len, nx = -dz, nz = dx, out = Math.atan2(nx, nz)
         const spot = (along: number, o: number): [number, number] => [q[i] + dx * along + nx * o, q[i + 1] + dz * along + nz * o]
         for (let k = 0; k < units; k++) {
           const wide = len / units, mid = (k + 0.5) * wide
           if (front === 10 || front === 12) { if (front === 10 && r() < 0.16) { const [x, z] = spot(mid - wide * 0.28, 0.42); if (fits(x, z, 0.32, 0.55)) put('tree', x, z, r() * 6, pick(POTS)) } continue } // front doors and garages
-          const shop = shopKind(front === 11, code, k)
-          if (shop === 11 || (shop === 10 && front === 11)) {
+          if (!ids) continue
+          const shop = kindOf(ids[k])
+          if (hasTables(shop, front)) {
             const c = PARASOLS[(b.s + k) % 5], seat = CHAIRS[(b.s >> 2) % 4]
             for (const row of [1.55, 3.9]) for (const s of wide > 3.6 ? [-1, 1] : [0]) {
               const [x, z] = spot(mid + s * wide * 0.25, row)
