@@ -1509,7 +1509,7 @@ async function start() {
       sun.position.copy(sun.target.position).addScaledVector(SUN, 230)
     }
     const reach = QUALITY[quality].detail
-    for (const n of scenery.near) n.mesh.visible = Math.abs(n.x - at.x) < reach + 50 && Math.abs(n.z - at.z) < reach + 50
+    for (const n of scenery.near) { const far = (n.r || reach) + 50; n.mesh.visible = Math.abs(n.x - at.x) < far && Math.abs(n.z - at.z) < far }
     fleet.draw(motorway.cars.length ? [...cars, ...motorway.cars] : cars, eye, dt, c => police.has(c) && !!police.stars)
     bikes.draw(cars, eye, dt)
     signals.draw(scene, eye)

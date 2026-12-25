@@ -3,6 +3,7 @@ import { groupRings, type City, type Ring } from './city'
 import { Batch, buildChunk, partition, TILE, type Arrays, type Chunk, type ChunkData, type Many } from './chunk'
 import { WATER_Y } from './collision'
 import { buildLandmarks } from './landmarks'
+import { buildNames, railMaterial } from './granvia'
 import { box, join, tinted } from './shapes'
 import { ROOFTOPS } from './roofs'
 import { cityMaterial, dark, L, spillLight } from './textures'
@@ -18,8 +19,8 @@ interface Loaded { group: THREE.Group; near: Scenery['near']; own: THREE.BufferG
 export class Scenery {
   readonly group = new THREE.Group()
   readonly water: THREE.MeshStandardMaterial
-  /** Balconies and awnings are only shown close by. */
-  near: { x: number; z: number; mesh: THREE.InstancedMesh }[] = []
+  /** Balconies and awnings are only shown close by, or within r metres if that is given. */
+  near: { x: number; z: number; mesh: THREE.Mesh; r?: number }[] = []
   private parts: Map<string, ChunkData>
   private loaded = new Map<string, Loaded>()
   private asked = new Set<string>()
@@ -29,13 +30,14 @@ export class Scenery {
   private soft = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })
   private spill = spillLight()
   private wear = wearMaterial()
+  private railing = railMaterial()
   private solid = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
   private shapes = { balcony: balconyShape(), awning: awningShape(), tops: ROOFTOPS.map(f => f()) }
 
   constructor(city: City, bays: number[], reflections: THREE.Texture) {
     this.parts = partition(city, bays)
     this.water = new THREE.MeshStandardMaterial({ color: '#3f8078', roughness: 0.12, metalness: 0.1, envMap: reflections, envMapIntensity: 0.8 })
-    this.group.add(...banks(city, this.mat), ...buildTrees(city), ...buildLandmarks(city))
+    this.group.add(...banks(city, this.mat), ...buildTrees(city), ...buildLandmarks(city), buildNames(city.buildings))
     try {
       this.worker = new Worker(new URL('./chunk.worker.ts', import.meta.url), { type: 'module' })
       this.worker.onmessage = e => { this.arrived.push(e.data as Chunk) }
@@ -81,6 +83,8 @@ export class Scenery {
     body(c.body, this.mat, true)
     body(c.water, this.water, false)
     body(c.lines, this.mat, false)
+    body(c.rails, this.railing, false)
+    for (const l of c.fine) { const o = mesh(l.a, this.mat, true); o.visible = false; own.push(o.geometry); group.add(o); near.push({ x: l.x, z: l.z, mesh: o, r: l.r }) }
     if (c.shade) {
       const g = new THREE.BufferGeometry()
       g.setAttribute('position', new THREE.BufferAttribute(c.shade.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(c.shade.col, 4))

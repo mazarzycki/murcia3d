@@ -1,4 +1,5 @@
 import { seeded, type Building } from './city'
+import { lookOf } from './granvia'
 
 export type Shop = [plate: string, letters: string, names: string[]]
 /** Kinds of shops with their colours and invented names. The order is also the order of the displays in shops.ts. */
@@ -36,6 +37,9 @@ export const KINDS = SHOPS.length, NAMES = 12
 const CAFE = 11, TAPAS = 16, RESTAURANT = 17, PIZZA = 18
 /** Ground floors in turn: awning, glass, front door, café, glass, garage, awning, front door. The numbers are layers of the wall textures. */
 export const FRONTS = [8, 9, 10, 11, 9, 12, 8, 10]
+/** On Gran Vía there are shops all along, mostly with large windows. */
+const MAIN = [9, 9, 8, 9, 11, 9]
+export const frontOf = (b: Pick<Building, 's' | 'r'>, i: number) => (lookOf(b) ? MAIN[(b.s + i) % MAIN.length] : FRONTS[(b.s + i) % FRONTS.length])
 export const kindOf = (id: number) => Math.floor(id / NAMES)
 export const nameOf = (id: number) => SHOPS[kindOf(id)][2][id % NAMES]
 /** Places with tables outside. Ice cream and cakes only where the wall is made for a café. */
@@ -44,7 +48,8 @@ export const hasTables = (kind: number, front: number) => kind === CAFE || kind 
 export const unitsOf = (b: Building, i: number, open: number, len: number) => {
   if (open !== -1 || (b.s < 0 && b.s !== -3)) return 0
   if (b.s === -3) return len > 6 ? Math.max(1, Math.round(len / 5)) : 0
-  const front = FRONTS[(b.s + i) % FRONTS.length]
+  if (lookOf(b)?.temple) return 0
+  const front = frontOf(b, i)
   return len < 2 || front === 10 || front === 12 ? 0 : Math.max(1, Math.round(len / 4.4))
 }
 
@@ -70,7 +75,7 @@ export function assignShops(buildings: Building[], lively: { x: number; z: numbe
     for (const q of b.r) for (let i = 0; i < q.length; i += 2) {
       const edge = e++, j = (i + 2) % q.length, len = Math.hypot(q[j] - q[i], q[j + 1] - q[i + 1]), units = unitsOf(b, i, b.e[edge], len)
       if (!units) continue
-      const front = b.s === -3 ? 9 : FRONTS[(b.s + i) % FRONTS.length], choice = b.s === -3 ? HALLS : front === 11 ? TERRACE : STREET, ids: number[] = []
+      const front = b.s === -3 ? 9 : frontOf(b, i), choice = b.s === -3 ? HALLS : front === 11 ? TERRACE : STREET, ids: number[] = []
       for (let k = 0; k < units; k++) {
         const x = q[i] + ((q[j] - q[i]) * (k + 0.5)) / units, z = q[i + 1] + ((q[j + 1] - q[i + 1]) * (k + 0.5)) / units, busy = lively.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < 85 * 85)
         byKind.fill(FAR); byName.fill(FAR) // squares of the distances

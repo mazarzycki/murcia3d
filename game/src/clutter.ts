@@ -4,7 +4,7 @@ import { seeded, type City } from './city'
 import type { Collision, Vec } from './collision'
 import type { Navigation } from './navigation'
 import { box, Copies, join, tinted } from './shapes'
-import { FRONTS, hasTables, kindOf } from './shopList'
+import { frontOf, hasTables, kindOf } from './shopList'
 import type { Sidewalks } from './sidewalks'
 import type { Vehicle } from './vehicle'
 
@@ -169,7 +169,7 @@ export class Clutter {
       for (const q of b.r) for (let i = 0; i < q.length; i += 2) {
         const ids = b.shops?.[e], kind = b.e[e++], j = (i + 2) % q.length, len = Math.hypot(q[j] - q[i], q[j + 1] - q[i + 1])
         if (kind !== -1 || len < 2) continue
-        const front = FRONTS[(b.s + i) % FRONTS.length], units = Math.max(1, Math.round(len / 4.4)), dx = (q[j] - q[i]) / len, dz = (q[j + 1] - q[i + 1]) / len, nx = -dz, nz = dx, out = Math.atan2(nx, nz)
+        const front = frontOf(b, i), units = Math.max(1, Math.round(len / 4.4)), dx = (q[j] - q[i]) / len, dz = (q[j + 1] - q[i + 1]) / len, nx = -dz, nz = dx, out = Math.atan2(nx, nz)
         const spot = (along: number, o: number): [number, number] => [q[i] + dx * along + nx * o, q[i + 1] + dz * along + nz * o]
         for (let k = 0; k < units; k++) {
           const wide = len / units, mid = (k + 0.5) * wide
