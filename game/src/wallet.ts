@@ -7,7 +7,9 @@ export interface Season { won: number; drawn: number; lost: number; goals: numbe
 export interface OwnCar { kind: number; colour: number; tune: Tune; damage: number }
 /** Everything that lasts between games, apart from where you stand. */
 export interface Progress { v: 1; money: number; cars: OwnCar[]; cards: string[]; dishes: string[]; rides: number; best: number; done: boolean; deliveries: number; races: Record<string, number>; story: number; penalties: number; rooms: string[]; home: boolean; look: Partial<Look>; season: Season }
-const fresh = (): Progress => ({ v: 1, money: 20, cars: [], cards: [], dishes: [], rides: 0, best: 0, done: false, deliveries: 0, races: {}, story: 0, penalties: 0, rooms: [], home: false, look: {}, season: { won: 0, drawn: 0, lost: 0, goals: 0, against: 0 } })
+/** Euros on the first day. */
+export const FIRST_MONEY = 20
+const fresh = (): Progress => ({ v: 1, money: FIRST_MONEY, cars: [], cards: [], dishes: [], rides: 0, best: 0, done: false, deliveries: 0, races: {}, story: 0, penalties: 0, rooms: [], home: false, look: {}, season: { won: 0, drawn: 0, lost: 0, goals: 0, against: 0 } })
 
 export class Wallet {
   p: Progress = fresh()
@@ -17,6 +19,8 @@ export class Wallet {
       if (s?.v === 1 && Number.isFinite(s.money)) this.p = { ...fresh(), ...s }
     } catch { /* start with a new wallet */ }
   }
+  /** Everything back to the first day. */
+  erase() { this.p = fresh(); this.save() }
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.p)) } catch { /* play without saving */ } }
   earn(n: number) { this.p.money = Math.max(0, Math.round((this.p.money + n) * 100) / 100); this.save() }
   pay(n: number) {

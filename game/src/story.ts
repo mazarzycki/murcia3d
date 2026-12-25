@@ -76,13 +76,13 @@ export const MISSIONS: Mission[] = [
     outro: [['Toñín', '“Just in time! I have opened this gate for forty years, and nobody ever brought me paparajotes.”'], ['Toñín', '“Go in and watch the match. When it is over the pitch is free, so try to beat our keeper from the penalty spot!”']] },
 ]
 const LOOKS: Record<string, Look> = {
-  Lola: { shirt: 0xc8372d, trousers: 0x24262b, skin: 0xe0ac84, hair: 0x1d1512, long: true, size: 0.96 },
-  Paco: { shirt: 0x3f7a5a, trousers: 0x5b5f66, skin: 0xc98d64, hair: 0x8d8a86, long: false, size: 1 },
-  Carmen: { shirt: 0xe2a63b, trousers: 0x2f4a66, skin: 0xe0ac84, hair: 0x8d8a86, long: true, size: 0.94 },
+  Lola: { shirt: 0xc8372d, trousers: 0x24262b, skin: 0xe0ac84, hair: 0x1d1512, long: true, size: 0.96, woman: true },
+  Paco: { shirt: 0x3f7a5a, trousers: 0x5b5f66, skin: 0xc98d64, hair: 0x8d8a86, long: false, size: 1, beard: true },
+  Carmen: { shirt: 0xe2a63b, trousers: 0x2f4a66, skin: 0xe0ac84, hair: 0x8d8a86, long: true, size: 0.94, woman: true, style: 'bun' },
   Anselmo: { shirt: 0x2f5d8a, trousers: 0x24262b, skin: 0xf0c8a4, hair: 0xb8b5b0, long: false, size: 0.97 },
-  Fina: { shirt: 0x7a4f79, trousers: 0x24262b, skin: 0xf0c8a4, hair: 0xb8b5b0, long: true, size: 0.92 },
+  Fina: { shirt: 0x7a4f79, trousers: 0x24262b, skin: 0xf0c8a4, hair: 0xb8b5b0, long: true, size: 0.92, woman: true, style: 'curls' },
   Ginés: { shirt: 0xf3efe4, trousers: 0x8a7458, skin: 0xc98d64, hair: 0x3a2618, long: false, size: 1.04 },
-  Gaspar: { shirt: 0x2b2d33, trousers: 0x2b2d33, skin: 0xe0ac84, hair: 0x1d1512, long: false, size: 1.06 },
+  Gaspar: { shirt: 0x2b2d33, trousers: 0x2b2d33, skin: 0xe0ac84, hair: 0x1d1512, long: false, size: 1.06, beard: true },
   Toñín: { shirt: 0xa3242b, trousers: 0x2b2d33, skin: 0xd9a077, hair: 0xb8b5b0, long: false, size: 0.98 },
   Judge: { shirt: 0x1f2f5a, trousers: 0x24262b, skin: 0xe0ac84, hair: 0x8d8a86, long: false, size: 1 },
 }

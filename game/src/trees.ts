@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { seeded, type City } from './city'
+import { blow, WIND_CODE } from './wind'
 
 /** One picture for everything that grows: a twig full of leaves, a palm frond and plain bark. */
 function foliage() {
@@ -133,8 +134,19 @@ function bush() {
 export function buildTrees(city: City): THREE.InstancedMesh[] {
   const kinds = [orange(), palm(), plane(), cypress(), bush()], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
   const mat = new THREE.MeshLambertMaterial({ map: foliage(), vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.38, alphaToCoverage: true }), rnd = seeded(7)
-  // Leaves are lit the same from both sides.
-  mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);') }
+  // Leaves are lit the same from both sides, and move in the wind: tall trees bend a little, every twig trembles on its own.
+  mat.onBeforeCompile = s => {
+    blow(s)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${WIND_CODE}`).replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+      { vec2 spot = instanceMatrix[3].xz, push = gust(spot);
+        float leaf = step(0.1, uv.y), wide = length(position.xz), t = windTime + spot.x * 0.37 + spot.y * 0.53;
+        vec3 bend = vec3(push.x, 0.0, push.y) * position.y * position.y * 0.0021;
+        transformed += (vec4(bend, 0.0) * instanceMatrix).xyz / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz);
+        transformed += leaf * windForce * (0.4 + length(push)) * (0.012 + 0.02 * wide) * vec3(sin(t * 2.9 + position.y * 3.7 + position.x * 2.3), 1.3 * sin(t * 2.3 + position.x * 2.9 + position.z * 3.1), sin(t * 3.3 + position.y * 2.9 - position.z * 2.1)); }
+      #endif`)
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
+  }
   const spin = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)
   const all = [...city.trees, ...city.outer.trees, ...city.groves, ...(city.palms ?? [])], palms = all.length - (city.palms?.length ?? 0), groves = palms - city.groves.length
   for (let i = 0; i < all.length; i += 2) {

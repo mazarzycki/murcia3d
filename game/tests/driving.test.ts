@@ -10,6 +10,8 @@ import { Pedestrians } from '../src/pedestrians'
 import { addArena, toArena, fromArena, arenaHeading, door as arenaDoor, lettered } from '../src/arena'
 import { FIELD, GUESTS, League } from '../src/league'
 import { Clutter } from '../src/clutter'
+import { Grass } from '../src/grass'
+import { asMan, randomLook, STYLES } from '../src/people'
 import { assignShops, kindOf, KINDS, LIVELY, NAMES, SHOPS, unitsOf } from '../src/shopList'
 import { parkingBays } from '../src/lots'
 import { buildChunk, partition } from '../src/chunk'
@@ -608,4 +610,33 @@ test('random driving never enters a building in the built city', () => {
     v.step(1 / 60, { throttle: i % 400 < 330 ? 1 : -1, steer: Math.sin(i / 47) + Math.sin(i / 170), handbrake: i % 900 > 860 }, w)
     if (i % 20 === 0) for (const b of c.buildings) if (inside(b.r[0])) expect(b.r.slice(1).some(inside)).toBe(true)
   }
+})
+test('grass grows in parks and fields only, and never on a football pitch', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  addStadium(c)
+  const g = new Grass(null, c), lawn = c.surfaces.find(s => s.k === 'park' && !s.mown)!, inside = (rings: number[][], x: number, z: number) => rings.reduce((n, q) => { for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if (q[i + 1] > z !== q[j + 1] > z && x < ((q[j] - q[i]) * (z - q[i + 1])) / (q[j + 1] - q[i + 1]) + q[i]) n = !n; return n }, false)
+  const [x, z] = lawn.r[0]
+  g.draw({ x, z }, { x, z }, 0.5)
+  expect(g.count).toBe(0) // nothing on Low
+  g.quality('high')
+  g.draw({ x, z }, { x, z }, 0.5)
+  expect(g.count).toBeGreaterThan(20)
+  expect(g.count).toBeLessThanOrEqual(10000)
+  const at = g.mesh.geometry.getAttribute('place').array, green = c.surfaces.filter(s => (s.k === 'park' || s.k === 'field') && !s.mown)
+  for (let i = 0; i < g.count; i += 7) expect(green.some(s => inside(s.r, at[i * 4], at[i * 4 + 1]))).toBe(true)
+  for (const s of c.surfaces.filter(q => q.mown)) { const xs = s.r[0].filter((_, i) => i % 2 === 0), zs = s.r[0].filter((_, i) => i % 2); expect(g.on((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2)).toBe(0) }
+})
+test('people have a figure, a hairstyle and never a beard that does not fit', () => {
+  const r = seeded(9), all = Array.from({ length: 600 }, () => randomLook(r)), women = all.filter(l => l.woman)
+  expect(women.length).toBeGreaterThan(200)
+  expect(women.length).toBeLessThan(400)
+  expect(women.some(l => l.beard)).toBe(false)
+  expect(all.every(l => STYLES.includes(l.style!))).toBe(true)
+  for (const l of all.slice(0, 50).map(asMan)) expect([l.woman, l.style === 'short' || l.style === 'curls']).toEqual([false, true])
+})
+test('a new game begins with an empty wallet and without a character', () => {
+  const w = new Wallet('test')
+  Object.assign(w.p, { money: 900, story: 4, cards: ['Cathedral'], look: { skin: 1 } })
+  w.erase()
+  expect([w.p.money, w.p.story, w.p.cards, w.p.look, w.p.cars]).toEqual([20, 0, [], {}, []])
 })

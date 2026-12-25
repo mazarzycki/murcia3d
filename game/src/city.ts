@@ -14,7 +14,7 @@ export interface City {
   tram: number[][]
   spawn: [number, number, number] // x, z, heading
   buildings: Building[]
-  surfaces: { k: 'road' | 'path' | 'park' | 'pave' | 'water' | 'lot' | 'tram' | 'field' | 'slab' | 'pool'; r: Ring[] }[]
+  surfaces: { k: 'road' | 'path' | 'park' | 'pave' | 'water' | 'lot' | 'tram' | 'field' | 'slab' | 'pool'; r: Ring[]; /** A football pitch. */ mown?: true }[]
   river: Ring[] // whole river, also below bridges
   deck: Ring[]
   rails: number[][]
