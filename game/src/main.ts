@@ -204,7 +204,7 @@ async function start() {
   if (wallet.p.rides || wallet.p.cards.length) $('note').textContent = tr(`You have ${euro(wallet.p.money)} and ${wallet.p.cards.length} of ${postcards.length} postcards.`)
 
   if (TEST) {
-    $('note').textContent = tr('Test version: drive or take the tram to Nueva Condomina and watch Real Murcia. Your normal game stays as it is.')
+    $('note').textContent = tr('Test version: new things are tried here first. Your normal game stays as it is.')
     document.head.append(Object.assign(document.createElement('meta'), { name: 'robots', content: 'noindex' }))
   }
 

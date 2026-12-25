@@ -2,13 +2,13 @@
 
 **Goal now:** a web app that anyone can open from a link
 **Later:** offline install on Android
-**Updated:** 24 December 2026
+**Updated:** 25 December 2026
 
 ## 1. Status
 
 | Part | State |
 |---|---|
-| Real centre of Murcia, online | Live at https://mazarzycki.github.io/murcia3d/ |
+| Real Murcia from the old centre to Nueva Condomina, online | Live at https://mazarzycki.github.io/murcia3d/ |
 | Building shapes and heights | From the Catastro. Church heights are estimates |
 | Walking, driving, parked cars | Built |
 | Solid trees, falling into the river, swimming, sinking cars | Built |
@@ -30,11 +30,12 @@
 | Main page with city flight, settings, help and About | Built |
 | Day and night, lit windows, street lamps, headlights | Built |
 | English and Spanish | Built |
-| Murcia album: 14 postcards with facts, 5 dishes | Built |
+| Murcia album: 17 postcards with facts, 5 dishes | Built |
 | Puente Viejo, Puente Nuevo, Teatro Romea, bus stops, taxi ranks, Christmas lights | Built, simplified |
 | Graphics setting: high or low | Built, in the menu |
 | Sound: engine, traffic, steps, crashes, horn, river, birds, Cathedral bells | Built, made in code without audio files |
-| Frame rate on a real phone | Not measured |
+| Tram, Nueva Condomina with league matches, Plaza Circular, your own flat | Built |
+| Frame rate on a real phone | 73 to 109 per second on a Galaxy S25 Ultra. Older phones not measured |
 
 ## 2. What changed from the first plan
 
@@ -68,8 +69,8 @@ Everything up to GitHub Pages runs inside one GitHub Actions workflow. There is 
 
 | From | To | Through | When |
 |---|---|---|---|
-| Workflow | OpenStreetMap | HTTPS, Overpass query | First run or manual refresh, then saved in the `map-data` branch |
-| Workflow | Catastro | HTTP, WFS request in four parts | First run or manual refresh |
+| Workflow | OpenStreetMap | HTTPS, Overpass query | By hand with `fetch_wide.py`, saved in the branch `map-wide` |
+| Workflow | Catastro | HTTP, WFS request in four parts | By hand with `fetch_heights.py`, saved in the branch `map-wide` |
 | Map builder | Game | `game/public/world/city.json` | Every publish |
 | Player | GitHub Pages | HTTPS | Opening the game |
 | Game | Browser storage | `localStorage` | Every 15 seconds and on pause |
@@ -166,7 +167,7 @@ Rules of the game live in `taxi.ts`, `delivery.ts`, `races.ts`, `story.ts`, `pol
 | Camera | `main.ts` | No |
 | City | Read once from `city.json` | Browser cache |
 | Destination and route | `goal`, `route` in `main.ts` | No |
-| Map downloads | `map-data` branch | Yes |
+| Map downloads | `map-wide` branch | Yes |
 
 Saves belong to one browser. The game starts at the normal spawn point if a new map puts the saved position inside a wall.
 
@@ -212,12 +213,12 @@ Saves belong to one browser. The game starts at the normal spawn point if a new 
 This is not legal advice.
 
 
-## The way north (test version)
+## The way north
 
 - The playable area is a polygon (`mapbuilder/area.json`), no longer a rectangle. `city.json` has format 6 with `area`, `cut`, `motorway`, `tram`, `groves`.
 - Map data comes from the branch `map-wide`: `osm.json.gz` (OpenStreetMap) and `heights.json.gz` (outlines and floors from the Catastro). `mapbuilder/fetch_wide.py` and `fetch_heights.py` made them, through the workflow in the branch `map-area-north`.
-- The branch `north` is published at `/next/` by the workflow in `main`. It keeps its own saved game (`murcia-next`) and is not counted.
-- Before `north` is merged into `main`, the step "Get saved map data" in `deploy.yml` has to read `map-wide` instead of `map-data`.
+- New things are tried first in the branch `north`, published at `/next/` by the workflow in `main`. It keeps its own saved game (`murcia-next`) and is not counted.
+- On 25 December 2026 all of it moved into the normal game. The version before is commit `75ebb84`; the branch `map-data` holds its map.
 - `plaza.ts` builds Plaza Circular. The basin (25 m wide) comes from the map; the place of the red letters, the low wall and the trees was measured in the official aerial photograph (PNOA, IGN); the shapes follow two photographs. `addPlaza` replaces the guessed trees and paving of the square, `wallOff` adds the collisions, `Plaza` draws. All streams of the fountain are one mesh: a vertex shader moves thin ribbons along the path of the drops.
 - Leaving a match: the button is far away from Cheer and Zoom and asks first. The phone's Back button pauses the game (one extra history entry), and leaves the page only from the menu. While you watch, the seat, score and minute are part of the saved game, so a closed page brings you back to your seat.
 - `bath.ts` builds the bathroom of the flat behind the wall with the wardrobe: shower (a few seconds behind the curtain, then you run faster for a while), washbasin (hair), toilet. Its mirror is a `Reflector`: it draws the room a second time, only while you are near it and not on Low graphics.

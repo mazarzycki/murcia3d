@@ -4,14 +4,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      refresh_map:
-        description: Download fresh map data
-        type: boolean
-        default: false
 
 permissions:
-  contents: write # saves the map download to the map-data branch
+  contents: read
   pages: write
   id-token: write
 
@@ -41,22 +36,14 @@ jobs:
       - run: npm test
         working-directory: game
 
-      # The download is kept in the map-data branch, so builds do not depend on the map servers.
+      # The map is kept in the branch map-wide, so builds do not depend on the map servers. See the README for newer data.
       - name: Get saved map data
         run: |
-          mkdir -p data
-          if git fetch --depth 1 origin map-data; then git archive FETCH_HEAD raw | tar x -C data; fi
-          if python mapbuilder/build_city.py current; then echo "SAVED=yes" >> "$GITHUB_ENV"; fi
-      - name: Download map data
-        if: ${{ env.SAVED != 'yes' || inputs.refresh_map }}
-        run: |
-          python mapbuilder/build_city.py fetch
-          ls data/raw/catastro_8.gml || echo "::warning::Catastro was not available, building heights are estimated."
-          mkdir /tmp/map && cp -r data/raw /tmp/map/ && cd /tmp/map
-          printf '# Map data\n\nraw/osm.json: (c) OpenStreetMap contributors, ODbL.\nraw/catastro_*.gml: Direccion General del Catastro.\n' > README.md
-          git init -q -b map-data && git add -A
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Map data"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" map-data
+          mkdir -p data/raw
+          git fetch --depth 1 origin map-wide
+          git archive FETCH_HEAD osm.json.gz heights.json.gz | tar x -C data/raw
+          gunzip data/raw/osm.json.gz
+          python mapbuilder/build_city.py current
 
       - name: Build the real city
         run: python mapbuilder/build_city.py build
@@ -64,7 +51,7 @@ jobs:
         run: npm run build
         working-directory: game
 
-      # The branch north is a test version at /next/. If it fails, the normal game is published anyway.
+      # New things are tried first in the branch north, which is a test version at /next/. If it fails, the normal game is published anyway.
       - name: Build the test version
         continue-on-error: true
         run: |

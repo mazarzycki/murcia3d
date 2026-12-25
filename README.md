@@ -1,6 +1,6 @@
 # murcia3d
 
-A small open-world driving game set in the centre of Murcia. It runs in the browser on a phone or computer.
+A small open-world driving game set in the real Murcia, from the old centre up to the stadium Nueva Condomina. It runs in the browser on a phone or computer.
 
 A project by [NubeCode](https://www.nubecode.eu/), developed with [Claude](https://claude.com) by Anthropic.
 
@@ -10,9 +10,11 @@ A project by [NubeCode](https://www.nubecode.eu/), developed with [Claude](https
 2. In the repository, open **Settings > Pages** and set **Source** to **GitHub Actions**.
 3. Open **Actions**, choose **Build Murcia and publish**, then **Run workflow**.
 
-The workflow downloads the real map (once, then it is kept in the `map-data` branch), builds the city, runs the tests and publishes the game. The address appears in the finished run. If you pushed before step 2, that first run fails at the publishing step. Run it again.
+The workflow takes the real map from the branch `map-wide`, builds the city, runs the tests and publishes the game. The address appears in the finished run. If you pushed before step 2, that first run fails at the publishing step. Run it again.
 
-To download newer map data later, run the workflow with **Download fresh map data** ticked.
+For newer map data, run `fetch_wide.py` and `fetch_heights.py` in `mapbuilder` (about 20 minutes). Pack `osm.json` with gzip and push it with `heights.json.gz` to the branch `map-wide`.
+
+The branch `north` is published as a test version at `/next/`, with its own saved game.
 
 ## Run it on your computer
 
@@ -24,7 +26,8 @@ With the real map (Python 3.11 or newer):
 
 ```bash
 pip install -r mapbuilder/requirements.txt
-python mapbuilder/build_city.py fetch
+mkdir -p data/raw && git fetch origin map-wide
+git archive FETCH_HEAD osm.json.gz heights.json.gz | tar x -C data/raw && gunzip data/raw/osm.json.gz
 python mapbuilder/build_city.py build
 ```
 
@@ -35,7 +38,7 @@ python mapbuilder/build_city.py build
 | What | Where |
 |---|---|
 | How the car drives | `HANDLING` in `game/src/vehicle.ts` |
-| Map area | `SOUTH, WEST, NORTH, EAST` in `mapbuilder/build_city.py` |
+| Map area | `mapbuilder/area.json` |
 | Street widths | `ROADS` in `mapbuilder/build_city.py` |
 | Building colours | `game/src/cityMesh.ts` |
 | Windows, shops and ground | `game/src/textures.ts` |

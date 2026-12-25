@@ -34,9 +34,13 @@ export interface City {
 }
 
 export async function loadCity(): Promise<City> {
-  const res = await fetch('./world/city.json')
-  if (!res.ok) throw new Error(`City file missing (${res.status})`)
-  const city = (await res.json()) as City
+  const get = async (cache: RequestCache) => {
+    const res = await fetch('./world/city.json', { cache })
+    if (!res.ok) throw new Error(`City file missing (${res.status})`)
+    return (await res.json()) as City
+  }
+  let city = await get('default')
+  if (city.formatVersion !== 6) city = await get('reload') // the browser still had the map of an older version
   if (city.formatVersion !== 6) throw new Error('City file has an unknown format')
   return city
 }
