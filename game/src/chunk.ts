@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { City, Ring } from './city'
 import { WATER_Y } from './collision'
+import { drawHall, hallOf } from './condomina'
 import { drawFronts, heightOf, lookOf, SPLIT } from './granvia'
 import { hipRoof } from './roofs'
 import { frontOf } from './shopList'
@@ -166,6 +167,23 @@ export function buildChunk(o: ChunkData): Chunk {
       const u = ((seed + i + k) % 16) + 0.001, cx = ax + (bx - ax) * w * k, cz = az + (bz - az) * w * k, ex = cx + (bx - ax) * w, ez = cz + (bz - az) * w, near = [cx, cz, u, 0], far = [ex + nx * 3, ez + nz * 3, u + 0.998, 0.999]
       for (const [x, z, a, v] of [near, [ex, ez, u + 0.998, 0], far, near, far, [cx + nx * 3, cz + nz * 3, u, 0.999]]) { spill.push(x, 0.035, z); spilled.push(a, v, front + (id + 0.5) / 1000) }
     })
+    const hall = hallOf(b)
+    if (hall) { // the shopping centre and the large shops around it have their own shapes
+      let q = 0
+      for (const r of b.r) for (let i = 0; i < r.length; i += 2) {
+        const ids = b.shops?.[q++], j = (i + 2) % r.length
+        if (!ids) { if (hall === 'thader') t.wall(r[i], r[i + 1], r[j], r[j + 1], 0, 3.6, tint.set('#97a3ab'), L.plain, 1, 1, 0.85); continue }
+        wall.set('#e9e6df'); row(ids, r[i], r[i + 1], r[j], r[j + 1], hall === 'mall' ? 4.1 : 3.6, L.shopGlass, i, 0.85)
+        light(ids, r[i], r[i + 1], r[j], r[j + 1], i, L.shopGlass)
+      }
+      drawHall(hall, b, t, (x, z) => {
+        const key = `${Math.floor(x / NEAR)},${Math.floor(z / NEAR)}`
+        if (!fine.has(key)) fine.set(key, [new Batch(), new Batch()])
+        return fine.get(key)![0]
+      }, rails)
+      if (hall === 'thader') t.flat(b.r, b.h, tint.set('#8f9498'), L.roof)
+      continue
+    }
     const code = (l: number, i: number) => l + (((seed * 7 + i * 5) % 44) + 0.5) / 100 // so neighbours do not light the same windows
     for (const r of b.r) for (let i = 0; i < r.length; i += 2) {
       const ids = b.shops?.[e], kind = b.e[e++], j = (i + 2) % r.length, ax = r[i], az = r[i + 1], bx = r[j], bz = r[j + 1]
@@ -299,7 +317,7 @@ export function buildChunk(o: ChunkData): Chunk {
   for (const s of o.ground) {
     if (s.k === 'pool') continue // a fountain with its own model, only drawn on the map
     if (s.k === 'water') water.flat(s.r, WATER_Y, tint.set('#fff'), 0)
-    else t.flat(s.r, 0, tint.set(GROUND[s.k]), GROUND_LAYER[s.k])
+    else t.flat(s.r, 0, tint.set(GROUND[s.k]), GROUND_LAYER[s.k] + (s.k === 'field' ? 0.2 : 0))
   }
   const many = (p: Pile): Many[] => [...p].map(([key, l]) => { const [cx, cz] = key.split(',').map(Number); return { x: (cx + 0.5) * NEAR, z: (cz + 0.5) * NEAR, m: new Float32Array(l.m), c: l.c.length ? new Float32Array(l.c) : null } })
   return {

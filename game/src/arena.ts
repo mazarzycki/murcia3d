@@ -61,7 +61,7 @@ function lengths(posts: Post[], o: number) {
 }
 const outline = (o: number) => ring().flatMap(p => { const [x, z] = at(p, o), w = fromArena(x, z); return [w.x, w.z] })
 
-/** Grass with palm trees on both sides of the entrance. */
+/** Beds with palm trees and shrubs on both sides, beyond the paved square. */
 const LAWNS = [[-62, -10], [10, 62]]
 export interface Place { name: string; about: string; price: number; x: number; y: number; z: number; face: number }
 /** Swaps the plain outline of the map for the real shape, and marks the ground. Only for the real city. */
@@ -72,7 +72,7 @@ export function addArena(city: City) {
   b.h = HEIGHT
   b.e = Array(b.r[0].length / 2).fill(-1)
   city.palms = []
-  for (const [x0, x1] of LAWNS) for (let x = x0 + 5; x < x1 - 3; x += 8.5) for (const z of [-104, -113]) { const p = fromArena(x + (z < -110 ? 3 : 0), z); city.palms.push(p.x, p.z) }
+  for (const [x0, x1] of LAWNS) for (let x = x0 + 5; x < x1 - 3; x += 8.5) for (const z of [-137, -148]) { const p = fromArena(x + (z < -140 ? 3 : 0), z); city.palms.push(p.x, p.z) }
   return true
 }
 /** Where you buy a ticket and go in: the main entrance in the west. */
@@ -293,9 +293,9 @@ export class Arena {
 
     for (const [x0, x1] of LAWNS) {
       const w = x1 - x0
-      extra.push(box(w, 0.05, 17, (x0 + x1) / 2, 0.03, -108.5, '#6f8f4e'))
-      for (const z of [-100, -117]) extra.push(box(w + 0.5, 0.16, 0.25, (x0 + x1) / 2, 0.08, z, PALE))
-      for (const x of [x0, x1]) extra.push(box(0.25, 0.16, 17, x, 0.08, -108.5, PALE))
+      extra.push(box(w, 0.05, 17, (x0 + x1) / 2, 0.03, -142.5, '#8f8672'))
+      for (const z of [-134, -151]) extra.push(box(w + 0.5, 0.16, 0.25, (x0 + x1) / 2, 0.08, z, PALE))
+      for (const x of [x0, x1]) extra.push(box(0.25, 0.16, 17, x, 0.08, -142.5, PALE))
     }
     // ---- pitch side: goals, benches, tunnel, corner flags
     for (const e of [-1, 1]) {

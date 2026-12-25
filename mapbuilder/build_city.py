@@ -75,6 +75,10 @@ LANDMARKS = {
     27865525: {"k": "cathedral", "x": -52.5, "z": -11.0, "a": 17.0, "tower": [-6.0, -62.0]},
 }
 STADIUM = 446872876  # Nueva Condomina has its own model (game/src/arena.ts)
+OPEN_DECKS = {62492448, 62492958}  # car parks of the shopping centre, mapped as "multi-storey" but open to the sky
+ONE_HALL = {62466426: 10.4, 62467901: 9.0, 62474274: 9.0, 62468150: 9.0}  # halls that the registry cuts into many pieces, with their height in metres
+NOT_BUILT = box(-1700, 5870, -1580, 5990)  # a car park beside the motorway that the registry lists as buildings
+DRY = Polygon([(-2400, 5150), (-1150, 5150), (-1150, 7000), (-2400, 7000)])  # dry hills around the stadium: nobody grows oranges here
 START = (-98.0, 6.0, 83.0)  # Plaza del Cardenal Belluga: east, north, compass direction
 
 
@@ -368,6 +372,8 @@ def build(sample: bool = False) -> dict:
                 width = max(width, number(tags["lanes"], 1) * 3.1)
             width = min(max(number(tags.get("width"), width), 1.5), 24)
             line = LineString(pts)
+            if kind == "service" and not sample and DRY.contains(line.centroid):
+                width = max(width, 5.2)  # on the car parks two cars must be able to pass each other
             lines.append((line, width, cars))
             shape = line.buffer(width / 2, cap_style="round", join_style="round", quad_segs=3)
             (drive if cars else walk).append(shape)
@@ -404,7 +410,7 @@ def build(sample: bool = False) -> dict:
             urban.append(area)
         elif tags.get("landuse") in ("orchard", "farmland", "vineyard"):
             groves.append(area)
-        if "building" not in tags and tags.get("amenity") == "parking" and tags.get("parking", "surface") == "surface":
+        if "building" not in tags and tags.get("amenity") == "parking" and (tags.get("parking", "surface") == "surface" or el["id"] in OPEN_DECKS):
             lots.append(area)
             continue
         if "building" in tags:
@@ -445,6 +451,8 @@ def build(sample: bool = False) -> dict:
     if parts:
         for key, (shape, floors) in parts.items():
             if floors > 0:  # zero floors = courtyard or basement
+                if not sample and is_ground(shape, lots, osm_buildings):
+                    continue
                 owners.append(key.split("_part")[0])
                 footprints.append((shape, floors * 3.1 + 1))
     else:
@@ -452,6 +460,16 @@ def build(sample: bool = False) -> dict:
             owners.append(f"osm-{n}")
             floors = number(tags.get("building:levels"), 4)
             footprints.append((shape, number(tags.get("height"), floors * 3.1 + 1)))
+
+    halls = [] if sample else [(area, ONE_HALL[el["id"]]) for el in osm if el["type"] == "way" and el["id"] in ONE_HALL and (area := osm_area(el)) is not None]
+    for area, height in halls:
+        inside = [i for i, (shape, _) in enumerate(footprints) if shape.representative_point().within(area.buffer(4)) and shape.intersection(area).area > 0.4 * shape.area]
+        if inside:
+            whole = unary_union([footprints[i][0].buffer(0.4, join_style="mitre") for i in inside]).buffer(-0.4, join_style="mitre")
+            whole = unary_union([Polygon(p.exterior) for p in polygons(whole)])
+            owner = owners[inside[0]]
+            footprints = [f for i, f in enumerate(footprints) if i not in set(inside)] + [(whole, height)]
+            owners = [o for i, o in enumerate(owners) if i not in set(inside)] + [owner]
 
     # A street without a bridge tag that crosses the river is still a bridge.
     for line, width, cars in lines:
@@ -508,6 +526,8 @@ def build(sample: bool = False) -> dict:
             h = height
             if poly.area > 700 and height < 8 and c.y > DENSE:  # shops and warehouses: few floors, but high ones
                 style, h = -3, height * 1.5 + 1.5
+            if any(height == own and area.buffer(4).contains(c) for area, own in halls):
+                style, h = -3, height
             for i in tall_index.query(c, predicate="within"):
                 style = -1  # plain stone, no flats and shops
                 if height < 8:
@@ -532,7 +552,7 @@ def build(sample: bool = False) -> dict:
     if not sample:  # the huerta: open land away from houses and streets
         blocks = unary_union(urban).buffer(2).intersection(box(-9999, -9999, 9999, DENSE))
         town = unary_union([blocks, unary_union(solid).buffer(9), unary_union(drive).buffer(3.2), unary_union(walk).buffer(1),
-                            bed.buffer(3), unary_union(lots).buffer(4), cut.buffer(3), box(-9999, -9999, 9999, OLD_TOWN)] + ([arena.buffer(42)] if arena is not None else []))
+                            bed.buffer(3), unary_union(lots).buffer(4), cut.buffer(3), box(-9999, -9999, 9999, OLD_TOWN)] + ([arena.buffer(9), box(-1704, 6385, -1600, 6526)] if arena is not None else []))
         field = unary_union([p for p in polygons(pave.difference(town).buffer(-2).buffer(2)) if p.area > 500]).intersection(pave)
         pave = pave.difference(field)
 
@@ -570,7 +590,7 @@ def build(sample: bool = False) -> dict:
                 and not (path.contains(t) and any_near(lines, t)):
             tree_xy += [round(t.x, 1), round(-t.y, 1)]
 
-    outer = scenery(bounds, osm, all_water, river_lines, parks, lines, solid, sample, footprints if source == "catastro" and not sample else None, owners, cut, over, urban, bed)
+    outer = scenery(bounds, osm, all_water, river_lines, parks, lines, solid, sample, footprints if source == "catastro" and not sample else None, owners, cut, over, urban, bed, [] if sample else lots)
     city = {
         "formatVersion": 6, "name": "Sample city" if sample else "Murcia", "sample": sample,
         "buildingSource": source,
@@ -605,12 +625,26 @@ def lines_xz(lines, area) -> list[list[float]]:
             if isinstance(line, LineString) and line.length > 5]
 
 
+def is_ground(shape, lots, osm_buildings) -> bool:
+    """The land registry also lists car parks, their lanes and long strips of paving as buildings. The open map knows better."""
+    if shape.centroid.y < DENSE or shape.is_empty:
+        return False
+    if shape.within(NOT_BUILT):
+        return True
+    known = sum(shape.intersection(a).area for a, _ in osm_buildings if a.intersects(shape))
+    if known > 0.25 * shape.area:
+        return False
+    if sum(shape.intersection(a).area for a in lots if a.intersects(shape)) > 0.6 * shape.area and shape.area > 150:
+        return True
+    return DRY.contains(shape.centroid) and shape.area > 150 and 4 * math.pi * shape.area / shape.length ** 2 < 0.19
+
+
 def grove_trees(field, groves) -> list[Point]:
     """Rows of citrus trees on part of the open land, like in the huerta."""
     found = []
     for n, poly in enumerate(polygons(field)):
         seed = hashlib.md5(f"{poly.centroid.x:.0f},{poly.centroid.y:.0f}".encode()).digest()
-        if poly.area < 900 or not (seed[0] % 3 == 0 or poly.intersects(groves)):
+        if poly.area < 900 or poly.intersects(DRY) or not (seed[0] % 3 == 0 or poly.intersects(groves)):
             continue
         inner, turn = poly.buffer(-3.5), math.radians(seed[1] % 90)
         prepare(inner)
@@ -694,7 +728,7 @@ def longer(line: LineString, by: float = 5) -> LineString:
     return LineString([beyond(pts[0], pts[1]), *pts, beyond(pts[-1], pts[-2])])
 
 
-def scenery(bounds, osm, all_water, river_lines, parks, lines, solid, sample, footprints, owners, cut, over, urban, bed) -> dict:
+def scenery(bounds, osm, all_water, river_lines, parks, lines, solid, sample, footprints, owners, cut, over, urban, bed, lots=()) -> dict:
     """The real surroundings of the map, so streets do not end at its border. Nobody can walk there."""
     ring = bounds.buffer(MARGIN, join_style="mitre").difference(bounds)
     water = all_water.intersection(ring)
@@ -708,7 +742,8 @@ def scenery(bounds, osm, all_water, river_lines, parks, lines, solid, sample, fo
     cut_open = cut.difference(over)
     drive, walk = drive.difference(cut_open), walk.difference(cut_open)
     park = unary_union(parks).intersection(ring).difference(drive).difference(walk).difference(water).difference(cut_open)
-    pave = ring.difference(unary_union([water, drive, walk, park, cut_open]))
+    lot = unary_union(lots).intersection(ring).difference(unary_union([drive, walk, water, park, cut_open]))
+    pave = ring.difference(unary_union([water, drive, walk, park, lot, cut_open]))
     field = Polygon()
     if footprints:
         town = unary_union([unary_union(urban).intersection(box(-9999, -9999, 9999, DENSE)), drive.buffer(3), box(-9999, -9999, 9999, OLD_TOWN)] + [f.buffer(9) for f, _ in footprints if ring.intersects(f)])
@@ -719,7 +754,7 @@ def scenery(bounds, osm, all_water, river_lines, parks, lines, solid, sample, fo
     for i in range(math.floor(x0 / TILE), math.ceil(x1 / TILE)):
         for j in range(math.floor(y0 / TILE), math.ceil(y1 / TILE)):
             cell = box(i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE)
-            for name, geom in (("road", drive), ("path", walk), ("park", park), ("pave", pave), ("water", water), ("field", field)):
+            for name, geom in (("road", drive), ("path", walk), ("park", park), ("pave", pave), ("water", water), ("lot", lot), ("field", field)):
                 surfaces += [{"k": name, "r": rings(p)} for p in simple_pieces(geom.intersection(cell).simplify(0.2)) if p.area > 1]
 
     buildings, shapes, trees = [], [], []
@@ -756,7 +791,8 @@ def scenery(bounds, osm, all_water, river_lines, parks, lines, solid, sample, fo
             style = hashlib.md5(owner.encode()).digest()[0]
             for poly in polygons(unary_union(parts).buffer(0.2, join_style="mitre").buffer(-0.2, join_style="mitre").difference(keep_out).simplify(0.6)):
                 if poly.area > 30:
-                    buildings.append({"h": round(min(height, 80), 1), "s": style, "r": rings(Polygon(poly.exterior))})
+                    shed = poly.area > 700 and height < 8 and poly.centroid.y > DENSE
+                    buildings.append({"h": round(min(height * 1.5 + 1.5 if shed else height, 80), 1), "s": -3 if shed else style, "r": rings(Polygon(poly.exterior))})
                     shapes.append(poly)
     if buildings:
         describe_walls(buildings, shapes, lines)

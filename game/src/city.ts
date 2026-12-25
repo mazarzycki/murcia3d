@@ -27,6 +27,7 @@ export interface City {
   groves: number[] // citrus trees in the fields
   palms?: number[] // in front of the stadium
   planted?: number[] // x, z, kind, size, height, level: trees placed by hand
+  masts?: number[] // x, z, direction: tall lamps on the car parks in the north
   /** Real surroundings, only to look at. */
   outer: {
     bounds: City['bounds']; area: Ring; surfaces: City['surfaces']; buildings: City['buildings']; river: Ring[]; trees: number[]

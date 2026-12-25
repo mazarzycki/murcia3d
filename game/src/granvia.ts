@@ -88,9 +88,9 @@ export const heightOf = (b: Building, l: Look) => b.h * (l.tall ?? 1)
 
 // ---------------------------------------------------------------- shapes along a front
 
-type P2 = [number, number]
+export type P2 = [number, number]
 /** A row of walls. Places are given in metres along it, and metres in front of it. */
-class Row {
+export class Row {
   at: number[] = [0]
   private n: P2[] = []
   private corner: P2[] = []
@@ -128,18 +128,18 @@ class Row {
 }
 const memo = new Map<string, THREE.Color>()
 /** The film-like colours of the game make everything stronger, so these are taken back a little. */
-const colour = (c: string) => {
+export const colour = (c: string) => {
   let k = memo.get(c)
   if (!k) { const o = { h: 0, s: 0, l: 0 }; memo.set(c, (k = new THREE.Color(c))); k.getHSL(o, THREE.SRGBColorSpace); k.setHSL(o.h, o.s * 0.62, Math.min(0.97, o.l * 1.04 + 0.01), THREE.SRGBColorSpace) }
   return k
 }
 /** Undersides only get light from the street, which is grey. */
 const below = new Map<string, string>()
-const under = (c: string) => { let k = below.get(c); if (!k) below.set(c, (k = '#' + new THREE.Color(c).lerp(new THREE.Color('#a9a7a2'), 0.7).getHexString())); return k }
+export const under = (c: string) => { let k = below.get(c); if (!k) below.set(c, (k = '#' + new THREE.Color(c).lerp(new THREE.Color('#a9a7a2'), 0.7).getHexString())); return k }
 const sheet = (p: Paint) => (p.m === 'brick' ? L.brickwork : p.m ? L.stone : L.plain)
 
 /** Draws on a row. body is always seen, mid holds edges and frames that are too thin from far away, fine is for close by, rails are half open. */
-class Draw {
+export class Draw {
   cell = 0
   constructor(readonly row: Row, readonly body: Batch, readonly mid: Batch, readonly fine: Batch, readonly rails: Batch, readonly dice: () => number) {}
   panel(a: number, b: number, y0: number, y1: number, d: number, c: string, layer: number = L.plain, t = this.body, dim = 1) {
