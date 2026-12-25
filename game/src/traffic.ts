@@ -237,7 +237,7 @@ export class Traffic {
       c.vx = Math.sin(c.heading) * 5; c.vz = Math.cos(c.heading) * 5
       Object.assign(p, { a: s.a, e: s.e, lane: s.lane, wait: 0, stuck: 0, hurry: 0, patience: 0, left: 99, round: null, aside: 0, back: 0, lost: 0, box: 0, to: -1, dist: 99, last: -1, due: 0, sway: 0, next: this.choose(s.a, s.e) })
       p.after = p.next && this.choose(s.e.n, p.next)
-      c.insist = false; c.thin = 0
+      c.insist = false; c.thin = c.tip = c.thrown = 0
       return
     }
     p.car.x = p.car.z = 1e6
@@ -275,6 +275,9 @@ export class Traffic {
       const c = p.car, away = Math.hypot(c.x - me.x, c.z - me.z)
       if (away > FAR || c.wet > 5 || (p.stuck > 9 && away > 40 && hidden(c.x, c.z)) || p.stuck > 40) { if (rest) { c.x = c.z = 1e6; c.vx = c.vz = 0; c.wet = 0 } else if (placed++ < 2) this.place(p, me, hidden); continue }
       if (c.thin > 0) c.thin -= dt
+      // A motorcyclist who was knocked over lies there for a moment, gets up and rides on.
+      if (c.thrown) { if (c.tip <= 0) c.tip = 4.5; c.thrown = 0 }
+      if (c.tip > 0) { c.tip -= dt; p.stuck = 0; c.step(dt, IDLE, this.world); continue }
       this.drive(p, dt, people)
     }
   }
@@ -496,14 +499,14 @@ export class Traffic {
       const dx = o.x - c.x, dz = o.z - c.z
       if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue
       const along = dx * f.x + dz * f.z, side = Math.abs(dx * f.z - dz * f.x), same = Math.cos(o.heading - c.heading)
-      const wide = 0.8 + o.half + (1 - Math.abs(same)) * (o.long - o.half) * 0.8
+      const wide = c.half - 0.15 + o.half + (1 - Math.abs(same)) * (o.long - o.half) * 0.8
       if (along <= 0.5 || along > reach || side > wide || (pushy && !(same > 0.7 && along < 6))) continue
       // Behind a car that somebody left in the street there must be room to steer round it.
       const left = (this.idle.get(o) ?? 0) > 1.5 ? 2.5 : 0
       if (left && p && !p.aside && this.besideWay(p, o)) { behind = Math.min(behind, 3.5); continue }
       if (c.thin > 0 && this.has(o)) continue
       const before = gap
-      gap = Math.min(gap, along - 2.75 - o.long - left + (1 - Math.abs(same)) * (o.long - o.half) * 0.9 + Math.max(0, same * o.speed) * 0.5)
+      gap = Math.min(gap, along - c.long - 0.5 - o.long - left + (1 - Math.abs(same)) * (o.long - o.half) * 0.9 + Math.max(0, same * o.speed) * 0.5)
       if (gap < before) this.blocker = o
     }
     for (const o of people) {

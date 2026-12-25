@@ -14,12 +14,13 @@ import { Collision, RIVER, STREET, WATER_Y } from './collision'
 import { language, missing, setLanguage, tr, translatePage } from './i18n'
 import { Input } from './input'
 import { Minimap, streetAt } from './minimap'
+import { bikeLamps, Bikes, isBike, KICK, MOTORCYCLE, SCOOTER } from './bikes'
 import { CarFleet, STREET_KINDS, TAXI } from './carModels'
 import { asPlaces, cards, DISHES, isChristmas, spots } from './murcia'
 import { POLICE, Police } from './police'
 import { Copies, tinted, lens } from './shapes'
 import { Signals } from './signals'
-import { Clutter } from './clutter'
+import { Clutter, type Item } from './clutter'
 import { Ultra } from './ultra'
 import { assignShops, LIVELY } from './shopList'
 import { loadHorizon } from './horizon'
@@ -36,7 +37,7 @@ import { addStadium, gate, headingOf, NAME as GROUND, PITCH, Stadium, toLocal, t
 import { MISSIONS, Story } from './story'
 import { FIRST_MONEY, euro, Wallet } from './wallet'
 import { keepOut, Pedestrians, Person } from './pedestrians'
-import { CLOTHES, Crowd, HAIRS, HERO, HEROINE, randomLook, STYLES, type Look } from './people'
+import { CLOTHES, Crowd, HAIRS, HERO, HEROINE, randomLook, STYLES, type Figure, type Look } from './people'
 import { Grass } from './grass'
 import { Terraces } from './terraces'
 import { Dogs } from './dogs'
@@ -107,11 +108,11 @@ async function start() {
   let driving: Vehicle | null = null
   let yaw = player.heading, pitch = -0.2, lookIdle = 9, running = false
   const cars = parkCars(city, world, roads, bays)
-  const fleet = new CarFleet(scene, reflections), crowd = new Crowd(scene, 280)
+  const fleet = new CarFleet(scene, reflections), bikes = new Bikes(scene, reflections), crowd = new Crowd(scene, 280)
   const splash = new Splash(scene), plaza = hasPlaza ? new Plaza(scene, reflections) : null
   const signals = new Signals(roads, city)
   const traffic = new Traffic(roads, world, cars, dice, () => {
-    const d = dice(), kind = d < 0.06 ? POLICE : d < 0.18 ? TAXI : d < 0.21 ? 6 : d < 0.25 ? 7 : Math.floor(dice() * STREET_KINDS)
+    const d = dice(), kind = d < 0.06 ? POLICE : d < 0.18 ? TAXI : d < 0.21 ? 6 : d < 0.25 ? 7 : d < 0.36 ? SCOOTER : d < 0.43 ? MOTORCYCLE : Math.floor(dice() * STREET_KINDS)
     return { kind, colour: kind === TAXI || kind === POLICE ? 0xf4f3ef : PAINT[Math.floor(dice() * PAINT.length)] }
   }, signals, city)
   let measured = 0 // frames per second over the last full minute
@@ -663,7 +664,7 @@ async function start() {
   }
   function keys() {
     const at = homeRoom!.door
-    openPanel('Your cars', () => (wallet.p.cars.length ? wallet.p.cars.map((o, i) => ({ title: `Your ${STATS[o.kind].name.toLowerCase()}`, text: o.damage > 0.01 ? `${Math.round(o.damage * 100)}% damaged` : 'In good shape', button: 'Bring', act: () => { deliver(i, at); closePanel(); say('Your car is outside') } }))
+    openPanel('Your vehicles', () => (wallet.p.cars.length ? wallet.p.cars.map((o, i) => ({ title: `Your ${STATS[o.kind].name.toLowerCase()}`, text: o.damage > 0.01 ? `${Math.round(o.damage * 100)}% damaged` : 'In good shape', button: 'Bring', act: () => { deliver(i, at); closePanel(); say('It is waiting outside') } }))
       : [{ title: 'You have no car of your own yet', text: 'Garages sell them. Look for the blue lights on the map.' }]))
   }
   // ---- the tram
@@ -822,7 +823,7 @@ async function start() {
     const o = wallet.p.cars[i], s = roads.spot(at, true)
     let c = cars.find(q => q.owned === i)
     if (!c) { c = new Vehicle(0, 0, 0, o.colour, o.kind); c.owned = i; c.tune = o.tune; cars.push(c) }
-    Object.assign(c, { x: s.x, z: s.z, heading: s.heading, y: 0, vx: 0, vz: 0, wet: 0, damage: o.damage })
+    Object.assign(c, { x: s.x, z: s.z, heading: s.heading, y: 0, vx: 0, vz: 0, wet: 0, tip: 0, damage: o.damage })
     c.home = [s.x, s.z, s.heading]
     return c
   }
@@ -839,12 +840,12 @@ async function start() {
           const level = mine.tune[key], price = base * (level + 1)
           rows.push({ title: `${name}, level ${level} of 3`, text: { engine: 'Faster acceleration, higher top speed', brakes: 'Shorter braking distance', tyres: 'More grip in corners' }[key], button: level < 3 ? euro(price) : 'Full', off: level >= 3 || wallet.p.money < price, act: buy(price, () => { mine.tune[key]++ }) })
         } else rows.push({ title: 'Upgrades', text: 'Only for your own cars.' })
-      } else rows.push({ title: 'Repairs and paint', text: 'Drive a car into the light to use them.' })
-      wallet.p.cars.forEach((o, i) => rows.push({ title: `Your ${STATS[o.kind].name.toLowerCase()}`, text: driving?.owned === i ? 'You are driving it' : 'Have it brought here', button: 'Bring', off: driving?.owned === i, act: () => { deliver(i, at); closePanel(); say('Your car is outside') } }))
-      for (const k of [7, 0, 3, 1, 2, TAXI, 6]) {
+      } else rows.push({ title: 'Repairs and paint', text: 'Drive into the light to use them.' })
+      wallet.p.cars.forEach((o, i) => rows.push({ title: `Your ${STATS[o.kind].name.toLowerCase()}`, text: driving?.owned === i ? 'You are driving it' : 'Have it brought here', button: 'Bring', off: driving?.owned === i, act: () => { deliver(i, at); closePanel(); say('It is waiting outside') } }))
+      for (const k of [KICK, SCOOTER, 7, 0, 3, 1, 2, TAXI, MOTORCYCLE, 6]) {
         if (wallet.p.cars.some(o => o.kind === k)) continue
         const t = STATS[k]
-        rows.push({ title: `Buy: ${t.name}`, text: k === TAXI ? 'Passengers tip 20% more in your own taxi' : k === 6 ? 'The fastest car in Murcia' : k === 7 ? 'Slow, cheap and charming' : 'Yours to upgrade', button: euro(t.price), off: wallet.p.money < t.price,
+        rows.push({ title: `Buy: ${t.name}`, text: k === TAXI ? 'Passengers tip 20% more in your own taxi' : k === 6 ? 'The fastest car in Murcia' : k === 7 ? 'Slow, cheap and charming' : k === KICK ? 'Slow and quiet, and it fits everywhere' : k === SCOOTER ? 'Small and quick, made for narrow streets' : k === MOTORCYCLE ? 'Very quick, but do not fall off' : 'Yours to upgrade', button: euro(t.price), off: wallet.p.money < t.price,
           act: buy(t.price, () => { wallet.p.cars.push({ kind: k, colour: k === TAXI ? 0xf4f3ef : 0x2f5d8a, tune: { engine: 0, brakes: 0, tyres: 0 }, damage: 0 }); deliver(wallet.p.cars.length - 1, at) }) })
       }
       return rows
@@ -1023,8 +1024,8 @@ async function start() {
     for (const c of cars) { if (c.impact > 1.2 && c.x < 1e5) sound.crash(c, c.impact); c.impact = 0 }
     sound.update({
       x: at.x, z: at.z, yaw, ...place,
-      car: driving && driving.y > -1 ? { speed: driving.speed, throttle: input.gas ? 1 : 0, slip: driving.slip } : null,
-      traffic: cars.filter(c => c !== driving && (Math.abs(c.speed) > 0.3 || traffic.has(c))).map(c => ({ id: c, x: c.x, z: c.z, speed: c.speed })),
+      car: driving && driving.y > -1 ? { speed: driving.speed, throttle: input.gas ? 1 : 0, slip: driving.slip, kind: driving.kind === SCOOTER ? 'scooter' : driving.kind === MOTORCYCLE ? 'motorcycle' : driving.kind === KICK ? 'kick' : null } : null,
+      traffic: cars.filter(c => c !== driving && (Math.abs(c.speed) > 0.3 || traffic.has(c))).map(c => ({ id: c, x: c.x, z: c.z, speed: c.speed, high: c.bike })),
       people: [...walkers.list, ...terraces.people].filter(p => Math.abs(p.x - at.x) < 28 && Math.abs(p.z - at.z) < 28).length + (ground && Math.hypot(at.x - gate.x, at.z - gate.z) < 130 ? Math.round(match.full * 30) : 0),
       night: daylight.night,
       siren: police.chasing.map(u => u.car).sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0] ?? null,
@@ -1118,25 +1119,48 @@ async function start() {
         arrange()
       } else if (s.driving) {
         const o = wallet.p.cars[s.owned]
-        const c = o ? new Vehicle(0, 0, 0, o.colour, o.kind) : cars[0]
-        if (o) { c.owned = s.owned; c.tune = o.tune; c.damage = o.damage; cars.push(c) } else if (STATS[s.kind] && s.kind !== POLICE) { c.kind = s.kind; c.colour = s.colour ?? c.colour }
+        const c = o ? new Vehicle(0, 0, 0, o.colour, o.kind) : isBike(s.kind) && STATS[s.kind] ? new Vehicle(0, 0, 0, 0xc8372d, s.kind) : cars[0]
+        if (o) { c.owned = s.owned; c.tune = o.tune; c.damage = o.damage; cars.push(c) } else if (isBike(s.kind)) { cars.push(c); c.colour = s.colour ?? c.colour } else if (STATS[s.kind] && s.kind !== POLICE) { c.kind = s.kind; c.colour = s.colour ?? c.colour }
         c.x = s.x; c.z = s.z; c.heading = s.heading
         driving = c
       }
     } catch { /* unreadable save: start fresh */ }
   }
 
-  function nearestCar() {
+  function nearestCar(): Vehicle | Item | null {
     let best: Vehicle | null = null, reach = 3.4
     for (const c of cars) {
       if (c === story.van) continue
-      const d = Math.hypot(c.x - player.x, c.z - player.z)
+      const d = Math.hypot(c.x - player.x, c.z - player.z) + (c.bike ? 1 : 0) // you must stand closer to a scooter
       if (d < reach && c.y === 0 && Math.abs(c.speed) < 3) { reach = d; best = c }
     }
-    return best
+    return clutter.bike(player, Math.min(1.9, reach - 0.9)) ?? best
+  }
+  /** A parked scooter from the street becomes one that you can ride. */
+  function mount(o: Item) {
+    const c = new Vehicle(o.fly?.x ?? o.x, o.fly?.z ?? o.z, o.a, o.c?.getHex() ?? 0xc8372d, o.kind === 'scooter' ? SCOOTER : o.kind === 'motorbike' ? MOTORCYCLE : KICK)
+    clutter.remove(o)
+    cars.push(c)
+    // The city does not fill up with scooters that you left behind.
+    const left = cars.filter(q => q.bike && q !== c && q.owned < 0 && !traffic.has(q) && Math.hypot(q.x - c.x, q.z - c.z) > 150)
+    if (left.length > 4) cars.splice(cars.indexOf(left[0]), 1)
+    return c
+  }
+  /** Seconds until you are back on your feet after falling off, and how fast you slide. */
+  const fall = { time: 0, vx: 0, vz: 0 }
+  function tumble(c: Vehicle) {
+    const v = Math.min(9, c.thrown), x = c.x + Math.sin(c.heading) * 0.9, z = c.z + Math.cos(c.heading) * 0.9
+    Object.assign(player, { x: world.isFree(x, z, 0.35) ? x : c.x, z: world.isFree(x, z, 0.35) ? z : c.z, heading: c.heading, pace: 0, vy: 0 })
+    world.push(player, 0.35)
+    Object.assign(fall, { time: 2.2, vx: Math.sin(c.heading) * v * 0.45 * Math.sign(c.speed || 1), vz: Math.cos(c.heading) * v * 0.45 * Math.sign(c.speed || 1) })
+    c.thrown = 0
+    c.tip = 1e9
+    driving = null
+    endRace()
+    say('You fell off')
   }
   function use() {
-    if (!running) return
+    if (!running || fall.time > 0) return
     if (seat) return wantHome()
     if (penalties.on) { penalties.stop(); return }
     if (player.y < 0) {
@@ -1153,9 +1177,11 @@ async function start() {
       endRace()
       sound?.door()
     } else {
-      driving = nearestCar()
-      if (driving) sound?.door()
-      if (!driving) return
+      const found = nearestCar()
+      if (!found) return
+      driving = 'fly' in found ? mount(found) : found
+      if (!driving.bike) sound?.door()
+      driving.tip = driving.thrown = 0
       const cop = driving.kind === POLICE
       if (traffic.has(driving) || police.has(driving)) { // someone was in it
         traffic.release(driving)
@@ -1164,7 +1190,7 @@ async function start() {
         police.crime(cop ? 45 : 25)
       } else if (driving.owned < 0 && driving.kind !== TAXI && police.witness(driving)) {
         police.crime(15)
-        say('The police saw you take that car')
+        say(driving.bike ? 'The police saw you take it' : 'The police saw you take that car')
       }
     }
   }
@@ -1172,15 +1198,16 @@ async function start() {
   tram.onBell = p => sound?.tram(p)
   /** A tram pushes a car aside. */
   function shove(c: Vehicle) {
-    for (const e of [1.15, -1.15]) {
+    for (const e of [c.size.axle, -c.size.axle]) {
       const p = { x: c.x + Math.sin(c.heading) * e, z: c.z + Math.cos(c.heading) * e }, x = p.x, z = p.z
-      if (!tram.push(p, 0.95)) continue
+      if (!tram.push(p, c.size.radius)) continue
       c.x += p.x - x; c.z += p.z - z
       if (Math.hypot(c.vx, c.vz) > 3) c.impact = c.jolt = Math.hypot(c.vx, c.vz) * 0.6
       c.vx *= 0.7; c.vz *= 0.7
     }
   }
   let crowded = false // extra traffic around the ground
+  let rode: Vehicle | null = null // the vehicle of the last step
   // ---- one fixed step
   function step() {
     if (!nap && !wash && !seat && !penalties.on) { const bang = clutter.step(STEP, driving || player.y < 0 ? null : player, driving); if (bang) sound?.crash({ x: (driving ?? player).x, z: (driving ?? player).z }, bang) }
@@ -1203,11 +1230,21 @@ async function start() {
       if (driving.wet > 0.7) { // the driver floats out of the sinking car
         Object.assign(player, { x: driving.x, z: driving.z, y: AFLOAT, vy: 0, pace: 0, heading: driving.heading })
         world.push(player, 0.35, RIVER)
+        const sunk = driving
         driving = null
         endRace()
         if (story.carry && story.mission) story.fail('Your load is in the river')
-        say('Your car is sinking! Swim to the bank.')
+        say(sunk.bike ? 'Swim to a bank to climb out' : 'Your car is sinking! Swim to the bank.')
       }
+      else if (driving.bike && driving.thrown) tumble(driving)
+    } else if (fall.time > 0) { // lying on the ground
+      fall.time -= STEP
+      player.x += fall.vx * STEP; player.z += fall.vz * STEP
+      fall.vx *= Math.exp(-3 * STEP); fall.vz *= Math.exp(-3 * STEP)
+      world.push(player, 0.35)
+      player.pace = 0
+      player.down += ((fall.time > 0.5 ? 1 : 0) - player.down) * Math.min(1, STEP * 9)
+      if (fall.time <= 0) player.down = 0
     } else {
       const size = Math.min(1, Math.hypot(input.moveX, input.moveY))
       const inRiver = player.y < 0 || world.overWater(player.x, player.z), swims = player.y <= AFLOAT + 0.05
@@ -1246,6 +1283,7 @@ async function start() {
     taxi.night = late
     signals.step(STEP, driving)
     traffic.guest = driving
+    if (rode !== driving) { if (rode) rode.ridden = false; rode = driving; if (rode) rode.ridden = true }
     const people = [...walkers.list, ...police.units.flatMap(u => u.officer ?? []), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...match.fans.map(f => f.p), ...terraces.people.filter(p => !p.pose), ...riders.list.filter(p => p.lying > 0)]
     motorway.step(STEP, me)
     tram.step(STEP, me, cars, driving ? [...walkers.list, ...riders.list] : [...walkers.list, ...riders.list, player])
@@ -1272,6 +1310,7 @@ async function start() {
     const led = new Set([...traffic.pilots, ...police.units].map(p => p.car))
     if (story.van) led.add(story.van)
     for (const c of cars) if (c !== driving && c.moving && !led.has(c)) {
+      if (c.thrown) { c.tip = 1e9; c.thrown = 0 } // a parked motorcycle falls over
       c.step(STEP, IDLE, world)
       if (c.wet > 9) c.recover()
     }
@@ -1343,7 +1382,7 @@ async function start() {
       camera.updateProjectionMatrix()
       return
     }
-    const room_ = interiors.inside, want = room_ && room_.height < 5 ? 3.1 : driving ? 6.6 + fast * 2.2 : 4.6
+    const room_ = interiors.inside, want = room_ && room_.height < 5 ? 3.1 : driving ? (driving.bike ? 4.9 : 6.6) + fast * 2.2 : 4.6
     // Follows falls smoothly and stays just above the water while swimming.
     level += ((driving ? driving.y : player.y < 0 ? player.y + 0.75 : 0) - level) * (1 - Math.exp(-9 * dt))
     const eye = (driving ? 1.5 : 1.55) + level, low = level < -1 ? WATER_Y + 0.4 : 0.5
@@ -1384,7 +1423,7 @@ async function start() {
     camera.setViewOffset(innerWidth, innerHeight, tall ? 0 : -innerWidth * 0.2, tall ? innerHeight * 0.1 : 0, innerWidth, innerHeight)
   }
   let tiled = 0
-  const figures: typeof player[] = [], LAMP = new THREE.Color('#f2f6ff')
+  const figures: Figure[] = [], LAMP = new THREE.Color('#f2f6ff')
   /** Draws the city from the roof once, and hands the picture to the terrace. */
   function lookOut() {
     const keep = { p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, aspect: camera.aspect, ...(camera.view?.enabled ? { view: { ...camera.view } } : {}) }, room = interiors.inside, was = begun
@@ -1444,14 +1483,15 @@ async function start() {
     const reach = QUALITY[quality].detail
     for (const n of scenery.near) n.mesh.visible = Math.abs(n.x - at.x) < reach + 50 && Math.abs(n.z - at.z) < reach + 50
     fleet.draw(motorway.cars.length ? [...cars, ...motorway.cars] : cars, eye, dt, c => police.has(c) && !!police.stars)
+    bikes.draw(cars, eye, dt)
     signals.draw(scene, eye)
     tram.draw(eye, daylight.night)
     plaza?.draw(eye, now / 1000, daylight.night)
     if (!interiors.inside && !seat) { clutter.draw(eye, driving ?? player); dogs.draw(eye); riders.draw(eye) }
     wind.time.value = (now / 1000) % 3600
     grass.mesh.visible = !interiors.inside && !seat && grass.count > 0
-    if (!interiors.inside && !seat) grass.draw(eye, driving ?? player, driving ? 1.5 : 0.55)
-    lights.draw(daylight.night, cars, driving, eye, CarFleet.lens)
+    if (!interiors.inside && !seat) grass.draw(eye, driving ?? player, driving ? driving.half + 0.55 : 0.55)
+    lights.draw(daylight.night, cars, driving, eye, c => (c.bike ? bikeLamps(c.kind) : CarFleet.lens(c)))
     if (driving && driving.damage > 0.45 && Math.random() < dt * 14 * driving.damage) puffs.push({ x: driving.x + Math.sin(driving.heading) * 1.6, y: 0.9 + driving.y, z: driving.z + Math.cos(driving.heading) * 1.6, age: 0 })
     smoke.begin()
     const pm = new THREE.Matrix4()
@@ -1485,6 +1525,8 @@ async function start() {
     const sway = player.y <= AFLOAT + 0.05 ? Math.sin(now / 500) * 0.05 : 0
     figures.length = 0
     if (!driving && !seat) figures.push({ ...player, y: player.y + sway })
+    if (driving?.bike) figures.push({ ...player, ...bikes.seat(driving), y: driving.y, heading: driving.heading, pace: 0, down: 0, flat: 0, pose: bikes.pose(driving, driving.kind === KICK ? 0xf1efe8 : driving.colour) })
+    if (!interiors.inside && !seat) figures.push(...bikes.riders(cars, eye))
     crowd.draw([...figures, ...(league ? league.people : queue), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...match.people, ...(penalties.on ? [penalties.keeper] : []), ...(interiors.inside?.people ?? []), ...police.units.flatMap(u => u.officer ?? []), ...(choosing ? walkers.list.filter(p => Math.hypot(p.x - eye.x, p.z - eye.z) > 6) : walkers.list), ...(seat || interiors.inside ? [] : [...terraces.people, ...riders.list])], eye)
     splash.update(dt)
     paint()
@@ -1540,11 +1582,11 @@ async function start() {
     if (driving) $('speed').firstElementChild!.textContent = String(Math.round(Math.abs(driving.speed) * 3.6))
     const wading = player.y < 0 && !driving
     const show = wading ? !!world.climbSpot(player) : driving ? Math.abs(driving.speed) <= 4 && driving.y === 0 : !!nearestCar()
-    $('use').hidden = !!seat || (!show && !penalties.on)
+    $('use').hidden = !!seat || fall.time > 0 || (!show && !penalties.on)
     $('exit').hidden = !seat
     $('stick').hidden = penalties.on || !!seat
     if (penalties.on) $('run').hidden = true
-    $('use').textContent = tr(penalties.on ? 'Leave' : wading ? 'Climb out' : driving ? 'Get out' : 'Get in')
+    $('use').textContent = tr(penalties.on ? 'Leave' : wading ? 'Climb out' : driving ? driving.bike ? 'Get off' : 'Get out' : (() => { const n = nearestCar(); return n && ('fly' in n || n.bike) ? 'Get on' : 'Get in' })())
   }
 
   let ratio = 1

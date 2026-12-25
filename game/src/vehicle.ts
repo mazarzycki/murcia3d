@@ -15,11 +15,20 @@ export const STATS = [
   { name: 'Police car', accel: 1.2, top: 1.12, grip: 1.12, price: 0 },
   { name: 'Sports car', accel: 1.5, top: 1.28, grip: 1.3, price: 1200 },
   { name: 'Small classic', accel: 0.72, top: 0.74, grip: 0.95, price: 120 },
+  { name: 'Scooter', accel: 0.66, top: 0.64, grip: 1.15, price: 90 },
+  { name: 'Motorcycle', accel: 1.4, top: 1.2, grip: 1.25, price: 650 },
+  { name: 'Electric scooter', accel: 0.4, top: 0.2, grip: 1.1, price: 45 },
 ]
 export interface Tune { engine: number; brakes: number; tyres: number }
 export interface Controls { throttle: number; steer: number; handbrake: boolean }
 export const IDLE: Controls = { throttle: 0, steer: 0, handbrake: true }
-const RADIUS = 0.95, AXLE = 1.15
+/** Half width, half length and the two circles that touch walls and other cars. pull = sideways force a rider dares, in m/s². */
+const CAR = { half: 0.95, long: 2.25, radius: 0.95, axle: 1.15, mass: 1, base: 2.6, pull: 0 }
+const SIZES: Record<number, typeof CAR> = {
+  8: { half: 0.38, long: 0.95, radius: 0.36, axle: 0.52, mass: 0.22, base: 1.3, pull: 9 },
+  9: { half: 0.4, long: 1.08, radius: 0.38, axle: 0.62, mass: 0.3, base: 1.45, pull: 11 },
+  10: { half: 0.32, long: 0.62, radius: 0.32, axle: 0.28, mass: 0.12, base: 0.95, pull: 6 },
+}
 
 export class Vehicle {
   vx = 0
@@ -45,9 +54,15 @@ export class Vehicle {
     this.home = [x, z, heading]
   }
 
+  /** Two wheels: it fell over and lies there for this many seconds. */
+  tip = 0
+  thrown = 0 // how hard the rider was thrown off, read by the game
+  ridden = false // by the player
+  get size() { return SIZES[this.kind] ?? CAR }
+  get bike() { return this.size.pull > 0 }
   /** Half its width and half its length in metres. */
-  get half() { return 0.95 }
-  get long() { return 2.25 }
+  get half() { return this.size.half }
+  get long() { return this.size.long }
 
   /** Back to its parking place, used after it sank. */
   recover() {
@@ -74,6 +89,7 @@ export class Vehicle {
     this.impact = Math.max(this.impact, v)
     this.jolt = Math.max(this.jolt, v)
     if (v > 4) this.damage = Math.min(1, this.damage + (v - 3) * 0.011)
+    if (this.bike && v > 7.5) this.thrown = Math.max(this.thrown, v)
   }
 
   /** Sideways sliding in m/s. */
@@ -101,24 +117,26 @@ export class Vehicle {
     this.steer += (c.steer - this.steer) * Math.min(1, dt * 9)
     const k = Math.min(1, Math.abs(along) / H.topSpeed)
     const angle = this.steer * (H.steerFast + (H.steerSlow - H.steerFast) * (1 - k) ** 2)
-    const turning = (along * along * Math.tan(angle)) / H.wheelbase, push = (along - this.last) / dt
+    // On two wheels you lean into the bend, and the faster you ride the wider it gets.
+    const { bike } = this, yaw = bike ? Math.sign(along) * Math.sign(this.steer) * Math.min((Math.abs(along) / this.size.base) * Math.tan(0.6 * Math.abs(this.steer)), (this.size.pull * Math.abs(this.steer)) / Math.max(1, Math.abs(along))) : (along / H.wheelbase) * Math.tan(angle) * (c.handbrake ? 1.5 : 1)
+    const turning = bike ? yaw * along : (along * along * Math.tan(angle)) / H.wheelbase, push = (along - this.last) / dt
     this.last = along
-    this.lean.roll += (Math.max(-0.07, Math.min(0.07, turning * 0.006)) - this.lean.roll) * Math.min(1, dt * 6)
+    this.lean.roll += ((bike ? Math.atan(turning / 11) : Math.max(-0.07, Math.min(0.07, turning * 0.006))) - this.lean.roll) * Math.min(1, dt * 6)
     this.lean.pitch += (Math.max(-0.04, Math.min(0.04, push * 0.0028)) - this.lean.pitch) * Math.min(1, dt * 6)
     this.vx = fx * along - fz * side
     this.vz = fz * along + fx * side
     this.spin *= Math.exp(-4 * dt)
-    const turn = (along / H.wheelbase) * Math.tan(angle) * (c.handbrake ? 1.5 : 1)
-    this.heading += (-turn + this.spin) * dt
+    this.heading += (-yaw + this.spin) * dt
     this.x += this.vx * dt
     this.z += this.vz * dt
     this.hit(world, this.out ? STREET | OUTSIDE : STREET)
   }
 
   private hit(world: Collision, level: number) {
-    for (const end of [AXLE, -AXLE]) {
+    const { axle, radius } = this.size
+    for (const end of [axle, -axle]) {
       const fx = Math.sin(this.heading), fz = Math.cos(this.heading)
-      const d = world.push({ x: this.x + fx * end, z: this.z + fz * end }, RADIUS, level)
+      const d = world.push({ x: this.x + fx * end, z: this.z + fz * end }, radius, level)
       const len = Math.hypot(d.x, d.z)
       if (len < 1e-6) continue
       this.x += d.x
@@ -135,28 +153,29 @@ export class Vehicle {
   bump(o: Vehicle) {
     if (Math.abs(this.y - o.y) > 1 || ((this.thin > 0 || o.thin > 0) && this.lit && o.lit)) return
     if (Math.abs(o.x - this.x) + Math.abs(o.z - this.z) > 8) return
-    for (const a of [AXLE, -AXLE]) for (const b of [AXLE, -AXLE]) {
+    const A = this.size, B = o.size, touch = A.radius + B.radius, mine = B.mass / (A.mass + B.mass), yours = 1 - mine // the lighter one moves more
+    for (const a of [A.axle, -A.axle]) for (const b of [B.axle, -B.axle]) {
       const dx = o.x + Math.sin(o.heading) * b - this.x - Math.sin(this.heading) * a
       const dz = o.z + Math.cos(o.heading) * b - this.z - Math.cos(this.heading) * a
       const d = Math.hypot(dx, dz)
-      if (d >= RADIUS * 2 || d < 1e-6) continue
-      const nx = dx / d, nz = dz / d, gap = (RADIUS * 2 - d) / 2
-      this.x -= nx * gap; this.z -= nz * gap
-      o.x += nx * gap; o.z += nz * gap
+      if (d >= touch || d < 1e-6) continue
+      const nx = dx / d, nz = dz / d, gap = touch - d
+      this.x -= nx * gap * mine; this.z -= nz * gap * mine
+      o.x += nx * gap * yours; o.z += nz * gap * yours
       const hit = (this.vx - o.vx) * nx + (this.vz - o.vz) * nz
       if (hit <= 0) continue
-      this.knock(hit)
-      o.knock(hit * 0.8)
-      this.vx -= nx * hit * 0.6; this.vz -= nz * hit * 0.6
-      o.vx += nx * hit * 0.6; o.vz += nz * hit * 0.6
-      o.spin += (nx * Math.cos(o.heading) - nz * Math.sin(o.heading)) * Math.sign(b) * hit * 0.12
+      this.knock(hit * 2 * mine)
+      o.knock(hit * 1.6 * yours)
+      this.vx -= nx * hit * 1.2 * mine; this.vz -= nz * hit * 1.2 * mine
+      o.vx += nx * hit * 1.2 * yours; o.vz += nz * hit * 1.2 * yours
+      o.spin += (nx * Math.cos(o.heading) - nz * Math.sin(o.heading)) * Math.sign(b) * hit * 0.24 * yours
     }
   }
 
   /** A clear place to stand beside the car, or null if both sides are blocked. */
   exitSpot(world: Collision): Vec | null {
     for (const s of [-1, 1]) {
-      const p = { x: this.x - Math.cos(this.heading) * 1.7 * s, z: this.z + Math.sin(this.heading) * 1.7 * s }
+      const out = this.half + 0.75, p = { x: this.x - Math.cos(this.heading) * out * s, z: this.z + Math.sin(this.heading) * out * s }
       if (world.isFree(p.x, p.z, 0.4) && world.clear(this, p, 0) === 1) return p
     }
     return null

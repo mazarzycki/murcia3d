@@ -29,6 +29,7 @@ export class Lights {
   })
   private pool = new THREE.Group()
   private front: Copies
+  private one: Copies; private tail: Copies // scooters and motorcycles have one of each
   private back: Copies
   private beams: Copies
   private beam: THREE.MeshBasicMaterial
@@ -108,26 +109,33 @@ export class Lights {
     const lens = (w: number, h: number) => join([-0.6, 0.6].map(x => tinted(new THREE.SphereGeometry(0.5, 12, 8).scale(w, h, 0.05).translate(x, 0, -0.02))))
     this.front = new Copies(scene, lens(0.2, 0.13), new THREE.MeshBasicMaterial({ color: '#fff6dc', toneMapped: false }), 90, false)
     this.back = new Copies(scene, lens(0.4, 0.13), new THREE.MeshBasicMaterial({ color: '#ff2a1c', toneMapped: false }), 90, false)
+    this.one = new Copies(scene, new THREE.SphereGeometry(0.075, 10, 8).scale(1, 1, 0.5), this.front.mesh.material as THREE.Material, 90, false)
+    this.tail = new Copies(scene, new THREE.SphereGeometry(0.06, 10, 8).scale(1.4, 0.6, 0.4), this.back.mesh.material as THREE.Material, 90, false)
     this.beams = new Copies(scene, new THREE.PlaneGeometry(7, 14).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(0, 0.07, 9), this.beam, 90, false)
     this.beams.mesh.renderOrder = 1
     scene.add(this.head, this.head.target)
   }
 
-  draw(night: number, cars: Vehicle[], own: Vehicle | null, eye: THREE.Vector3, lens: (c: Vehicle) => [number, number, number]) {
+  draw(night: number, cars: Vehicle[], own: Vehicle | null, eye: THREE.Vector3, lens: (c: Vehicle) => [number, number, number]) { // the lens says where the lamps sit
     const on = Math.max(0, Math.min(1, (night - 0.3) * 2.5))
     this.pool.visible = on > 0
     this.pools.opacity = on * 0.78
     this.halo.uniforms.on.value = on
     this.beam.opacity = on * 0.5
     this.bulbs.color.set('#dfe6e2').lerp(new THREE.Color('#ffd58c'), on)
-    const all = [this.front, this.back, this.beams], m = new THREE.Matrix4(), l = new THREE.Matrix4()
+    const all = [this.front, this.back, this.beams, this.one, this.tail], m = new THREE.Matrix4(), l = new THREE.Matrix4()
     all.forEach(c => c.begin())
     if (on > 0) for (const c of cars) {
       if (c.y < -1 || Math.hypot(c.x - eye.x, c.z - eye.z) > 200 || (Math.abs(c.speed) < 0.2 && !c.lit && c !== own)) continue
       const [nose, high, tail] = lens(c)
       m.makeRotationY(c.heading).setPosition(c.x, c.y, c.z)
-      this.front.add(l.makeTranslation(0, high, nose).premultiply(m))
-      this.back.add(l.makeTranslation(0, tail, -nose).premultiply(m))
+      if (c.bike) {
+        this.one.add(l.makeTranslation(0, high, nose).premultiply(m))
+        this.tail.add(l.makeTranslation(0, tail, -c.long + 0.02).premultiply(m))
+      } else {
+        this.front.add(l.makeTranslation(0, high, nose).premultiply(m))
+        this.back.add(l.makeTranslation(0, tail, -nose).premultiply(m))
+      }
       if (c.y === 0 && c !== own) this.beams.add(m) // the own car has a real light
     }
     all.forEach(c => c.end())

@@ -24,7 +24,7 @@ function bicycle() {
     tinted(new THREE.SphereGeometry(0.1, 10, 7).scale(0.75, 0.32, 1.3).translate(0, 0.885, -0.25), dark), ...[-1, 1].map(s => tinted(new THREE.CapsuleGeometry(0.02, 0.09, 3, 7).rotateZ(Math.PI / 2).translate(s * 0.23, 1.04, 0.31), dark)),
     tinted(new THREE.CylinderGeometry(0.085, 0.085, 0.012, 14).rotateZ(Math.PI / 2).translate(0.05, 0.29, -0.05), dark), tinted(new THREE.SphereGeometry(0.03, 8, 6).translate(0, 0.94, 0.36), '#fff6da'), box(0.05, 0.04, 0.02, 0, 0.74, -0.31, '#d8202a')])
 }
-function kick() { // an electric scooter
+export function kick() { // an electric scooter
   const dark = '#26292c'
   return join([...wheel(0.115, -0.44, 0.03), ...wheel(0.115, 0.46, 0.03), box(0.17, 0.045, 0.78, 0, 0.15, -0.02, dark), box(0.13, 0.008, 0.62, 0, 0.176, -0.04, '#ffffff'), tube(0.14, 0.44, 1.05, 0.36, 0.022, dark), tube(1.07, 0.35, 1.07, 0.35, 0.015, '#9aa3a8', -0.24, 0.24),
     ...[-1, 1].map(s => tinted(new THREE.CapsuleGeometry(0.02, 0.08, 3, 7).rotateZ(Math.PI / 2).translate(s * 0.21, 1.07, 0.35), dark)), box(0.06, 0.03, 0.03, 0, 0.21, -0.55, '#d8202a'), tinted(new THREE.SphereGeometry(0.028, 8, 6).translate(0, 0.98, 0.39), '#fff6da')])
@@ -157,7 +157,7 @@ export class Riders {
         const dx = b.x - c.x, dz = b.z - c.z
         if (p.lying > 0 || Math.abs(dx) + Math.abs(dz) > 5 || c.y < 0) continue
         const v = Math.abs(c.speed), sin = Math.sin(c.heading), cos = Math.cos(c.heading), along = (dx * sin + dz * cos) * (Math.sign(c.speed) || 1), side = dx * cos - dz * sin
-        if (v > 3 && v > p.v * Math.cos(c.heading - b.heading) + 1.5 && along < 2.7 && along > -2 && Math.abs(side) < 1.2) {
+        if (v > 3 && v > p.v * Math.cos(c.heading - b.heading) + 1.5 && along < c.long + 0.45 && along > -c.long + 0.2 && Math.abs(side) < c.half + 0.25) {
           p.vx = c.vx * 0.7 + (side > 0 ? cos : -cos) * 1.5; p.vz = c.vz * 0.7 - (side > 0 ? sin : -sin) * 1.5
           p.lying = 4
           p.pose = null

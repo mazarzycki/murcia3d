@@ -13,6 +13,7 @@ import { Clutter } from '../src/clutter'
 import { Grass } from '../src/grass'
 import { asMan, randomLook, reach, STYLES } from '../src/people'
 import { Dogs } from '../src/dogs'
+import { KICK, MOTORCYCLE, SCOOTER } from '../src/bikes'
 import { Riders } from '../src/riders'
 import { busyAt, Terraces } from '../src/terraces'
 import { assignShops, kindOf, KINDS, LIVELY, NAMES, SHOPS, unitsOf } from '../src/shopList'
@@ -754,4 +755,35 @@ test('drivers go round you when you stand in their lane', () => {
   expect(near).toBeGreaterThan(1.3)
   expect(cars.length).toBe(1)
   expect(w.isFree(one.car.x, one.car.z, 0.9)).toBe(true)
+})
+test('scooters and motorcycles ride like two wheels: quick, narrow, and you can fall off', () => {
+  const open = new Collision({ ...JSON.parse(readFileSync('public/world/city.json', 'utf8')), buildings: [], river: [], surfaces: [], trees: [] } as City), at = { x: 0, z: 0 }
+  const top = (kind: number) => { const v = new Vehicle(at.x, at.z, 0, 0, kind); let best = 0; for (let i = 0; i < 60 * 25; i++) { v.step(1 / 60, { throttle: 1, steer: 0, handbrake: false }, open); v.x = at.x; v.z = at.z; best = Math.max(best, v.speed) } return best * 3.6 }
+  expect(top(KICK)).toBeGreaterThan(20); expect(top(KICK)).toBeLessThan(27)
+  expect(top(SCOOTER)).toBeGreaterThan(65); expect(top(SCOOTER)).toBeLessThan(90)
+  expect(top(MOTORCYCLE)).toBeGreaterThan(top(0))
+  // It turns in a smaller circle than a car, and leans into the bend.
+  const turn = (kind: number) => { const v = new Vehicle(at.x, at.z, 0, 0, kind); v.vz = 4; for (let i = 0; i < 60; i++) { v.vx = Math.sin(v.heading) * 4; v.vz = Math.cos(v.heading) * 4; v.step(1 / 60, { throttle: 0.02, steer: 1, handbrake: false }, open) } return v }
+  expect(Math.abs(turn(SCOOTER).heading)).toBeGreaterThan(Math.abs(turn(0).heading))
+  expect(turn(SCOOTER).heading).toBeLessThan(0) // to the right
+  expect(turn(SCOOTER).lean.roll).toBeGreaterThan(0.1)
+  // A car pushes a motorcycle away, not the other way round, and a hard knock throws the rider off.
+  const bike = new Vehicle(0, 0, 0, 0, MOTORCYCLE), car = new Vehicle(0, -3, 0, 0, 0)
+  car.vz = 12
+  for (let i = 0; i < 20; i++) { car.z += car.vz / 60; bike.z += bike.vz / 60; car.bump(bike) }
+  expect(bike.thrown).toBeGreaterThan(7)
+  expect(car.speed).toBeGreaterThan(6)
+  expect(bike.speed).toBeGreaterThan(car.speed - 0.5)
+})
+test('parked scooters can be taken from the street', () => {
+  const { c, w, net } = life(), walks = new Sidewalks(net, w)
+  assignShops(c.buildings, c.places.filter(p => LIVELY.includes(p.n)))
+  const clutter = new Clutter(null, c, w, net, walks, [], []), of = (k: string) => [...clutter.cells.values()].flat().filter(o => o.kind === k)
+  for (const k of ['scooter', 'motorbike', 'kick']) if (!c.sample) expect(of(k).length).toBeGreaterThan(100)
+  const one = of('scooter')[0], n = of('scooter').length
+  const found = clutter.bike({ x: one.x + 0.5, z: one.z })!
+  expect(['scooter', 'motorbike', 'kick']).toContain(found.kind)
+  clutter.remove(one)
+  expect(of('scooter').length).toBe(n - 1)
+  expect(clutter.bike({ x: one.x + 500, z: one.z + 900 }, 0.01)).toBe(null)
 })
