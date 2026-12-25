@@ -238,3 +238,10 @@ This is not legal advice.
 - `riders.ts`: bicycles and electric scooters on the same streets as the cars. They keep right, stop at red lights, give way and ring a bell. A car follows them at a distance (`clearSpeed` in `traffic.ts`) and passes when there is room. After 4 seconds behind an obstacle a cyclist rides round it. A car driven by you can knock them down, like people on foot.
 - Poses: `Figure.pose` in `people.ts` gives the points for hands and feet, `reach` finds the angles of elbows and knees.
 - `lens` in `shapes.ts` leaves out people, dogs and cyclists the camera cannot see, except within 26 m, because of their shadows. This saves more than the new life costs.
+- Traffic, second version (`traffic.ts`):
+  - `Navigation.ahead` finds the next junction even if it is a few short pieces of street away, and where to wait in front of it.
+  - `turned` sees that a car is already in the next street in a sharp bend. Without it, cars and bicycles turned in circles at some corners and blocked everybody.
+  - Whoever comes first to a junction goes first (`due`). Only drivers who do not cross each other are on it at the same time (`box`, `inside`), and nobody drives onto it when there is no room behind it (`full`).
+  - `pass` drives round something that stands in the lane: you, your car, a fallen cyclist. `lane` moves a lane away from walls that stick into it.
+  - If two drivers still block each other after 8 seconds, one slips past the other (`thin`).
+- `bikes.ts`: scooters, motorcycles and electric scooters. They are vehicles like cars (`kind` 8 to 10) with their own size and weight in `vehicle.ts`. Parked ones belong to `clutter.ts` until you get on. A knock of more than 7.5 m/s throws the rider off (`thrown`, `tip`, and `tumble` in `main.ts`).

@@ -131,7 +131,7 @@ export class Pedestrians {
       for (const c of fast) {
         const dx = p.x - c.x, dz = p.z - c.z, sin = Math.sin(c.heading), cos = Math.cos(c.heading), way = Math.sign(c.speed)
         const along = (dx * sin + dz * cos) * way, side = dx * cos - dz * sin, v = Math.abs(c.speed)
-        if (along < 2.5 && along > -2.4 && Math.abs(side) < 1.15) {
+        if (along < c.long + 0.25 && along > -c.long - 0.15 && Math.abs(side) < c.half + 0.2) {
           if (v > 2.5) {
             p.vx = c.vx * 0.75 + (side > 0 ? cos : -cos) * 1.5; p.vz = c.vz * 0.75 - (side > 0 ? sin : -sin) * 1.5
             p.lying = 3 + this.rnd() * 1.5
@@ -144,6 +144,10 @@ export class Pedestrians {
           if (v > 9) p.scared = 2
         }
       }
+      for (const c of close) if (c.insist) { // a driver who has waited for a while: make room
+        const dx = p.x - c.x, dz = p.z - c.z, sin = Math.sin(c.heading), cos = Math.cos(c.heading), along = dx * sin + dz * cos, side = dx * cos - dz * sin
+        if (along > 0 && along < 8 && Math.abs(side) < 1.7) { want = Math.atan2(side > 0 ? cos : -cos, side > 0 ? -sin : sin); pace = 1.9 }
+      }
       if (onFoot) {
         const dx = p.x - me.x, dz = p.z - me.z, d = Math.hypot(dx, dz)
         if (d < 0.6 && d > 1e-3) { p.x += (dx / d) * (0.6 - d); p.z += (dz / d) * (0.6 - d) }
@@ -154,9 +158,10 @@ export class Pedestrians {
       p.x += Math.sin(p.heading) * p.pace * dt
       p.z += Math.cos(p.heading) * p.pace * dt
       p.stride += p.pace * dt * 2.5
+      const x = p.x, z = p.z
       for (const c of close) keepOut(p, c)
-      const pushed = this.world.push(p, 0.32)
-      p.stuck = Math.hypot(pushed.x, pushed.z) > p.pace * dt * 0.6 ? p.stuck + dt : Math.max(0, p.stuck - dt)
+      const held = Math.hypot(p.x - x, p.z - z), pushed = this.world.push(p, 0.32) // held up by a car or a wall: turn back after a moment
+      p.stuck = Math.max(held, Math.hypot(pushed.x, pushed.z)) > p.pace * dt * 0.6 ? p.stuck + dt : Math.max(0, p.stuck - dt)
       if (p.stuck > 1.2) this.back(p)
       if (this.world.overWater(p.x, p.z)) p.x = 1e6
     }
@@ -169,7 +174,7 @@ export function keepOut(p: { x: number; z: number }, c: Vehicle) {
   const dx = p.x - c.x, dz = p.z - c.z
   if (Math.abs(dx) + Math.abs(dz) > 5) return
   const fx = Math.sin(c.heading), fz = Math.cos(c.heading), along = dx * fx + dz * fz, side = dx * fz - dz * fx
-  const overA = 2.45 - Math.abs(along), overS = 1.25 - Math.abs(side)
+  const overA = c.long + 0.2 - Math.abs(along), overS = c.half + 0.3 - Math.abs(side)
   if (overA <= 0 || overS <= 0) return
   if (overS < overA) { const m = (Math.sign(side) || 1) * overS; p.x += fz * m; p.z -= fx * m }
   else { const m = (Math.sign(along) || 1) * overA; p.x += fx * m; p.z += fz * m }

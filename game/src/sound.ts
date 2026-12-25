@@ -5,9 +5,9 @@ export type Surface = 'hard' | 'grass' | 'water'
 /** Everything the ear needs to know about this moment. */
 export interface Scene {
   x: number; z: number; yaw: number
-  car: { speed: number; throttle: number; slip: number } | null
+  car: { speed: number; throttle: number; slip: number; /** Two wheels sound higher, and an electric scooter only hums. */ kind?: 'scooter' | 'motorcycle' | 'kick' | null } | null
   /** Moving cars nearby, with something that stays the same per car. */
-  traffic: { id: object; x: number; z: number; speed: number }[]
+  traffic: { id: object; x: number; z: number; speed: number; high?: boolean }[]
   people: number // walking within earshot
   river: number // metres to the water
   green: number // 0 to 1, trees around
@@ -280,13 +280,13 @@ export class Sound {
       const v = Math.abs(s.car.speed), g = GEARS.findIndex((_, i) => v < GEARS[i + 1]), part = (v - GEARS[g]) / (GEARS[g + 1] - GEARS[g])
       const goal = 850 + (g ? 1500 : 200) + part * (g ? 2100 : 3300) + (s.car.throttle > 0 ? 260 : 0) - (v < 0.4 ? 200 : 0)
       this.rpm += (goal - this.rpm) * Math.min(1, dt * 7)
-      const f = this.rpm / 30, load = s.car.throttle > 0 ? 1 : 0.35
+      const two = s.car.kind, hum = two === 'kick', load = s.car.throttle > 0 ? 1 : 0.35, f = hum ? 150 + v * 62 : (this.rpm / 30) * (two === 'scooter' ? 1.75 : two === 'motorcycle' ? 1.3 : 1)
       to(e.a.frequency, f, 0.03); to(e.b.frequency, f / 2, 0.03)
       to(e.tone.frequency, 260 + this.rpm * 0.12 + load * 520)
-      to(e.gain.gain, 0.13 + load * 0.11 + v * 0.0012)
-      to(e.air.gain, 0.02 + v * 0.0045 + load * 0.015)
+      to(e.gain.gain, hum ? Math.min(0.035, v * 0.008) : (0.13 + load * 0.11 + v * 0.0012) * (two === 'scooter' ? 0.75 : 1))
+      to(e.air.gain, (0.02 + v * 0.0045 + load * 0.015) * (hum ? 0.4 : 1))
       to(this.skid.gain, v > 3 ? Math.min(0.75, Math.max(0, s.car.slip - 1.4) * 0.17) : 0, 0.04)
-      to(this.wind.gain, Math.min(0.06, v * v * 0.00005))
+      to(this.wind.gain, Math.min(two ? 0.12 : 0.06, v * v * (two ? 0.00016 : 0.00005)))
     } else {
       this.rpm = 850
       for (const g of [e.gain, e.air, this.skid, this.wind]) to(g.gain, 0, 0.12)
@@ -298,7 +298,7 @@ export class Sound {
     for (const { c } of near) {
       const v = this.voices.find(o => o.id === c.id) ?? this.voices.find(o => !o.id)
       if (!v) continue
-      const p = this.place(c, 70), speed = Math.abs(c.speed), f = (31 + (speed % 6.5) * 5.5 + speed * 1.5) * v.turn
+      const p = this.place(c, 70), speed = Math.abs(c.speed), f = (31 + (speed % 6.5) * 5.5 + speed * 1.5) * v.turn * (c.high ? 1.7 : 1)
       v.id = c.id
       to(v.osc.frequency, f, 0.12); to(v.sub.frequency, f / 2, 0.12)
       to(v.tone.frequency, 170 + speed * 34)
@@ -311,7 +311,7 @@ export class Sound {
     to(this.siren.gain.gain, far ? 0.015 + far.gain * 0.13 : 0, 0.15)
     if (far) to(this.siren.pan.pan, far.pan)
 
-    const inside = s.car ? 0.55 : 1 // the car body keeps street noise out
+    const inside = s.car && !s.car.kind ? 0.55 : 1 // the car body keeps street noise out
     to(this.hum.gain, 0.16 * inside, 0.5)
     to(this.murmur.gain, Math.min(1, s.people / 14) * 0.18 * inside, 0.4)
     to(this.water.gain, Math.max(0, 1 - s.river / 32) ** 2 * 0.19 * inside, 0.3)

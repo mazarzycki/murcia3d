@@ -10,7 +10,7 @@ export interface Pose {
   lean: number // upper body forward
   hands: [[number, number], [number, number]] // left, right: height above the ground, distance in front
   feet: [[number, number], [number, number]]
-  roll?: number; helmet?: number; cup?: boolean
+  roll?: number; helmet?: number; /** A helmet for motorcycles, round the whole head. */ full?: boolean; cup?: boolean
 }
 /** What is needed to draw someone. flat: 0 upright, 1 swimming. down: 0 standing, 1 lying on the ground. */
 export interface Figure { x: number; y: number; z: number; heading: number; pace: number; stride: number; flat: number; down: number; look: Look; wave?: number; pose?: Pose | null }
@@ -119,7 +119,7 @@ export function reach(down: number, out: number, first: number, second: number, 
 }
 
 export class Crowd {
-  private cup: Copies; private helmet: Copies
+  private cup: Copies; private helmet: Copies; private dome: Copies
   private torso: Copies; private hips: Copies; private head: Copies; private torsoW: Copies; private hipsW: Copies; private headW: Copies; private beard: Copies; private hair: Record<Style, Copies>; private skirt: Copies; private bag: Copies
   private thigh: Copies; private shin: Copies; private upper: Copies; private fore: Copies
   constructor(scene: THREE.Scene, max: number) {
@@ -155,6 +155,9 @@ export class Crowd {
     this.beard = make(hair([onSkull(around(124, 112, 96, 96, 96), around(168, 158, 118, 100, 100), t => 0.015 + 0.1 * Math.sqrt(Math.max(0, 1 - (t * 2 - 1) ** 4)), 88), ball(0.024, 0, 1.573, 0.1, 1.5, 0.27, 0.55)]), strands)
     this.cup = make(join([tinted(new THREE.CylinderGeometry(0.03, 0.024, 0.09, 9).translate(0, 0.045, 0), '#e8c15a'), tinted(new THREE.CylinderGeometry(0.0305, 0.0305, 0.016, 9).translate(0, 0.09, 0), '#ffffff')]), plain)
     this.helmet = make(join([tinted(onSkull(none, around(58, 74, 84, 92, 98), t => 0.12 + 0.13 * Math.sqrt(1 - t ** 6))), ...[-0.045, 0, 0.045].map(x => tinted(new THREE.BoxGeometry(0.014, 0.02, 0.15).translate(x, 1.758, -0.01), '#333'))]), plain)
+    // Shell, chin and a dark visor.
+    const chin = onSkull(a => (a < 62 ? 112 : 124), around(140, 138, 134, 134, 134), t => 0.42 - 0.1 * t, 100)
+    this.dome = make(join([tinted(onSkull(none, around(62, 66, 128, 132, 134), t => 0.26 + 0.04 * Math.sqrt(1 - t ** 6))), tinted(chin), tinted(onSkull(() => 60, () => 114, () => 0.24, 82), '#14181d')]), plain)
     this.skirt = make(tinted(skirt()), fabric)
     this.bag = make(join([tinted(new THREE.CapsuleGeometry(0.12, 0.17, 4, 12).scale(1.05, 1, 0.62).translate(0, 1.2, -0.19)), tinted(new THREE.CapsuleGeometry(0.09, 0.06, 3, 10).scale(1, 0.9, 0.45).translate(0, 1.12, -0.265), '#ddd'), ...[-1, 1].map(x => tinted(new THREE.TorusGeometry(0.14, 0.014, 5, 14, Math.PI).rotateY(Math.PI / 2).rotateX(-0.1).rotateZ(0).scale(1, 1, 0.82).translate(x * 0.1, 1.3, 0.0), '#ccc'))]), fabric)
     this.thigh = make(tinted(cloth([[0, 0.04], [0.06, 0.035], [0.084, -0.03], [0.086, -0.12], [0.074, -0.3], [0.066, -0.42], [0.064, -0.47], [0.05, -0.51], [0, -0.53]], 1.06, 14)), fabric, 2)
@@ -165,7 +168,7 @@ export class Crowd {
     this.fore = make(join([tinted(cloth([[0, 0.02], [0.039, 0.01], [0.041, -0.05], [0.034, -0.16], [0.026, -0.235], [0, -0.24]], 1, 12)), tinted(ball(0.036, 0, -0.268, 0, 0.5, 1.15, 0.95)), ...fingers, tinted(new THREE.CapsuleGeometry(0.01, 0.035, 2, 6).rotateX(-0.6).translate(0, -0.262, 0.036))]), plain, 2)
   }
   draw(people: Figure[], eye: THREE.Vector3) {
-    const all = [this.cup, this.helmet, this.torso, this.hips, this.head, this.torsoW, this.hipsW, this.headW, this.beard, ...Object.values(this.hair), this.skirt, this.bag, this.thigh, this.shin, this.upper, this.fore]
+    const all = [this.cup, this.helmet, this.dome, this.torso, this.hips, this.head, this.torsoW, this.hipsW, this.headW, this.beard, ...Object.values(this.hair), this.skirt, this.bag, this.thigh, this.shin, this.upper, this.fore]
     all.forEach(c => c.begin())
     const root = new THREE.Matrix4(), bent = new THREE.Matrix4(), raised = new THREE.Matrix4(), a = new THREE.Matrix4(), b = new THREE.Matrix4(), t = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ')
     const shirt = new THREE.Color(), trousers = new THREE.Color(), skin = new THREE.Color(), hair = new THREE.Color(), bag = new THREE.Color()
@@ -181,9 +184,9 @@ export class Crowd {
       const skull = o?.lean ? raised.copy(top).multiply(a.makeTranslation(0, NECK, 0)).multiply(b.makeRotationX(-o.lean * 0.85)).multiply(a.makeTranslation(0, -NECK, 0)) : root
       ;(l.woman ? this.torsoW : this.torso).add(top, shirt); (l.woman ? this.hipsW : this.hips).add(root, trousers); (l.woman ? this.headW : this.head).add(skull, skin)
       const style = l.style ?? (l.long ? 'long' : 'short')
-      this.hair[o?.helmet !== undefined && (style === 'curls' || style === 'bun') ? 'short' : style].add(skull, hair)
+      this.hair[o?.helmet !== undefined && (style === 'curls' || style === 'bun' || o.full) && style !== 'long' ? 'short' : style].add(skull, hair)
       if (l.beard && !l.woman) this.beard.add(skull, hair)
-      if (o?.helmet !== undefined) this.helmet.add(skull, bag.set(o.helmet))
+      if (o?.helmet !== undefined) (o.full ? this.dome : this.helmet).add(skull, bag.set(o.helmet))
       const mix = (l.shirt * 7 + l.trousers + Math.round(l.size * 1000)) % 100, dress = !l.plain && l.woman && mix < 45 && !f && !o
       if (dress) this.skirt.add(root, trousers)
       else if (!l.plain && mix > 84 && !f && !back && (!o || o.drop < 0.1)) this.bag.add(top, bag.set(BAGS[mix % 4]))

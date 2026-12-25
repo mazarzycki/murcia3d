@@ -1,3 +1,4 @@
+import { KICK, MOTORCYCLE, parked, SCOOTER } from './bikes'
 import * as THREE from 'three'
 import { seeded, type City } from './city'
 import type { Collision, Vec } from './collision'
@@ -11,13 +12,13 @@ import type { Vehicle } from './vehicle'
  * Everything that stands around in the streets: café terraces, planters, bins, benches, scooters, posters, signs, containers and the
  * goods in front of some shops. Light things fly away when a car hits them, heavy ones are solid.
  */
-type Kind = 'table' | 'parasol' | 'chair' | 'board' | 'planter' | 'tree' | 'bin' | 'bench' | 'scooter' | 'container' | 'crates' | 'pots' | 'poster0' | 'poster1' | 'poster2' | 'parking' | 'noentry' | 'speed'
+type Kind = 'table' | 'parasol' | 'chair' | 'board' | 'planter' | 'tree' | 'bin' | 'bench' | 'scooter' | 'motorbike' | 'kick' | 'container' | 'crates' | 'pots' | 'poster0' | 'poster1' | 'poster2' | 'parking' | 'noentry' | 'speed'
 export interface Item { kind: Kind; x: number; z: number; a: number; c: THREE.Color | null; fly: Flight | null; /** Chairs belong to a table. */ table?: Item }
 interface Flight { x: number; y: number; z: number; vx: number; vy: number; vz: number; turn: THREE.Quaternion; axis: THREE.Vector3; spin: number; still: boolean }
 /** max: how many are drawn at once. size: for bumping into it. solid: does not move. */
 const TRAITS: Record<Kind, { max: number; size: number; solid?: boolean; printed?: boolean; low: number }> = {
   table: { max: 90, size: 0.4, low: 0.35 }, parasol: { max: 50, size: 0.4, low: 0.9 }, chair: { max: 160, size: 0.28, low: 0.3 }, board: { max: 40, size: 0.3, low: 0.2 },
-  planter: { max: 90, size: 0.42, low: 0.3 }, tree: { max: 60, size: 0.32, low: 0.4 }, bin: { max: 70, size: 0.26, low: 0.25 }, bench: { max: 60, size: 0.6, low: 0.25 }, scooter: { max: 60, size: 0.45, low: 0.35 },
+  planter: { max: 90, size: 0.42, low: 0.3 }, tree: { max: 60, size: 0.32, low: 0.4 }, bin: { max: 70, size: 0.26, low: 0.25 }, bench: { max: 60, size: 0.6, low: 0.25 }, scooter: { max: 60, size: 0.45, low: 0.35 }, motorbike: { max: 40, size: 0.45, low: 0.35 }, kick: { max: 40, size: 0.3, low: 0.12 },
   container: { max: 40, size: 0.72, solid: true, low: 0.5 }, crates: { max: 24, size: 0.6, low: 0.35 }, pots: { max: 24, size: 0.6, low: 0.25 },
   poster0: { max: 16, size: 0.5, solid: true, printed: true, low: 1 }, poster1: { max: 16, size: 0.5, solid: true, printed: true, low: 1 }, poster2: { max: 16, size: 0.5, solid: true, printed: true, low: 1 },
   parking: { max: 24, size: 0.12, printed: true, low: 0.2 }, noentry: { max: 24, size: 0.12, printed: true, low: 0.2 }, speed: { max: 24, size: 0.12, printed: true, low: 0.2 },
@@ -40,7 +41,6 @@ function shapes(christmas: boolean): Partial<Record<Kind, THREE.BufferGeometry>>
     g.computeVertexNormals()
     cloth.push(tinted(g, i % 2 ? '#ffffff' : '#efe8d6'))
   }
-  const wheel = (z: number) => tinted(new THREE.TorusGeometry(0.2, 0.065, 7, 16).rotateY(Math.PI / 2).translate(0, 0.265, z), '#1b1c1e')
   return {
     table: join(table),
     parasol: join(cloth),
@@ -50,7 +50,7 @@ function shapes(christmas: boolean): Partial<Record<Kind, THREE.BufferGeometry>>
     tree: join([tinted(new THREE.CylinderGeometry(0.27, 0.19, 0.44, 14).translate(0, 0.22, 0), '#ffffff'), cyl(0.24, 0.24, 0.02, 0, 0.42, 0, '#4a3626', 12), cyl(0.026, 0.034, 0.75, 0, 0.42, 0, '#7a6650', 6), ...leaves(44, 0, 1.42, 0, 0.34, 0.36, 0.13, green, 7), ...leaves(9, 0, 1.42, 0, 0.42, 0.42, 0.045, [christmas ? '#e8b93a' : '#f28a1e'], 8)]),
     bin: join([cyl(0.2, 0.17, 0.62, 0, 0.18, 0, '#2f5d46', 14), cyl(0.225, 0.225, 0.05, 0, 0.8, 0, '#24483a', 14), cyl(0.21, 0.21, 0.035, 0, 0.98, 0, '#24483a', 14), ...[0, 2.09, 4.19].map(a => cyl(0.012, 0.012, 0.16, Math.cos(a) * 0.18, 0.84, Math.sin(a) * 0.18, dark, 5)), cyl(0.05, 0.07, 0.2, 0, 0, 0, dark, 8), cyl(0.202, 0.196, 0.08, 0, 0.55, 0, '#e8e4d4', 14)]),
     bench: join([...[-0.15, 0, 0.15].map(z => box(1.6, 0.04, 0.12, 0, 0.45, z, wood)), ...[0.6, 0.76].map((y, i) => box(1.6, 0.11, 0.03, 0, y, -0.23 - i * 0.03, wood)), ...[-0.65, 0.65].flatMap(x => [box(0.05, 0.44, 0.42, x, 0.22, 0, dark), box(0.05, 0.5, 0.05, x, 0.65, -0.21, dark)])]),
-    scooter: join([wheel(0.62), wheel(-0.6), box(0.26, 0.09, 0.62, 0, 0.3, 0.1, dark), tinted(new THREE.SphereGeometry(0.3, 10, 7).scale(0.62, 0.72, 1.35).translate(0, 0.52, -0.42), '#ffffff'), tinted(new THREE.BoxGeometry(0.34, 0.6, 0.07).rotateX(-0.28).translate(0, 0.62, 0.47), '#ffffff'), tinted(new THREE.CylinderGeometry(0.03, 0.04, 0.75, 7).rotateX(-0.28).translate(0, 0.66, 0.52), dark), box(0.24, 0.09, 0.66, 0, 0.78, -0.36, '#22252a'), tinted(new THREE.BoxGeometry(0.18, 0.05, 0.34).translate(0, 0.42, 0.62), '#ffffff'), box(0.6, 0.035, 0.035, 0, 1.02, 0.38, dark), ...[-1, 1].flatMap(s => [cyl(0.022, 0.022, 0.12, s * 0.27, 0.96, 0.38, dark, 6), tinted(new THREE.SphereGeometry(0.05, 7, 5).scale(1.2, 0.8, 0.4).translate(s * 0.27, 1.14, 0.38), '#b9c4c9')]), tinted(new THREE.SphereGeometry(0.085, 9, 6).scale(1, 0.9, 0.6).translate(0, 0.92, 0.45), '#fdf6dc'), box(0.12, 0.07, 0.03, 0, 0.62, -0.86, '#b3161f'), box(0.32, 0.28, 0.3, 0, 0.99, -0.72, '#2b2f33')]),
+    scooter: parked(SCOOTER), motorbike: parked(MOTORCYCLE), kick: parked(KICK),
     container: join([box(1.3, 1.12, 1, 0, 0.7, 0, '#ffffff'), box(1.36, 0.1, 1.06, 0, 1.3, 0, '#ffffff'), tinted(new THREE.CylinderGeometry(0.5, 0.5, 1.28, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.55, 1).translate(0, 1.33, 0), '#ffffff'), box(0.42, 0.16, 0.05, 0, 1.12, 0.51, '#1d1f22'), box(0.36, 0.3, 0.03, 0, 0.72, 0.51, '#f4f4ee'), ...[[-1, -1], [1, 1], [-1, 1], [1, -1]].map(([i, k]) => cyl(0.09, 0.09, 0.07, i * 0.52, 0.02, k * 0.38, '#1d1f22', 9))]),
     crates: join([...[[-0.42, 0.5, 0], [0.42, 0.5, 1], [-0.42, 0.88, 2], [0.42, 0.88, 3]].flatMap(([x, y, k]) => { const z = y > 0.6 ? -0.24 : 0.2, r = seeded(k + 3); return [box(0.74, 0.18, 0.46, x, y, z, '#b98a55'), ...Array.from({ length: 17 }, (_, i) => tinted(new THREE.IcosahedronGeometry(0.066, 1).translate(x - 0.28 + (i % 6) * 0.112, y + 0.1 + r() * 0.02, z - 0.15 + Math.floor(i / 6) * 0.14), ['#f28a1e', '#f5d23a', '#c8312b', '#6fa83a'][k]))] }), box(1.66, 0.4, 0.42, 0, 0.2, 0.2, '#7a5636'), box(1.66, 0.78, 0.42, 0, 0.39, -0.24, '#6a4a2e')]),
     pots: join([[-0.55, 0.1, 0], [0, 0.2, 1], [0.55, 0.05, 2], [-0.28, -0.25, 3], [0.3, -0.28, 4]].flatMap(([x, z, k]) => { const h = k > 2 ? 0.42 : 0.24; return [cyl(0.17, 0.13, h, x, 0, z, ['#b5633f', '#8f9aa0', '#c97a50'][k % 3], 12), ...leaves(12, x, h + 0.14, z, 0.17, 0.1, 0.07, green, k + 20), ...leaves(10, x, h + 0.2, z, 0.17, 0.09, 0.05, [['#e8506a', '#ffd3dc'], ['#f5d23a', '#fff3b0'], ['#8f5bd0', '#d9c4f5'], ['#c8202c', '#f0665a'], ['#ffffff', '#f3e9d2']][k], k + 30)] })),
@@ -122,7 +122,7 @@ export class Clutter {
     for (const k of Object.keys(TRAITS) as Kind[]) this.copies[k] = new Copies(scene, all[k]!, k === 'parasol' ? cloth : TRAITS[k].printed ? print : plain, TRAITS[k].max)
   }
   private place(city: City, walks: Sidewalks, cars: Vec[], avoid: [number, number, number][]) {
-    const r = seeded(88), { net, world } = this
+    const r = seeded(88), more = seeded(89), two = () => (more() < 0.3 ? 'motorbike' : 'scooter'), { net, world } = this
     // Where people walk, in small squares
     const W = 6, lines = new Map<string, [number, number, number, number][]>()
     walks.points.forEach((p, i) => { for (const l of p.to) { if (l.n < i) continue; const q = walks.points[l.n], n = Math.max(1, Math.ceil(l.d / 3)), seen = new Set<string>(); for (let k = 0; k <= n; k++) { const key = `${Math.floor((p.x + ((q.x - p.x) * k) / n) / W)},${Math.floor((p.z + ((q.z - p.z) * k) / n) / W)}`; if (seen.has(key)) continue; seen.add(key); const list = lines.get(key); if (list) list.push([p.x, p.z, q.x, q.z]); else lines.set(key, [[p.x, p.z, q.x, q.z]]) } } })
@@ -207,7 +207,9 @@ export class Clutter {
             if (luck < 0.2) { const [x, z] = at(0, 0.42); if (fits(x, z, 0.24, 0.42)) put('bin', x, z, road) }
             else if (luck < 0.36) { const [x, z] = at(0, 0.5); if (fits(x, z, 0.4, 0.55)) put('planter', x, z, road, pick(POTS)) }
             else if (luck < 0.5) { for (const off of [2.5, 3.4, 0.55]) { const [x, z] = at(0, off); if (!fits(x, z, 0.75, off < 1 ? 0.6 : 0.8)) continue; put('bench', x, z, road + (off > 1 ? 0 : Math.PI)); break } }
-            else if (luck < 0.62 && town) { const n = 1 + Math.floor(r() * r() * 5); for (let k = 0; k < n; k++) { const [x, z] = at(k * 0.95, 1.15); if (!fits(x, z, 0.42, 0.62) || net.onRoad(...at(k * 0.95, 0.3), 0)) { const [X, Z] = at(k * 2, 0.5); if (fits(X, Z, 0.4, 0.55)) put('scooter', X, Z, Math.atan2(dx * s, dz * s), pick(SCOOTERS)); continue } put('scooter', x, z, road + 0.25, pick(SCOOTERS)) } }
+            else if (luck < 0.62 && town) { const n = 1 + Math.floor(r() * r() * 5); for (let k = 0; k < n; k++) { const [x, z] = at(k * 0.95, 1.15); if (!fits(x, z, 0.42, 0.62) || net.onRoad(...at(k * 0.95, 0.3), 0)) { const [X, Z] = at(k * 2, 0.5); if (fits(X, Z, 0.4, 0.55)) put(two(), X, Z, Math.atan2(dx * s, dz * s), pick(SCOOTERS)); continue } put(two(), x, z, road + 0.25, pick(SCOOTERS)) }
+              // Sometimes an electric scooter stands next to them.
+              if (more() < 0.75) for (const d of [-0.95, n * 0.95 + 0.1, -1.6]) { const [x, z] = at(d, 1); if (!fits(x, z, 0.3, 0.55) || net.onRoad(...at(d, 0.3), 0)) continue; put('kick', x, z, road + 0.4, SCOOTERS[Math.floor(more() * SCOOTERS.length)]); break } }
             else if (luck < 0.7 && !small && town) { const first = Math.floor(r() * 4); for (let k = 0; k < 3; k++) { const [x, z] = at(k * 1.6, 0.85); if (fits(x, z, 0.75, 0.95)) put('container', x, z, road, WASTE[(first + k) % 4]) } }
             else if (luck < 0.79 && !small) { const [x, z] = at(0, 0.6); if (fits(x, z, 0.55, 0.6)) put((['poster0', 'poster1', 'poster2'] as const)[Math.floor(r() * 3)], x, z, road + Math.PI / 2) }
             else if (luck < 0.88) { const [x, z] = at(0, 0.35); if (fits(x, z, 0.12, 0.35)) put(small ? 'speed' : r() < 0.6 ? 'parking' : 'speed', x, z, Math.atan2(-dx * s, -dz * s)) }
@@ -229,6 +231,22 @@ export class Clutter {
   private *near(x: number, z: number, reach: number) {
     for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((z - reach) / CELL); j <= Math.floor((z + reach) / CELL); j++) yield* this.cells.get(`${i},${j}`) ?? []
   }
+  /** The nearest scooter or motorcycle that you can take. */
+  bike(me: Vec, reach = 1.9): Item | null {
+    let best: Item | null = null
+    for (const o of this.near(me.x, me.z, reach)) {
+      if ((o.kind !== 'scooter' && o.kind !== 'motorbike' && o.kind !== 'kick') || (o.fly && !o.fly.still)) continue
+      const d = Math.hypot((o.fly?.x ?? o.x) - me.x, (o.fly?.z ?? o.z) - me.z)
+      if (d < reach) { reach = d; best = o }
+    }
+    return best
+  }
+  /** Takes something away for good. */
+  remove(o: Item) {
+    for (const l of this.cells.values()) { const i = l.indexOf(o); if (i >= 0) { l.splice(i, 1); break } }
+    this.flying = this.flying.filter(f => f !== o)
+    this.at = null
+  }
   /** All chairs with a table, and the benches. */
   seats() { return [...this.cells.values()].flatMap(l => l.filter(o => o.table || o.kind === 'bench')) }
   /** Low graphics show less of it. */
@@ -247,11 +265,12 @@ export class Clutter {
       if (v > 0.6) for (const o of this.near(car.x, car.z, 3.2)) {
         if ((o.fly && !o.fly.still) || TRAITS[o.kind].solid) continue
         const px = o.fly?.x ?? o.x, pz = o.fly?.z ?? o.z, dx = px - car.x, dz = pz - car.z, sn = Math.sin(car.heading), cs = Math.cos(car.heading), along = dx * sn + dz * cs, side = dx * cs - dz * sn, size = TRAITS[o.kind].size
-        if (Math.abs(along) > 2.15 + size || Math.abs(side) > 0.92 + size) continue
+        if (Math.abs(along) > car.long - 0.1 + size || Math.abs(side) > car.half - 0.03 + size) continue
         const k = 0.75 + Math.random() * 0.5
         o.fly = { x: px, y: o.fly ? o.fly.y : 0, z: pz, vx: car.vx * k + (Math.random() - 0.5) * 2 + cs * Math.sign(side) * 1.2, vz: car.vz * k + (Math.random() - 0.5) * 2 - sn * Math.sign(side) * 1.2, vy: Math.min(6.5, 1.1 + v * 0.2) * (0.7 + Math.random() * 0.6), turn: o.fly?.turn ?? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), o.a), axis: new THREE.Vector3(Math.random() - 0.5, (Math.random() - 0.5) * 0.4, Math.random() - 0.5).normalize(), spin: Math.min(14, 2 + v * 0.45), still: false }
         if (!this.flying.includes(o)) this.flying.push(o)
-        car.vx *= 0.97; car.vz *= 0.97
+        const slow = car.bike && size > 0.35 ? 0.8 : 0.97 // on two wheels you feel it
+        car.vx *= slow; car.vz *= slow
         bang = Math.max(bang, Math.min(5, 1 + v * 0.18))
       }
     }

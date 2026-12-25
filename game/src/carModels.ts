@@ -216,7 +216,7 @@ export class CarFleet {
     const m = new THREE.Matrix4(), w = new THREE.Matrix4(), e = new THREE.Euler(0, 0, 0, 'YXZ'), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), colour = new THREE.Color(), at = new THREE.Vector3(), size = new THREE.Vector3()
     for (const c of cars) {
       const away = Math.hypot(c.x - eye.x, c.z - eye.z)
-      if (away > 280 || c.y < -6) continue
+      if (away > 280 || c.y < -6 || c.kind >= KINDS) continue // two wheels are drawn in bikes.ts
       const d = DESIGNS[c.kind]
       if (c.y === 0 && away < 160) this.ground.add(w.compose(at.set(c.x, 0.035, c.z), q.setFromEuler(e.set(0, c.heading, 0)), size.set(d.width * 1.5, 1, d.nose * 2.5)))
       m.compose(at.set(c.x, c.y, c.z), q.setFromEuler(e.set(Math.min(0.5, -c.y * 0.12) - c.lean.pitch, c.heading, c.lean.roll)), one)

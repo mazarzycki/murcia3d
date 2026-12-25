@@ -44,7 +44,7 @@ export class Terraces {
       if (!p) continue
       for (const c of fast) {
         const dx = p.x - c.x, dz = p.z - c.z, sin = Math.sin(c.heading), cos = Math.cos(c.heading), way = Math.sign(c.speed), along = (dx * sin + dz * cos) * way, side = dx * cos - dz * sin, v = Math.abs(c.speed)
-        if (p.lying <= 0 && along < 2.6 && along > -2.4 && Math.abs(side) < 1.2) {
+        if (p.lying <= 0 && along < c.long + 0.35 && along > -c.long - 0.15 && Math.abs(side) < c.half + 0.25) {
           p.vx = c.vx * 0.75 + (side > 0 ? cos : -cos) * 1.5; p.vz = c.vz * 0.75 - (side > 0 ? sin : -sin) * 1.5
           p.lying = 3.5
           p.pose = null

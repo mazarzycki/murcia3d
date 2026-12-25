@@ -7,7 +7,7 @@ import type { Wallet } from './wallet'
 
 interface Order extends Vec { customer: Person; metres: number; done: number } // done = seconds since handing over, -1 before
 /** How many orders fit in each kind of car. */
-export const SPACE = [3, 3, 4, 5, 3, 2, 2, 2]
+export const SPACE = [3, 3, 4, 5, 3, 2, 2, 2, 2, 2, 1]
 /** Money for one order: distance, how warm the food still is, and a quarter more with your own car. */
 export function payment(metres: number, warm: number, own: boolean) {
   return Math.round((3 + metres * 0.009) * (0.5 + 0.8 * Math.max(0, warm)) * (own ? 1.25 : 1) * 2) / 2

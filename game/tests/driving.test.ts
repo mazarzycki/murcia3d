@@ -13,6 +13,7 @@ import { Clutter } from '../src/clutter'
 import { Grass } from '../src/grass'
 import { asMan, randomLook, reach, STYLES } from '../src/people'
 import { Dogs } from '../src/dogs'
+import { KICK, MOTORCYCLE, SCOOTER } from '../src/bikes'
 import { Riders } from '../src/riders'
 import { busyAt, Terraces } from '../src/terraces'
 import { assignShops, kindOf, KINDS, LIVELY, NAMES, SHOPS, unitsOf } from '../src/shopList'
@@ -694,9 +695,10 @@ test('cyclists ride in the street with the cars, without falls or jams', () => {
   t.resize(20); riders.resize(8)
   let falls = 0, all = 0, off = 0, moving = 0, still = 0
   riders.onFall = () => falls++
-  t.riders = riders.list
+  riders.taken = (n, last, h) => t.taken(n, last, h)
   for (let i = 0; i < 60 * 120; i++) {
     sig.step(1 / 60, null)
+    t.riders = riders.list.map(p => ({ x: p.bike.x, z: p.bike.z, heading: p.bike.heading, v: p.v, still: p.still, to: p.to, dist: p.dist, last: p.last }))
     t.step(1 / 60, me, [], () => true)
     riders.step(1 / 60, me, cars, [], () => true)
     if (i > 300 && i % 20 === 0) for (const p of riders.list) if (p.x < 1e5) { all++; if (!net.onRoad(p.bike.x, p.bike.z, 0.3)) off++; if (p.v > 1) moving++; still = Math.max(still, p.still) }
@@ -706,3 +708,82 @@ test('cyclists ride in the street with the cars, without falls or jams', () => {
   expect(off / all).toBeLessThan(0.02)
   expect(moving / all).toBeGreaterThan(0.6)
 }, 90000)
+test('nobody drives in circles, and no car waits forever', () => {
+  const { net, rnd, sig, t, cars, w, c } = life(8), riders = new Riders(null, net, w, sig, rnd, e => t.leads(e)), me = { ...net.spot({ x: c.spawn[0], z: c.spawn[1] }, true), y: 0 }
+  t.resize(24); riders.resize(8)
+  riders.taken = (n, last, h) => t.taken(n, last, h)
+  const spun = new Map<object, { x: number; z: number; h: number; i: number }>(), still = new Map<object, number>()
+  let circles = 0, all = 0, waits = 0
+  for (let i = 0; i < 60 * 150; i++) {
+    sig.step(1 / 60, null)
+    t.riders = riders.list.map(p => ({ x: p.bike.x, z: p.bike.z, heading: p.bike.heading, v: p.v, still: p.still, to: p.to, dist: p.dist, last: p.last }))
+    t.step(1 / 60, me, [], () => true)
+    riders.step(1 / 60, me, cars, [], () => true)
+    if (i < 600 || i % 30) continue
+    for (const p of [...cars, ...riders.list.map(r => r.bike)]) {
+      if (p.x > 1e5) { spun.delete(p); continue }
+      const a = spun.get(p)
+      // A full turn within a few metres.
+      if (!a || i - a.i > 60 * 12 || Math.hypot(p.x - a.x, p.z - a.z) > 9) spun.set(p, { x: p.x, z: p.z, h: p.heading, i })
+      else if (Math.abs(p.heading - a.h) > 6.2) { circles++; spun.delete(p) }
+    }
+    for (const p of t.pilots) if (p.car.x < 1e5) { const s = Math.abs(p.car.speed) < 0.4 ? (still.get(p) ?? 0) + 0.5 : 0; still.set(p, s); all++; if (s > 25) waits++ }
+  }
+  expect(circles).toBeLessThan(3)
+  expect(waits / all).toBeLessThan(0.02)
+}, 120000)
+test('drivers go round you when you stand in their lane', () => {
+  const { net, w, t, cars } = life(4)
+  // A straight two-way street, wide enough to pass.
+  const N = net.nodes
+  let best: { a: number; e: (typeof N)[0]['to'][0] } | null = null
+  N.forEach((n, a) => { for (const e of n.to) if (t.leads(e) && !e.one && e.w >= 6 && (!best || e.d > best.e.d)) best = { a, e } })
+  const { a, e } = best!, p = N[a], q = N[e.n], dx = (q.x - p.x) / e.d, dz = (q.z - p.z) / e.d, o = Math.min(e.w / 4, 2.4), me = { x: p.x + dx * e.d * 0.6 - dz * o, y: 0, z: p.z + dz * e.d * 0.6 + dx * o, pace: 0, heading: 0 }
+  t.resize(1)
+  const one = t.pilots[0]
+  Object.assign(one, { a, e, next: null, after: null, lane: 0, out: null })
+  const from = Math.max(4, e.d * 0.6 - 45)
+  Object.assign(one.car, { x: p.x + dx * from - dz * o, z: p.z + dz * from + dx * o, heading: Math.atan2(dx, dz) })
+  let near = 99, passed = false
+  for (let i = 0; i < 60 * 30 && !passed; i++) {
+    t.step(1 / 60, me, [me], () => false)
+    const x = one.car.x - me.x, z = one.car.z - me.z
+    near = Math.min(near, Math.hypot(x, z))
+    passed = x * dx + z * dz > 4
+  }
+  expect(passed).toBe(true)
+  expect(near).toBeGreaterThan(1.3)
+  expect(cars.length).toBe(1)
+  expect(w.isFree(one.car.x, one.car.z, 0.9)).toBe(true)
+})
+test('scooters and motorcycles ride like two wheels: quick, narrow, and you can fall off', () => {
+  const open = new Collision({ ...JSON.parse(readFileSync('public/world/city.json', 'utf8')), buildings: [], river: [], surfaces: [], trees: [] } as City), at = { x: 0, z: 0 }
+  const top = (kind: number) => { const v = new Vehicle(at.x, at.z, 0, 0, kind); let best = 0; for (let i = 0; i < 60 * 25; i++) { v.step(1 / 60, { throttle: 1, steer: 0, handbrake: false }, open); v.x = at.x; v.z = at.z; best = Math.max(best, v.speed) } return best * 3.6 }
+  expect(top(KICK)).toBeGreaterThan(20); expect(top(KICK)).toBeLessThan(27)
+  expect(top(SCOOTER)).toBeGreaterThan(65); expect(top(SCOOTER)).toBeLessThan(90)
+  expect(top(MOTORCYCLE)).toBeGreaterThan(top(0))
+  // It turns in a smaller circle than a car, and leans into the bend.
+  const turn = (kind: number) => { const v = new Vehicle(at.x, at.z, 0, 0, kind); v.vz = 4; for (let i = 0; i < 60; i++) { v.vx = Math.sin(v.heading) * 4; v.vz = Math.cos(v.heading) * 4; v.step(1 / 60, { throttle: 0.02, steer: 1, handbrake: false }, open) } return v }
+  expect(Math.abs(turn(SCOOTER).heading)).toBeGreaterThan(Math.abs(turn(0).heading))
+  expect(turn(SCOOTER).heading).toBeLessThan(0) // to the right
+  expect(turn(SCOOTER).lean.roll).toBeGreaterThan(0.1)
+  // A car pushes a motorcycle away, not the other way round, and a hard knock throws the rider off.
+  const bike = new Vehicle(0, 0, 0, 0, MOTORCYCLE), car = new Vehicle(0, -3, 0, 0, 0)
+  car.vz = 12
+  for (let i = 0; i < 20; i++) { car.z += car.vz / 60; bike.z += bike.vz / 60; car.bump(bike) }
+  expect(bike.thrown).toBeGreaterThan(7)
+  expect(car.speed).toBeGreaterThan(6)
+  expect(bike.speed).toBeGreaterThan(car.speed - 0.5)
+})
+test('parked scooters can be taken from the street', () => {
+  const { c, w, net } = life(), walks = new Sidewalks(net, w)
+  assignShops(c.buildings, c.places.filter(p => LIVELY.includes(p.n)))
+  const clutter = new Clutter(null, c, w, net, walks, [], []), of = (k: string) => [...clutter.cells.values()].flat().filter(o => o.kind === k)
+  for (const k of ['scooter', 'motorbike', 'kick']) if (!c.sample) expect(of(k).length).toBeGreaterThan(100)
+  const one = of('scooter')[0], n = of('scooter').length
+  const found = clutter.bike({ x: one.x + 0.5, z: one.z })!
+  expect(['scooter', 'motorbike', 'kick']).toContain(found.kind)
+  clutter.remove(one)
+  expect(of('scooter').length).toBe(n - 1)
+  expect(clutter.bike({ x: one.x + 500, z: one.z + 900 }, 0.01)).toBe(null)
+})

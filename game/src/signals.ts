@@ -37,7 +37,14 @@ export class Signals {
       if (!groups.includes(1)) return // nothing crosses
       const shift = taken.length * 7.3
       into.forEach(([a, n, h], i) => {
-        const d = Math.hypot(N[n].x - N[a].x, N[n].z - N[a].z), at = Math.max(d * 0.45, d - 8)
+        let d = Math.hypot(N[n].x - N[a].x, N[n].z - N[a].z), back = Math.max(8, net.reach(n))
+        // Streets come in short pieces: go back piece by piece until the stop line is well before the junction.
+        while (d < back && net.arms(a) === 2 && !core.has(a)) {
+          const before = N[a].to.find(e => e.n !== n && e.road && N[e.n].to.some(b => b.n === a && b.car))
+          if (!before || core.has(before.n)) break
+          back -= d; n = a; a = before.n; d = before.d; h = Math.atan2(N[n].x - N[a].x, N[n].z - N[a].z)
+        }
+        const at = Math.max(d * 0.45, d - back)
         this.approaches.set(`${a}>${n}`, { x: N[a].x + Math.sin(h) * at, z: N[a].z + Math.cos(h) * at, heading: h, at, group: groups[i], shift, w: this.width([a, n, h]), pole: this.kerb(N[a].x + Math.sin(h) * at, N[a].z + Math.cos(h) * at, h, this.width([a, n, h])) })
       })
       taken.push({ x, z })
