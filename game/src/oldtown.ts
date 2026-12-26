@@ -1,65 +1,15 @@
 import type { Batch } from './chunk'
 import type { Building, City } from './city'
-import { brick, Front, plain, stone, tileRing, type Lit, type Paint, type Shops, type Win } from './fronts'
+import { NORTH } from './domingo'
+import { brick, Front, plain, stone, tileRing, type Lit, type Shops, type Win } from './fronts'
 import { colour as tone, type P2 } from './granvia'
+import { at, BROWN, flats, GREEN, IRON, shopOf, shops, WHITE, WOOD, type House } from './parts'
 
 /**
  * The real houses around the Cathedral: Plaza del Cardenal Belluga, Plaza de la Cruz, Plaza Hernández Amores, Plaza and Calle de los Apóstoles.
  * Outlines come from the land registry. Heights, windows and colours were measured and described by eye on photographs from Wikimedia
  * Commons, most of them 360° pictures. No photograph is used in the game. See FACTS.md.
  */
-interface House {
-  name: string
-  /** Its number in the map, and a place in it. */
-  s: number; at: P2; far?: number
-  /** Heights in the land registry are floors of 3.1 m. These are the real ones. */
-  h?: (old: number) => number
-  /** Walls towards yards and neighbours. */
-  side: string
-  /** Corners from left to right, as you stand in front of it, and how to draw what is between them. */
-  fronts: [P2[], (g: Front) => void][]
-  roof?: (t: Batch, corner: (x: number, z: number) => P2) => void
-  /** Leave the chimneys and aerials of ordinary houses away. */
-  bare?: boolean
-}
-const IRON = '#2b2c2e', GREEN = '#3f8f7e', WOOD = '#8a5233', BROWN = '#4f4238', WHITE = '#efece4'
-const shopOf = (kind: number, name: number) => kind * 12 + name
-const at = (n: number, a: number, b: number) => Array.from({ length: n }, (_, i) => a + ((b - a) * (i + 0.5)) / n)
-
-/** Shops in a row with pillars between them and a ledge above. */
-function shops(g: Front, a: number, b: number, h: number, ids: number[], pillar: Paint | null, ledge?: string, front = 9, d = 0) {
-  const n = ids.length, w = (b - a) / n
-  ids.forEach((id, i) => g.shop(a + i * w, a + (i + 1) * w, h, id, front, d))
-  if (pillar) for (let i = 0; i <= n; i++) { const s = Math.min(b - 0.22, Math.max(a + 0.22, a + i * w)); g.box(s - 0.22, s + 0.22, 0, h, d, d + 0.14, pillar.c, g.body, pillar.m === 'stone' ? 17 : 0) }
-  if (ledge) g.box(a, b, h - 0.12, h + 0.14, d - 0.02, d + 0.24, ledge)
-}
-const WIDE: Record<string, number> = { w: 2.7, W: 3.3, b: 3.2, B: 4.2, g: 3.5, s: 2, '.': 1.1, n: 1.9 }
-/** Floors of a block of flats: w window, W wide window, b balcony, B wide balcony, g glazed bay, s small window, n narrow window, . wall. */
-function flats(g: Front, a: number, b: number, y0: number, y1: number, floors: number, cols: string, p: Paint, o: { trim?: string; bars?: string; frame?: string; glazed?: string; slab?: string; reach?: number; cloth?: string[]; band?: string; leaf?: string } = {}) {
-  const high = (y1 - y0) / floors, all = [...cols].reduce((n, c) => n + WIDE[c], 0), trim = o.trim ?? '#e6dcc8'
-  for (let f = 0; f < floors; f++) {
-    const y = y0 + f * high, list: Win[] = []
-    let s = a
-    for (const c of cols) {
-      const w = (WIDE[c] / all) * (b - a), m = s + w / 2, cloth = o.cloth && g.dice() < 0.35 ? o.cloth[Math.floor(g.dice() * o.cloth.length)] : undefined
-      if (c === 'w') list.push({ m, w: 1.25, y: y + 0.95, h: high - 1.55, trim, frame: o.frame, sill: true, leaf: o.leaf })
-      else if (c === 'W') list.push({ m, w: Math.min(2.2, w - 0.6), y: y + 0.95, h: high - 1.55, trim, frame: o.frame, sill: true, many: 2 })
-      else if (c === 'n') list.push({ m, w: 0.85, y: y + 0.2, h: high - 0.8, trim, frame: o.frame, rail: 0, bars: o.bars, leaf: o.leaf })
-      else if (c === 's') list.push({ m, w: 0.8, y: y + 1.2, h: Math.min(0.95, high - 1.5), trim, frame: o.frame })
-      else if (c === 'b' || c === 'B') list.push({ m, w: c === 'B' ? 2.4 : 1.5, y: y + 0.08, h: high - 0.75, trim, frame: o.frame, rail: o.reach ?? 0.85, long: Math.min(w - 0.35, c === 'B' ? 3.7 : 2.6), bars: o.bars, slab: o.slab, cloth, many: c === 'B' ? 3 : 2, leaf: o.leaf })
-      s += w
-    }
-    g.storey(a, b, y, y + high, p, list)
-    if (o.band) g.box(a, b, y - 0.09, y + 0.09, -0.02, 0.06, o.band, g.mid)
-  }
-  let s = a
-  for (const c of cols) { // bays run through all floors
-    const w = (WIDE[c] / all) * (b - a)
-    if (c === 'g') g.bay(s + 0.25, s + w - 0.25, Array.from({ length: floors + 1 }, (_, f) => y0 + f * high), 0.8, { c: p.c, glass: o.glazed ?? '#5a4335', n: 3, low: 0.95 })
-    s += w
-  }
-}
-
 // ---------------------------------------------------------------- Palacio Episcopal
 
 const MAUVE = plain('#b9958e'), RED = '#bd6450', SAND = '#c9a47e', PINK = brick('#d3a383')
@@ -551,6 +501,7 @@ export const HOUSES: House[] = [
   { name: 'seminary', s: 95, at: [-20, 50], far: 60, h: h => (h > 12 ? 15.2 : h), side: '#cf9a66', bare: true, fronts: [[[[-5, 37], [-53, 19]], seminary(30)], [[[9, 52], [-5, 37]], seminary(null)]], roof: (t, c) => { tileRing(t, [c(9, 52), c(-5, 37), c(-53, 19), c(-60, 66)], 15.2, 0.8, 4.6, 1.7, '#c4794f') } },
   { name: 'seminary, east part', s: 232, at: [8, 60], far: 22, h: h => (h > 12 ? 15.2 : h), side: '#cf9a66', fronts: [[[[19, 63], [9, 52]], seminary(null)]] },
   { name: 'white balconies', s: 93, at: [-157, -18], far: 22, h: h => (h < 24 ? 23 : h), side: '#dedcd4', fronts: [[[[-168, -9], [-146, -17]], roundWhite], [[[-146, -17], [-145, -20], [-147, -26], [-149, -28]], roundWhite]] },
+  ...NORTH,
 ]
 /** The round tower with its dome at the corner of Calle Barrionuevo. */
 function domeOn(t: Batch, corner: (x: number, z: number) => P2) {
@@ -581,11 +532,18 @@ export function addOldTown(city: City) {
     for (const b of mine) {
       b.own = n; b.side = o.side; if (o.bare) b.bare = true
       const old = b.h
-      if (o.h) b.h = o.h(old)
+      if (o.h) { const r = b.r[0]; let x = 0, z = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; z += r[i + 1] } b.h = o.h(old, (x * 2) / r.length, (z * 2) / r.length) }
       let e = 0
       for (const r of b.r) for (let i = 0; i < r.length; i += 2) {
         const j = (i + 2) % r.length, k = e++, ax = r[i], az = r[i + 1], bx = r[j], bz = r[j + 1]
         for (const [q, l] of lines.entries()) if (Math.max(on(ax, az, l), on(bx, bz, l), on((ax + bx) / 2, (az + bz) / 2, l)) < (b.e[k] > 0 ? 0.25 : 0.75) && (bx - ax) * (l[l.length - 1][0] - l[0][0]) + (bz - az) * (l[l.length - 1][1] - l[0][1]) > 0 && (b.e[k] <= 0 || old > b.e[k] + 0.5)) { b.e[k] = -2; tops[q] = Math.max(tops[q], b.h); break }
+      }
+    }
+    if (o.fit) for (const b of mine) {
+      let e = 0
+      for (const r of b.r) for (let i = 0; i < r.length; i += 2) {
+        const j = (i + 2) % r.length, k = e++, x = (r[i] + r[j]) / 2, z = (r[i + 1] + r[j + 1]) / 2
+        if (b.e[k] > 0) for (const c of mine) if (c !== b && c.r.some(q => q.some((_, m) => m % 2 === 0 && on(x, z, [[q[m], q[m + 1]], [q[(m + 2) % q.length], q[(m + 3) % q.length]]]) < 0.12))) { b.e[k] = c.h; break }
       }
     }
     mine[0].f = n; mine[0].line = lines; mine[0].tops = tops
@@ -606,6 +564,7 @@ export function addOldTown(city: City) {
 export function drawHouse(b: Building, body: Batch, mid: Batch, fine: Batch, rails: Batch, shopping: Shops = { lit: [], asked: [], got: b.ids }): Lit[] {
   const o = HOUSES[b.f!], all = b.line!.flat()
   o.fronts.forEach(([, draw], i) => draw(new Front(b.line![i], body, mid, fine, rails, luck(b.f! * 31 + i), shopping, b.tops![i] || b.h)))
+  o.loose?.((p, high = b.h) => new Front(p, body, mid, fine, rails, luck(b.f! * 31 + 17), shopping, high), body)
   o.roof?.(body, (x, z) => { let best: P2 = [x, z], d = 4; for (const c of all) { const q = Math.hypot(c[0] - x, c[1] - z); if (q < d) { d = q; best = c } } return best })
   return shopping.lit
 }

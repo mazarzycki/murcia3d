@@ -60,7 +60,7 @@ export function wallOff(city: City, world: Collision) {
   const c = Math.cos(SIGN.turn), s = Math.sin(SIGN.turn), half = SIGN.size * 2
   world.addRoom([[-half, 0], [half, 0], [half, -SIGN.deep], [-half, -SIGN.deep]].flatMap(([u, w]) => [CX + SIGN.x - s * u - c * w, CZ + SIGN.z + c * u - s * w]), 3.6)
   const t = city.planted ?? []
-  for (let i = 0; i < t.length; i += 6) if (t[i + 2] !== 4 && !t[i + 5]) world.addPost(t[i], t[i + 1], t[i + 2] === 2 ? 0.36 : 0.24)
+  for (let i = 0; i < t.length; i += 6) if (t[i + 2] !== 4 && !t[i + 5]) world.addPost(t[i], t[i + 1], t[i + 2] === 12 ? 0.72 * t[i + 3] : t[i + 2] === 2 ? 0.36 * Math.min(1, t[i + 3] * 1.2) : 0.24)
 }
 
 /** The letters, seen from the fountain: 1 is the height of the M. Outlines and holes, all of them hollow like the real ones. */

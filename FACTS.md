@@ -58,6 +58,16 @@ Around the Cathedral (`game/src/oldtown.ts`, `game/src/squares.ts`, `mapbuilder/
 - Guessed, because no photo shows it: the west side of the Palacio Episcopal, the town hall towards Calle Arenal and Calle San Patricio, the side of the museum towards the street for cars, the back sides of corner houses, and most of the offices with the dark red roof.
 - Free: all shops, cafés and their names. No photo is in the game.
 
+Plaza de Santo Domingo and Plaza de Julián Romea (`game/src/domingo.ts`, `game/src/gardens.ts`, `mapbuilder/santo_domingo.py`), checked on 26 December 2026: 30 houses, from the church of Santo Domingo and Casa Cerdá to Teatro Romea and Palacio González Campuzano.
+
+- Outlines: land registry (Catastro). Heights, windows, doors and colours: measured and described from photos on Wikimedia Commons, among others by chisloup, Santiago López-Pastor, Zarateman, Bertobarc90, Murcianboy, Gregorico, Atrevi87 and Mariano González Beltrán, and from facade photos of the land registry. They are from different years, so a front may have changed.
+- Paving, flower beds, trees, awnings, kiosks, pergola, the tall glass lamps and the net of pale lines in front of the theatre: official aerial photograph (PNOA, CC BY 4.0 scne.es) and OpenStreetMap.
+- Moved up to a few metres, so that nobody walks through them: the kiosks, some awnings, three trees and the monument to human rights.
+- Simplified: the figures of both monuments, the two giants over the door of Palacio Almodóvar, the carvings of the theatre, and its steps, which are flat in the game.
+- Guessed, because no photo shows it: parts of the west front of the church, the walls in Calle Arco de Santo Domingo, the back and side walls of many houses, and three plain houses.
+- Not there yet: the monument to Ricardo Codorníu beside the ficus.
+- Free: shops and their names. No photo is in the game.
+
 Around Nueva Condomina (`game/src/condomina.ts`, `game/src/dryland.ts`): outlines of the halls come from the land registry, car parks and streets from OpenStreetMap. Seen on the official aerial photograph (PNOA, [IGN](https://pnoa.ign.es/), CC BY 4.0 scne.es) and drawn by hand: the long white roof like a boat with its two openings and solar panels, the shorter roof across its northern end, the pointed roof in the west, the dark hall in the north-west, the mast with a ring in the south-east, the ravines, the planted slopes, the palm trees of the boulevard, the trees between the parked cars, the round garden and the diamond paving in front of the stadium. Described from facade photos of the land registry (2014): the long ribbed front in the south with the name, and the large shops with coloured gates. No photo is used in the game. Not confirmed: heights of the roofs and the mast (estimated from shadows), and the fronts in the north, east and west, which only follow the style. The signs say what a shop sells, not its real name. The ravines are deeper in reality; the land in the game is flat.
 
 Removed: "the red letters are three metres tall". The town hall announced three metres [before they were built](https://web.murcia.es/noticia/la-plaza-circular-se-convertira-en-uno-de-los-hitos-de-entrada-murcia), but no source confirms the real size.

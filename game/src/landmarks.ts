@@ -65,7 +65,7 @@ export class Kit {
   }
 }
 
-export const buildLandmarks = (city: City): THREE.Mesh[] => [...bridges(city), ...theatre(city)]
+export const buildLandmarks = (city: City): THREE.Mesh[] => bridges(city)
 
 /** The sides of a named bridge, as pairs of points above the water. */
 function sides(city: City, name: string) {
@@ -104,30 +104,4 @@ function bridges(city: City) {
     out.push(k.mesh())
   }
   return out
-}
-/** Front of Teatro Romea, towards its square. */
-function theatre(city: City) {
-  const p = city.places.find(o => o.n === 'Teatro Romea')
-  if (!p) return []
-  const b = city.buildings.filter(o => o.s === -1 && Math.abs(o.r[0][0] - p.x) < 60 && Math.abs(o.r[0][1] - p.z) < 60).map(o => {
-    const xs = o.r[0].filter((_, i) => i % 2 === 0), zs = o.r[0].filter((_, i) => i % 2)
-    return { x0: Math.min(...xs), x1: Math.max(...xs), z1: Math.max(...zs), h: o.h, a: (Math.max(...xs) - Math.min(...xs)) * (Math.max(...zs) - Math.min(...zs)) }
-  }).filter(o => o.x1 - o.x0 > 15 && o.x0 < p.x + 10 && o.x1 > p.x - 10).sort((q, w) => w.z1 - q.z1)[0] // the part on the square
-  if (!b) return []
-  const k = new Kit(), w = Math.min(26, b.x1 - b.x0 - 4), wall = '#d9a384', h = 15.5
-  k.frame.makeRotationY(Math.PI / 2 - 0.05).setPosition((b.x0 + b.x1) / 2, 0, b.z1 - 0.2) // looks south
-  k.box(1.6, h, w, 0.2, 0, 0, wall)
-  for (const y of [5, 10.4]) k.box(2, 0.5, w + 0.6, 0.1, y, 0, TRIM)
-  k.box(2.4, 0.8, w + 1, 0.1, h, 0, TRIM)
-  k.box(1.2, 2.2, 9, 0.1, h + 0.8, 0, wall); k.box(1.6, 0.4, 9.6, 0.1, h + 3, 0, TRIM)
-  for (let i = -2; i <= 2; i++) {
-    const z = i * (w / 5.4)
-    k.arch(2.6, 4.3, -0.6, 0.1, z, TRIM, 0.2); k.arch(1.9, 3.7, -0.8, 0.1, z, '#5a3420', 0.2)
-    k.arch(2.2, 4, -0.6, 5.9, z, TRIM, 0.2); k.arch(1.6, 3.5, -0.8, 6, z, '#3d4e5c', 0.2)
-    k.box(0.3, 2.6, 1.8, -0.65, 11.6, z, TRIM); k.box(0.32, 2, 1.3, -0.7, 11.9, z, '#3d4e5c')
-  }
-  for (let i = -3; i <= 2; i++) k.box(0.5, h - 5.6, 0.7, -0.7, 5.5, (i + 0.5) * (w / 5.4), TRIM)
-  const m = k.mesh()
-  m.userData.solid = true
-  return [m]
 }

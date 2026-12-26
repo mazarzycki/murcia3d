@@ -5,7 +5,7 @@ import { box, join, tinted } from './shapes'
 import { dark } from './textures'
 
 /**
- * What stands on the squares around the Cathedral: the wide awnings of the terraces, the stone cross with its posts and chains, a small
+ * What stands on the squares around the Cathedral, and the wide awnings of the terraces on all squares of the old town: the stone cross with its posts and chains, a small
  * fountain and large pots. Their places come from the official aerial photograph and 360° pictures on Wikimedia Commons.
  */
 type P2 = [number, number]
@@ -19,6 +19,12 @@ const ROWS: { from: P2; to: P2; n: number; wide: number; deep: number; cloth: st
   { from: [-101.6, -18.6], to: [-82.6, -22.8], n: 5, wide: 4.7, deep: 5, cloth: '#b9a98c', stripe: '#8d7c62' },
   { from: [-77.4, -23.6], to: [-70, -25.2], n: 2, wide: 5.2, deep: 5, cloth: '#d8cfbb', stripe: '#b3a489' },
   { from: [46.4, -32.2], to: [54.6, -36.6], n: 2, wide: 5, deep: 3.4, cloth: '#cdb893', stripe: '#a4604a' },
+  // Plaza de Santo Domingo, beside the palace of the Pagán family, and Plaza de Julián Romea
+  { from: [-76.2, -359.9], to: [-65.9, -363], n: 3, wide: 4.9, deep: 4, cloth: '#ece8dd', stripe: '#6f7472' },
+  { from: [-57.4, -365.6], to: [-57.3, -365.63], n: 1, wide: 4.8, deep: 3.8, cloth: '#ece8dd', stripe: '#6f7472' },
+  { from: [-189.6, -327.4], to: [-189.6, -332.7], n: 2, wide: 5.1, deep: 5.4, cloth: '#d6c5a2', stripe: '#a98f66' },
+  { from: [-179.4, -326.8], to: [-179.4, -332.1], n: 2, wide: 5.1, deep: 5.4, cloth: '#d6c5a2', stripe: '#a98f66' },
+  { from: [-227.2, -335.7], to: [-222.3, -334.7], n: 2, wide: 4.8, deep: 3.3, cloth: '#efe9da', stripe: '#9a4b43' },
 ]
 const CROSS: P2 = [-18.9, -80.2], FOUNTAIN: P2 = [-13.6, 17]
 const POTS: P2[] = [[-113.7, 3.2], [-109, 2.5], [-125.6, 6.2], [-75.6, 9.1], [-72, 8.4]]
@@ -101,7 +107,7 @@ export class Squares {
     this.group.add(stone, roof, this.jets)
   }
   draw(eye: THREE.Vector3, you: { x: number; y: number; z: number }, time: number) {
-    this.group.visible = Math.hypot(eye.x + 40, eye.z + 25) < 420
+    this.group.visible = Math.hypot(eye.x + 40, eye.z + 25) < 420 || Math.hypot(eye.x + 130, eye.z + 350) < 300
     this.you.value.set(you.x, you.y + 1.3, you.z)
     this.jets.scale.set(1, 1 + Math.sin(time * 5) * 0.03, 1); this.jets.rotation.y = time * 0.7
   }

@@ -64,7 +64,9 @@ python mapbuilder/build_city.py build
 | Real people in the streets: who is who, waiting, walking | `game/src/folk.ts`, made by `folk/` |
 | Full screen button | `game/src/fullscreen.ts` |
 | Real fronts on Gran Vía | `LOOKS` in `game/src/granvia.ts` |
-| Real houses around the Cathedral | `HOUSES` in `game/src/oldtown.ts`, tools in `game/src/fronts.ts` |
+| Real houses around the Cathedral | `HOUSES` in `game/src/oldtown.ts`, tools in `game/src/fronts.ts` and `game/src/parts.ts` |
+| Real houses on Plaza de Santo Domingo and Plaza de Julián Romea, Teatro Romea | `NORTH` in `game/src/domingo.ts` |
+| Flower beds, pergola, kiosks, monuments and lamps on those two squares | `game/src/gardens.ts`, paving in `mapbuilder/santo_domingo.py` |
 | Paving, awnings and the cross on those squares | `mapbuilder/old_town.py`, `STONES` in `game/src/chunk.ts`, `game/src/squares.ts` |
 | Shopping centre, large shops and their signs in the north | `game/src/condomina.ts`, `UNITS` for the shops |
 | Ravines, bushes, trees on car parks, paving around the stadium | `game/src/dryland.ts` |
@@ -80,7 +82,7 @@ python mapbuilder/build_city.py build
 | The recordings themselves | `sounds/make.py`, listed in `sounds/SOURCES.md` |
 | Car designs | `DESIGNS` in `game/src/carModels.ts` |
 | Outside of the Cathedral | `game/src/cathedral.ts` |
-| Bridges and Teatro Romea | `game/src/landmarks.ts` |
+| Bridges | `game/src/landmarks.ts` |
 | Rock of Monteagudo, castle, Christ | `HILL_…` in `mapbuilder/build_city.py`, `mapbuilder/build_hill.py`, `game/src/castle.ts`, `game/src/hillPaths.ts` |
 | Start position and church heights | `START`, `TALL` in `mapbuilder/build_city.py` |
 | Parked cars, traffic, pedestrians, shadow detail | `PARKED` and `QUALITY` in `game/src/main.ts` |
