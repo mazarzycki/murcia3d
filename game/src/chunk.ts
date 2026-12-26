@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { City, Ring } from './city'
 import { WATER_Y } from './collision'
+import { isCathedral } from './cathedral'
 import { drawHall, hallOf } from './condomina'
 import { drawFronts, heightOf, lookOf, SPLIT } from './granvia'
 import { hipRoof } from './roofs'
@@ -146,7 +147,7 @@ export function buildChunk(o: ChunkData): Chunk {
 
   const rails = new Batch(), fine = new Map<string, [mid: Batch, fine: Batch]>()
   for (const real of [...o.buildings, ...o.far]) {
-    if (real.s === -2) continue // the stadium has its own model
+    if (real.s === -2 || isCathedral(real)) continue // these have their own models
     const own = lookOf(real), b = own?.tall ? { ...real, h: heightOf(real, own), e: real.e.map(k => (k > 0 ? k * own.tall! : k)) } : real
     const stone = b.s < 0, shed = b.s === -3, seed = Math.max(0, b.s)
     // Tall blocks are mostly modern, low houses mostly traditional.

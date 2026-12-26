@@ -3,6 +3,7 @@ import { groupRings, type City, type Ring } from './city'
 import { Batch, buildChunk, partition, TILE, type Arrays, type Chunk, type ChunkData, type Many } from './chunk'
 import { WATER_Y } from './collision'
 import { buildLandmarks } from './landmarks'
+import { buildCathedral } from './cathedral'
 import { buildLetters } from './condomina'
 import { buildDryland } from './dryland'
 import { buildNames, railMaterial } from './granvia'
@@ -39,9 +40,11 @@ export class Scenery {
   constructor(city: City, bays: number[], reflections: THREE.Texture) {
     this.parts = partition(city, bays)
     this.water = new THREE.MeshStandardMaterial({ color: '#3f8078', roughness: 0.12, metalness: 0.1, envMap: reflections, envMapIntensity: 0.8 })
+    const church = buildCathedral(city)
+    for (const { mesh, reach } of church) if (reach) { mesh.geometry.computeBoundingSphere(); const c = mesh.geometry.boundingSphere!.center; mesh.visible = false; this.near.push({ x: c.x, z: c.z, mesh, r: reach }) }
     const plants = buildTrees(city)
     for (const mesh of plants) if (mesh.userData.reach) { const c = mesh.boundingSphere!.center; mesh.visible = false; this.near.push({ x: c.x, z: c.z, mesh, r: mesh.userData.reach as number }) }
-    this.group.add(...banks(city, this.mat), ...plants, ...buildLandmarks(city), buildNames(city.buildings), buildLetters(city.buildings), buildDryland(city))
+    this.group.add(...banks(city, this.mat), ...plants, ...church.map(c => c.mesh), ...buildLandmarks(city), buildNames(city.buildings), buildLetters(city.buildings), buildDryland(city))
     try {
       this.worker = new Worker(new URL('./chunk.worker.ts', import.meta.url), { type: 'module' })
       this.worker.onmessage = e => { this.arrived.push(e.data as Chunk) }

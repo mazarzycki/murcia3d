@@ -77,7 +77,8 @@ python mapbuilder/build_city.py build
 | Sounds and their volume | `game/src/sound.ts` |
 | The recordings themselves | `sounds/make.py`, listed in `sounds/SOURCES.md` |
 | Car designs | `DESIGNS` in `game/src/carModels.ts` |
-| Cathedral model | `game/src/landmarks.ts` |
+| Outside of the Cathedral | `game/src/cathedral.ts` |
+| Bridges and Teatro Romea | `game/src/landmarks.ts` |
 | Start position and church heights | `START`, `TALL` in `mapbuilder/build_city.py` |
 | Parked cars, traffic, pedestrians, shadow detail | `PARKED` and `QUALITY` in `game/src/main.ts` |
 
