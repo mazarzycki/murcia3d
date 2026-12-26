@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { seeded, type City } from './city'
-import type { Vec } from './collision'
+import type { Collision, Vec } from './collision'
 import { FIELD } from './league'
 import { box, join, tinted } from './shapes'
 import { Spectators } from './spectators'
@@ -74,6 +74,12 @@ export function addArena(city: City) {
   city.palms = []
   for (const [x0, x1] of LAWNS) for (let x = x0 + 5; x < x1 - 3; x += 8.5) for (const z of [-137, -148]) { const p = fromArena(x + (z < -140 ? 3 : 0), z); city.palms.push(p.x, p.z) }
   return true
+}
+/** The columns in front of the main entrance, the posts of its canopy, the beds and the round columns at the corners. */
+export function closeFront(world: Collision) {
+  const front = -(B + WALL), quad = (x: number, z: number, w: number, d: number) => world.addThing([[-w, -d], [w, -d], [w, d], [-w, d]].flatMap(([a, b]) => { const p = fromArena(x + a, z + b); return [p.x, p.z] }), true)
+  for (let x = -25; x <= 25; x += 10) quad(x, front - 0.3, 0.28, 0.45)
+  for (const x of [-6.6, 6.6]) quad(x, front - 4.3, 0.15, 0.15)
 }
 /** Where you buy a ticket and go in: the main entrance in the west. */
 export const door = fromArena(0, -(B + WALL + 3.4))

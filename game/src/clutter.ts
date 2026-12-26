@@ -252,14 +252,18 @@ export class Clutter {
   /** Low graphics show less of it. */
   quality(high: boolean) { this.reach = high ? REACH : 55; this.at = null }
 
+  /** Where you stood a moment ago. */
+  private was = { x: 0, z: 0 }
   /** One fixed step. Returns how hard the car hit something, for the sound. */
   step(dt: number, me: Vec | null, car: Vehicle | null) {
     let bang = 0
     if (me) for (const o of this.near(me.x, me.z, 1.2)) { // you walk around things
       if (o.fly || TRAITS[o.kind].solid) continue
       const dx = me.x - o.x, dz = me.z - o.z, d = Math.hypot(dx, dz), min = TRAITS[o.kind].size + 0.28
-      if (d < min && d > 1e-4) { const x = me.x + (dx / d) * (min - d), z = me.z + (dz / d) * (min - d); if (this.world.isFree(x, z, 0.3)) { me.x = x; me.z = z } }
+      if (d < min && d > 1e-4) { const x = me.x + (dx / d) * (min - d), z = me.z + (dz / d) * (min - d); if (this.world.isFree(x, z, 0.3)) { me.x = x; me.z = z; continue }
+        if (Math.hypot(me.x - this.was.x, me.z - this.was.z) < 0.6 && Math.hypot(this.was.x - o.x, this.was.z - o.z) >= d) { me.x = this.was.x; me.z = this.was.z } } // it stands against a wall: stop
     }
+    if (me) this.was = { x: me.x, z: me.z }
     if (car && car.y === 0) {
       const v = Math.hypot(car.vx, car.vz)
       if (v > 0.6) for (const o of this.near(car.x, car.z, 3.2)) {

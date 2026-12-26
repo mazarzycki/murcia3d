@@ -13,6 +13,9 @@ const EDGE = 8
 /** Slopes that you can walk up, but not drive. */
 export const SLOPE = 16
 
+/** Things in the street: benches, shelters, columns. They stop you and what you drive, but not the walkers, who keep to their own lines. */
+export const THINGS = 32
+
 /** Rooms you can enter lie beyond this line, far outside the map. */
 export const INDOORS = 3000
 /** The city is flat, so walls are lines on the ground looked up through a grid. */
@@ -41,6 +44,10 @@ export class Collision {
   addRoom(r: number[], h: number) { this.addLine(r, h, STREET, true) }
   /** A solid post, such as a bollard. */
   addPost(x: number, z: number, s = 0.12) { this.addLine([x - s, z - s, x + s, z - s, x + s, z + s, x - s, z + s], 1, STREET, true) }
+  /** A handrail or a net: a line you cannot step through. */
+  addRail(line: number[], h = 1) { this.addLine(line, h, STREET, false) }
+  /** Something in the street that you have to walk around, as a line or a closed shape. */
+  addThing(line: number[], closed = false) { this.addLine(line, 0.9, THINGS, closed) }
   /** The foot of a hill: stops wheels, not feet. */
   addSlope(line: number[]) { this.addLine(line, 0, SLOPE, false) }
   /** At the border of the map? */

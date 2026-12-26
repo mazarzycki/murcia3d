@@ -2,13 +2,14 @@ import * as THREE from 'three'
 import { Carver, type P2, type P3 } from './carver'
 import { seeded } from './city'
 import { seenFromFar } from './hill'
+import { drawRails, drawSteps, offPath, type HillPath } from './hillPaths'
 
 /**
  * The castle of Monteagudo and the statue of Christ on top. The plan follows the official aerial photograph (PNOA), the heights and the towers
  * were measured on photographs from Wikimedia Commons against the known height of the statue (14 m). No photograph is used in the game.
  * Numbers are metres east and north of the middle of the city, and metres above the sea, like on the plans.
  */
-const EARTH = '#cbb193', EDGE = '#b59a7a', BRICK = '#a86f52', CREAM = '#d5cab4', WHITE = '#ece8de', IRON = '#3d3a36', STONE = '#a8987f'
+const EARTH = '#cbb193', EDGE = '#b59a7a', BRICK = '#a86f52', CREAM = '#d5cab4', WHITE = '#ece8de', IRON = '#3d3a36'
 /** The statue looks over the plain to the city: south-west. */
 export const LOOKS = THREE.MathUtils.degToRad(215)
 export const STATUE = { east: 2620, north: 4087 }
@@ -48,12 +49,18 @@ function rammed(glow: number) {
 
 type Ground = (x: number, z: number) => number
 
-export function buildCastle(sea: number, at: Ground, paths: { w: number; k: 'steps' | 'path'; p: number[] }[]): THREE.Mesh[] {
+/** `solid` gets the outline of every wall and tower, so nobody walks through them. */
+export function buildCastle(sea: number, at: Ground, paths: HillPath[], rails: P3[][], solid: (ring: number[], top: number) => void): THREE.Mesh[] {
   const c = new Carver(), f = new Carver(), y = (alt: number) => alt - sea, r = seeded(17)
   const low = (e: number, n: number, d = 5) => { let q = 1e9; for (const a of [-d, 0, d]) for (const b of [-d, 0, d]) q = Math.min(q, at(e + a, -(n + b))); return q - 1.5 }
+  const stop = (ring: P2[], top: number) => { // The steps cross over a low wall: there it is no obstacle.
+    const x = ring.reduce((a, p) => a + p[0], 0) / ring.length, z = ring.reduce((a, p) => a + p[1], 0) / ring.length
+    if (ring.some(([x, z]) => top > at(x, z) + 0.6) && !paths.some(q => offPath(q, x, z) < q.w / 2 + 2)) solid(ring.flat(), top)
+  }
   /** A tower with a square plan: middle, half widths, turn, height above the sea. Its top is worn away unevenly. */
   const tower = (e: number, n: number, w: number, d: number, top: number, turn = 0, worn = 1) => {
-    const foot = low(e, n, Math.max(w, d))
+    const foot = low(e, n, Math.max(w, d)), ca = Math.cos(turn), sa = Math.sin(turn)
+    stop([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]): P2 => { const x = i * (w + 0.3), z = j * (d + 0.3); return [e + x * ca + z * sa, -n - x * sa + z * ca] }), y(top) - 1.5)
     c.blocks = 1
     c.place(e, 0, -n, turn, () => {
       const cut = w > 3 ? [-w, -w * 0.25, w * 0.45, w] : [-w, w * 0.2, w]
@@ -76,6 +83,7 @@ export function buildCastle(sea: number, at: Ground, paths: { w: number; k: 'ste
       const p: P2 = [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n], q: P2 = [a[0] + (b[0] - a[0]) * (i + 1) / n, a[1] + (b[1] - a[1]) * (i + 1) / n], t = y(top0 + (top1 - top0) * (i + 0.5) / n) - r() * 1.1, foot = Math.min(low(p[0], p[1], 2), low(q[0], q[1], 2))
       c.colour = EARTH; c.dim = 0.9 + r() * 0.1
       const v = (g: P2, s: number, h: number): P3 => [g[0] + sx * s, h, -(g[1] + sn * s)]
+      stop(([[p, -1], [q, -1], [q, 1], [p, 1]] as [P2, number][]).map(([g, s]): P2 => { const o = v(g, s, 0); return [o[0], o[2]] }), t)
       c.quad(v(p, -1, foot), v(q, -1, foot), v(q, -1, t), v(p, -1, t)); c.quad(v(q, 1, foot), v(p, 1, foot), v(p, 1, t), v(q, 1, t))
       c.quad(v(p, 1, foot), v(p, -1, foot), v(p, -1, t), v(p, 1, t)); c.quad(v(q, -1, foot), v(q, 1, foot), v(q, 1, t), v(q, -1, t))
       c.colour = EDGE; c.quad(v(p, -1, t), v(q, -1, t), v(q, 1, t), v(p, 1, t))
@@ -129,23 +137,7 @@ export function buildCastle(sea: number, at: Ground, paths: { w: number; k: 'ste
     for (let i = 0; i < 4; i++) f.place(0, 0, 0, (i * Math.PI) / 2, () => { for (const h of [0.55, 1.05]) f.bar([[-3.15, t + 0.35 + h, -3.15], [-3.15, t + 0.35 + h, 3.15]], () => 0.035, 4); for (let k = 0; k <= 4; k++) f.bar([[-3.15, t + 0.35, -3.15 + k * 1.575], [-3.15, t + 1.42, -3.15 + k * 1.575]], () => 0.04, 4); f.box(-3.6, -3.1, t + 1.5, t + 1.95, -2.7, -2.0, true) })
     christ(c, f, t + 0.35)
   }))
-  // ---- the terrace below the cliff, and handrails beside the steps
-  f.colour = STONE; f.blocks = 0
-  const TERRACE: P2[] = [[2573, 4054.5], [2588, 4052.4], [2612, 4053], [2617, 4056], [2616, 4066]]
-  for (let i = 0; i + 1 < TERRACE.length; i++) {
-    const [a, b] = [TERRACE[i], TERRACE[i + 1]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3))
-    for (let k = 0; k < n; k++) { const p = [k / n, (k + 1) / n].map((q): P2 => [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q]), g = p.map(([e, m]) => at(e, -m)); f.colour = IRON; for (const h of [0.5, 1]) f.bar([[p[0][0], g[0] + h, -p[0][1]], [p[1][0], g[1] + h, -p[1][1]]], () => 0.03, 4); f.bar([[p[0][0], g[0] - 0.2, -p[0][1]], [p[0][0], g[0] + 1.04, -p[0][1]]], () => 0.04, 4) }
-  }
-  for (const q of paths) if (q.k === 'steps') {
-    for (let i = 0; i + 3 < q.p.length; i += 2) {
-      const [ax, az, bx, bz] = q.p.slice(i, i + 4), l = Math.hypot(bx - ax, bz - az), n = Math.floor(l / 0.42)
-      f.place(ax, 0, az, Math.atan2(bx - ax, bz - az), () => {
-        for (let k = 0; k < n; k++) { const d = ((k + 0.5) / n) * l, g = at(ax + ((bx - ax) * d) / l, az + ((bz - az) * d) / l); if (g < 0.05) continue; f.colour = k % 2 ? '#b3a68f' : '#beb29c'; f.box(-q.w / 2, q.w / 2, g - 0.35, g + 0.07, d - l / n / 2, d + l / n / 2) }
-        f.colour = IRON
-        for (let k = 0; k < Math.floor(l / 2.4); k++) { const g = (d: number) => at(ax + ((bx - ax) * d) / l, az + ((bz - az) * d) / l), d0 = k * 2.4, d1 = Math.min(l, d0 + 2.4); if (g(d0) < 0.05) continue; f.bar([[-q.w / 2, g(d0), d0], [-q.w / 2, g(d0) + 0.95, d0], [-q.w / 2, g(d1) + 0.95, d1]], () => 0.028, 4) }
-      })
-    }
-  }
+  drawSteps(f, paths); drawRails(f, rails)
   const walls = new THREE.Mesh(c.geometry(), rammed(0.42)), fine = new THREE.Mesh(f.geometry(), rammed(0.42))
   fine.userData.reach = 520
   return [walls, fine]

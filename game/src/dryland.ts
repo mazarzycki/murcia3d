@@ -125,7 +125,7 @@ export function plantLots(city: City, bays: number[], net: Navigation, world: Co
     if (!shops && z > -6225 && x < -1610) continue // no trees on the decks of the shopping centre
     trees.push([px, pz]); own.push(px, pz, BALL, 0.9 + r() * 0.25, 0.95 + r() * 0.15, 0); world.addPost(px, pz, 0.16)
   }
-  for (const [x, z] of [...COLUMNS, [MAST.x, MAST.z]]) world.addPost(x, z, x === MAST.x ? 0.8 : 0.22)
+  for (const [x, z] of [...COLUMNS, [MAST.x, MAST.z]]) world.addPost(x, z, x === MAST.x ? 1.1 : 0.22)
   for (let i = 0; i < own.length; i += 6) if (own[i + 1] < DRY && own[i + 2] === PALM) world.addPost(own[i], own[i + 1], 0.24)
 }
 

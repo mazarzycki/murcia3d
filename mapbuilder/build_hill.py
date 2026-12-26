@@ -68,28 +68,60 @@ base = float(map_coordinates(sheet, [[(4105 - Y0) / STEP], [(2620 - X0) / STEP]]
 lift = np.where(inside, np.maximum(0, alt - sheet), 0)
 lift *= np.clip(edge / 12, 0, 1) ** 0.7
 
-# The paths are level from side to side and climb evenly.
-paths = []
-for ids, wide, kind in b.HILL_PATHS:
+# The paths: round corners, a height for every point. The game draws them, their steps and their handrails from these numbers (hillPaths.ts).
+def round_corners(pts, cut=3.0):
+    p = [np.array(q, float) for q in pts]
+    out = [p[0]]
+    for a, c, e in zip(p, p[1:], p[2:]):
+        la, le = np.hypot(*(a - c)), np.hypot(*(e - c))
+        s, t = c + (a - c) / la * min(cut, la * 0.45), c + (e - c) / le * min(cut, le * 0.45)
+        out += [(1 - k) ** 2 * s + 2 * k * (1 - k) * c + k * k * t for k in np.linspace(0, 1, 5)]
+    return LineString([*out, p[-1]])
+
+
+def ground(xy):
+    return map_coordinates(lift, [(xy[:, 1] - Y0) / STEP, (xy[:, 0] - X0) / STEP], order=1, mode="nearest")
+
+
+paths, done = [], []
+for ids, wide, kind in sorted(b.HILL_PATHS, key=lambda q: q[2]):  # the wide path first, because the steps begin and end on it
     line = []
     for i in ids:
         pts = ways[abs(i)][::-1] if i < 0 else ways[abs(i)]
         line += pts[1:] if line else pts
-    line = LineString(line).segmentize(1.5)
+    line = round_corners(line)
+    level = None
+    if kind == "steps":  # from edge to edge of the wide path, not over it
+        for other, xy, h, w in done:
+            rest = line.difference(other.buffer(w / 2 + 0.1))
+            line = max(getattr(rest, "geoms", [rest]), key=lambda q: q.length)
+        level = done[0]
+    line = line.segmentize(1.5)
     xy = np.array(line.coords)
-    h = map_coordinates(lift, [(xy[:, 1] - Y0) / STEP, (xy[:, 0] - X0) / STEP], order=1, mode="nearest")
+    h = ground(xy)
     n = 9 if wide > 2 else 5
     h = np.convolve(np.pad(h, n // 2, mode="edge"), np.ones(n) / n, "valid")
-    if kind == "steps" and wide < 1.7:  # the steps to the castle climb evenly from the terrace to the gate, or they would be too steep
-        run = np.r_[0, np.cumsum(np.hypot(*np.diff(xy, axis=0).T))]
+    run = np.r_[0, np.cumsum(np.hypot(*np.diff(xy, axis=0).T))]
+    if level:  # meets the wide path at its height
+        for end in (0, -1):
+            if line.distance(level[0]) < 3 and distance(points(*xy[end]), level[0]) < 3:
+                k = np.argmin(np.hypot(*(level[1] - xy[end]).T))
+                h += (level[2][k] - h[end]) * np.clip(1 - np.abs(run - run[end]) / 12, 0, 1)
+    if wide < 1.7:  # the steps to the castle climb evenly from the terrace to the gate, or they would be too steep
         h = h[0] + (h[-1] - h[0]) * run / run[-1]
+        # There is a wall of rock on their inner side only. On the outer side the view is open.
+        for r, c in np.argwhere((distance(points(gx, gy), line) < 24) & inside):
+            k = np.argmin(np.hypot(xy[:, 0] - gx[r, c], xy[:, 1] - gy[r, c]))
+            if away[r, c] > distance(points(*xy[k]), TOP) - 0.4:
+                d = np.hypot(xy[k, 0] - gx[r, c], xy[k, 1] - gy[r, c])
+                lift[r, c] = min(lift[r, c], h[k] - 0.25 + 0.1 * max(0, d - 2) + 1.4 * max(0, d - 13))
+    done.append((line, xy, h, wide))
     d = distance(points(gx, gy), line)
-    close = np.argwhere((d < wide / 2 + 6) & inside)
-    for r, c in close:
+    for r, c in np.argwhere((d < wide / 2 + 6) & inside):
         k = np.argmin(np.hypot(xy[:, 0] - gx[r, c], xy[:, 1] - gy[r, c]))
         s = np.clip((d[r, c] - wide / 2 - 1.2) / 4.5, 0, 1)
         lift[r, c] = h[k] * (1 - s) + lift[r, c] * s
-    paths.append({"w": wide, "k": kind, "p": [round(float(v), 1) for x, y in line.simplify(0.35).coords for v in (x, -y)]})
+    paths.append({"w": wide, "k": kind, "p": [round(float(v), 2) for x, y in xy for v in (x, -y)], "h": [round(float(v), 2) for v in h]})
 lift[~inside] = 0
 
 cm = np.round(lift * 100).astype("<i2")

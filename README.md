@@ -79,7 +79,7 @@ python mapbuilder/build_city.py build
 | Car designs | `DESIGNS` in `game/src/carModels.ts` |
 | Outside of the Cathedral | `game/src/cathedral.ts` |
 | Bridges and Teatro Romea | `game/src/landmarks.ts` |
-| Rock of Monteagudo, castle, Christ | `HILL_…` in `mapbuilder/build_city.py`, `mapbuilder/build_hill.py`, `game/src/castle.ts` |
+| Rock of Monteagudo, castle, Christ | `HILL_…` in `mapbuilder/build_city.py`, `mapbuilder/build_hill.py`, `game/src/castle.ts`, `game/src/hillPaths.ts` |
 | Start position and church heights | `START`, `TALL` in `mapbuilder/build_city.py` |
 | Parked cars, traffic, pedestrians, shadow detail | `PARKED` and `QUALITY` in `game/src/main.ts` |
 

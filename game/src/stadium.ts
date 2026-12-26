@@ -10,7 +10,7 @@ import { dark } from './textures'
  * In its own frame x runs along the pitch and z across it. The gate is at the +x end, on Calle Amberes.
  */
 const CX = 619.5, CZ = -275, ALONG = { x: 0.383, z: 0.9237 }, ACROSS = { x: -0.9237, z: 0.383 }
-export const PITCH = { x: 50, z: 32 }, INNER = { x: 52, z: 35 }, OUTER = { x: 70, z: 56 }, GATE = 3.4, SEATS = 2600, ROWS = 14, RISE = 0.52
+export const PITCH = { x: 50, z: 32 }, INNER = { x: 54.5, z: 35 }, OUTER = { x: 70, z: 56 }, GATE = 3.4, SEATS = 2600, ROWS = 14, RISE = 0.52
 export const toWorld = (x: number, z: number): Vec => ({ x: CX + ALONG.x * x + ACROSS.x * z, z: CZ + ALONG.z * x + ACROSS.z * z })
 export const toLocal = (p: Vec): Vec => ({ x: (p.x - CX) * ALONG.x + (p.z - CZ) * ALONG.z, z: (p.x - CX) * ACROSS.x + (p.z - CZ) * ACROSS.z })
 /** Compass direction in the world of a direction on the pitch. */
@@ -39,6 +39,10 @@ export function addStadium(city: City) {
 /** Posts in the gate keep cars off the grass. */
 export const closeGate = (world: Collision) => { for (const z of [-1.7, 0, 1.7]) { const p = toWorld(OUTER.x - 1, z); world.addPost(p.x, p.z, 0.1) } }
 
+/** The goals: open in front, with a net at the back and the sides that stops you. Behind them is room to walk around. */
+export const NET = 1.7
+export const closeGoals = (world: Collision) => { for (const s of [-1, 1]) world.addRail(ring([[s * PITCH.x, -3.72], [s * (PITCH.x + NET), -3.72], [s * (PITCH.x + NET), 3.72], [s * PITCH.x, 3.72]])) }
+
 const lit = <T extends THREE.Material>(m: T) => { // floodlights after dark
   m.onBeforeCompile = s => {
     s.uniforms.night = dark.night
@@ -66,7 +70,7 @@ export class Stadium {
   private aim: THREE.Mesh
 
   constructor(scene: THREE.Scene, world: Collision) {
-    closeGate(world)
+    closeGate(world); closeGoals(world)
     this.group.matrix.makeBasis(new THREE.Vector3(ALONG.x, 0, ALONG.z), new THREE.Vector3(0, 1, 0), new THREE.Vector3(ACROSS.x, 0, ACROSS.z)).setPosition(CX, 0, CZ)
     this.group.matrixAutoUpdate = false
     const { x: ax, z: az } = OUTER, { x: ix, z: iz } = INNER, parts: THREE.BufferGeometry[] = [], RED = '#a92a2c', PALE = '#ded6c8', WALL = '#ece0c8', GREY = '#8d8a84'
@@ -114,8 +118,8 @@ export class Stadium {
     const nets = new THREE.MeshBasicMaterial({ map: net, transparent: true, side: THREE.DoubleSide, depthWrite: false, opacity: 0.6 })
     const panel = (w: number, h: number) => { const g = new THREE.PlaneGeometry(w, h), uv = g.getAttribute('uv'); for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * w * 5, uv.getY(i) * h * 5); return g }
     for (const s of [-1, 1]) {
-      const back = new THREE.Mesh(panel(7.4, 2.5).rotateY(Math.PI / 2).translate(s * (PITCH.x + 1.7), 1.25, 0), nets), roof = new THREE.Mesh(panel(7.4, 1.7).rotateX(-Math.PI / 2).rotateY(Math.PI / 2).translate(s * (PITCH.x + 0.85), 2.5, 0), nets)
-      this.group.add(back, roof, ...[-3.7, 3.7].map(z => new THREE.Mesh(panel(1.7, 2.5).translate(s * (PITCH.x + 0.85), 1.25, z), nets)))
+      const back = new THREE.Mesh(panel(7.4, 2.5).rotateY(Math.PI / 2).translate(s * (PITCH.x + NET), 1.25, 0), nets), roof = new THREE.Mesh(panel(7.4, NET).rotateX(-Math.PI / 2).rotateY(Math.PI / 2).translate(s * (PITCH.x + NET / 2), 2.5, 0), nets)
+      this.group.add(back, roof, ...[-3.7, 3.7].map(z => new THREE.Mesh(panel(NET, 2.5).translate(s * (PITCH.x + NET / 2), 1.25, z), nets)))
     }
     // Mown grass with lines
     const px = 10, W = INNER.x * 2 * px, H = INNER.z * 2 * px, grass = picture(W, H, g => {

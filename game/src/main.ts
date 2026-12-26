@@ -14,7 +14,7 @@ import { DRY } from './condomina'
 import { addDryland, plantLots } from './dryland'
 import { Motorway } from './motorway'
 import { Tram, type Stop } from './tram'
-import { Collision, RIVER, STREET, WATER_Y } from './collision'
+import { Collision, RIVER, STREET, THINGS as LOOSE, WATER_Y } from './collision'
 import { language, missing, setLanguage, tr, translatePage } from './i18n'
 import { Input } from './input'
 import { Minimap, streetAt } from './minimap'
@@ -36,8 +36,9 @@ import { Delivery, SPACE } from './delivery'
 import { medal, PRIZES, Race, tracks, type Track } from './races'
 import { Match } from './match'
 import { Penalties, SHOTS, SPOT } from './penalties'
-import { addArena, ARENA, Arena, arenaHeading, door as arenaDoor, fromArena, toArena, type Place as Seat } from './arena'
+import { addArena, ARENA, Arena, arenaHeading, door as arenaDoor, fromArena, toArena, type Place as Seat, closeFront } from './arena'
 import { GUESTS, HOME as MURCIA, type Kept, League } from './league'
+import { cut, Solids } from './solid'
 import { addStadium, gate, headingOf, NAME as GROUND, PITCH, Stadium, toLocal, toWorld } from './stadium'
 import { MISSIONS, Story } from './story'
 import { FIRST_MONEY, euro, Wallet } from './wallet'
@@ -97,7 +98,7 @@ async function start() {
   scene.fog = fog
   scene.add(heaven.dome, fill)
   if (horizon) scene.add(horizon.mesh)
-  if (rock) { rock.build(); scene.add(rock.group) }
+  if (rock) { rock.build(world); scene.add(rock.group) }
   const sun = new THREE.DirectionalLight('#ffecca', 2.5)
   sun.shadow.camera.left = sun.shadow.camera.bottom = -72
   sun.shadow.camera.right = sun.shadow.camera.top = 72
@@ -112,6 +113,8 @@ async function start() {
   const scenery = new Scenery(city, bays, reflections), motorway = new Motorway(city, seeded(5)), tram = new Tram(city, world)
   scene.add(motorway.group, tram.group)
   scene.add(sun, sun.target, scenery.group, furniture(city, roads, world, isChristmas(new Date())))
+  const solids = new Solids(city, world)
+  for (const m of scenery.standOut) cut(world, m.geometry.getAttribute('position').array, m.geometry.index?.array ?? null)
   const lights = new Lights(scene, city, world, roads)
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700)
 
@@ -179,6 +182,7 @@ async function start() {
   const groundStop = { ...roads.spot(gate, true), name: GROUND }
   // Nueva Condomina: Real Murcia plays here, and you can buy a ticket.
   const arena = hasArena ? new Arena(scene) : null, arenaSign = arena ? doorSign(ARENA, tr('Tickets')) : null
+  if (arena) closeFront(world)
   if (arenaSign) { arenaSign.position.set(arenaDoor.x, 4.6, arenaDoor.z); scene.add(arenaSign) }
   let seat: Seat | null = null, league: League | null = null, invited = false, unseen: Kept | null = null
   const queue = arena ? Array.from({ length: 16 }, (_, i) => {
@@ -1286,9 +1290,11 @@ async function start() {
       else if (driving.bike && driving.thrown) tumble(driving)
     } else if (fall.time > 0) { // lying on the ground
       fall.time -= STEP
+      const from = { x: player.x, z: player.z }
       player.x += fall.vx * STEP; player.z += fall.vz * STEP
       fall.vx *= Math.exp(-3 * STEP); fall.vz *= Math.exp(-3 * STEP)
       world.push(player, 0.35)
+      rock?.walk(from, player)
       player.pace = 0
       player.down += ((fall.time > 0.5 ? 1 : 0) - player.down) * Math.min(1, STEP * 9)
       if (fall.time <= 0) player.down = 0
@@ -1314,7 +1320,7 @@ async function start() {
       player.x += Math.sin(player.heading) * player.pace * STEP
       player.z += Math.cos(player.heading) * player.pace * STEP
       if (player.y === 0) for (const c of cars) keepOut(player, c)
-      world.push(player, 0.35, player.y < -0.6 ? RIVER : STREET)
+      solids.step(player); world.push(player, 0.35, player.y < -0.6 ? RIVER : STREET | LOOSE)
       rock?.walk(from, player)
       const beat = Math.floor((player.stride + 1.2) / Math.PI)
       player.stride += player.pace * STEP * 2.3 + (swims ? 0.02 : 0)
@@ -1442,11 +1448,16 @@ async function start() {
     const room = world.clear(t, end, eye + Math.sin(tilt) * want, level < -1 ? RIVER : STREET)
     const allowed = room < 1 ? Math.max(0.7, want * room - 0.45) : want
     dist = allowed < dist ? allowed : dist + (allowed - dist) * (1 - Math.exp(-4 * dt))
+    let lift = 0 // On the rock the camera looks over the ground behind you, and comes closer in front of a cliff.
+    if (rock && !room_) for (let d = 0.6; d <= dist; d += 0.2) {
+      const over = (rise({ x: t.x - Math.sin(yaw) * Math.cos(tilt) * d, z: t.z - Math.cos(yaw) * Math.cos(tilt) * d }) + 0.45 - eye - Math.sin(tilt) * d) / d
+      if (over > 0.42) { dist = Math.max(0.9, d - 0.2); break }
+      lift = Math.max(lift, over)
+    }
     camera.position.set(
       t.x - Math.sin(yaw) * Math.cos(tilt) * dist,
-      Math.max(low, eye + Math.sin(tilt) * dist + (driving ? Math.max(0, 3.4 - dist) * 0.55 : 0)),
+      Math.max(low, eye + (Math.sin(tilt) + lift) * dist + (driving ? Math.max(0, 3.4 - dist) * 0.55 : 0)),
       t.z - Math.cos(yaw) * Math.cos(tilt) * dist)
-    if (rock) for (const k of [0.5, 1]) camera.position.y = Math.max(camera.position.y, eye + (rise({ x: t.x + (camera.position.x - t.x) * k, z: t.z + (camera.position.z - t.z) * k }) + 0.65 - eye) / k) // above the slope behind you
     if (room_) camera.position.y = Math.min(camera.position.y, room_.height - 0.4)
     camera.lookAt(t.x, eye + Math.tan(up) * dist, t.z)
     camera.fov = (camera.aspect < 1 ? 74 : 60) + fast * 12

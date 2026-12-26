@@ -3,12 +3,13 @@ import { DRY, hallOf } from '../src/condomina'
 import { addDryland, plantLots } from '../src/dryland'
 import { bays, lookOf, LOOKS } from '../src/granvia'
 import { Hill, SUMMIT } from '../src/hill'
+import { cut } from '../src/solid'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { ShapeUtils, Vector2 } from 'three'
 import { expect, test } from 'vitest'
 import { seeded, type Building, type City } from '../src/city'
-import { Collision, RIVER, SLOPE, STREET, WATER_Y } from '../src/collision'
+import { Collision, RIVER, SLOPE, STREET, WATER_Y, THINGS } from '../src/collision'
 import { Navigation } from '../src/navigation'
 import { Delivery, payment } from '../src/delivery'
 import { medal, Race, tracks } from '../src/races'
@@ -29,7 +30,7 @@ import { Match } from '../src/match'
 import { Interiors } from '../src/interiors'
 import { Sidewalks } from '../src/sidewalks'
 import { Penalties, SHOTS } from '../src/penalties'
-import { addStadium, gate, OUTER, toLocal, toWorld, closeGate } from '../src/stadium'
+import { addStadium, gate, INNER, NET, OUTER, PITCH, toLocal, toWorld, closeGate, closeGoals } from '../src/stadium'
 import { follow } from '../src/follow'
 import { advance, Daylight } from '../src/daylight'
 import { missing, translate } from '../src/i18n'
@@ -962,13 +963,27 @@ test('the Cathedral has its own model instead of a plain block', () => {
   expect(w.isFree(...inFront(4), 0.35)).toBe(true) // before the middle door
   expect(w.clear({ x: inFront(6)[0], z: inFront(6)[1] }, { x: inFront(-12)[0], z: inFront(-12)[1] }, 1.5)).toBeLessThan(0.7)
 })
+test('you walk around benches, columns and the goals, not through them', () => {
+  const { c } = life(), w = new Collision(c), x = c.spawn[0], z = c.spawn[1]
+  expect(w.push({ x, z }, 0.35, STREET | THINGS)).toEqual({ x: 0, z: 0 })
+  cut(w, [x - 1, 0, z + 1, x + 1, 0, z + 1, x + 1, 2, z + 1, x - 1, 0, z + 1, x + 1, 2, z + 1, x - 1, 2, z + 1], null) // a panel as high as a man
+  const p = { x, z }
+  for (let i = 0; i < 40; i++) { p.z += 0.1; w.push(p, 0.35, STREET | THINGS) }
+  expect(p.z).toBeLessThan(z + 0.7)
+  expect(w.isFree(x, z + 1, 0.3)).toBe(true) // the walkers keep to their own lines
+  closeGoals(w)
+  const { x: gx, z: gz } = toWorld(PITCH.x + NET + 1, 0), way = toWorld(-1, 0), zero = toWorld(0, 0), q = { x: gx, z: gz }
+  for (let i = 0; i < 80; i++) { q.x += (way.x - zero.x) * 0.1; q.z += (way.z - zero.z) * 0.1; w.push(q, 0.35) }
+  expect(toLocal(q).x).toBeGreaterThan(PITCH.x + NET) // held by the net
+  expect(INNER.x - PITCH.x - NET).toBeGreaterThan(2) // and there is room to walk around it
+})
 test('you can climb the rock of Monteagudo on its paths, and cars stay below', () => {
   const file = readFileSync('public/world/hill.bin'), hill = new Hill(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer)
   const high = hill.at(SUMMIT.x, SUMMIT.z), view = hill.at(VIEW.x, VIEW.z)
   expect(high).toBeGreaterThan(80); expect(high).toBeLessThan(100)
   expect(view).toBeGreaterThan(28); expect(view).toBeLessThan(42)
   expect(hill.at(0, 0)).toBe(0)
-  const [south, north, gate] = hill.paths, line = (p: number[]) => Array.from({ length: p.length / 2 }, (_, i) => ({ x: p[i * 2], z: p[i * 2 + 1] }))
+  const [north, south, gate] = hill.paths, line = (p: number[]) => Array.from({ length: p.length / 2 }, (_, i) => ({ x: p[i * 2], z: p[i * 2 + 1] }))
   const climb = (way: { x: number; z: number }[]) => { // with the steps of a running player
     const p = { ...way[0] }
     for (const to of way.slice(1)) for (let i = 0; i < 4000 && Math.hypot(to.x - p.x, to.z - p.z) > 0.5; i++) {
@@ -980,6 +995,21 @@ test('you can climb the rock of Monteagudo on its paths, and cars stay below', (
   }
   for (const way of [[...line(south.p), VIEW], [...line(north.p), VIEW], [VIEW, ...line(gate.p)]]) { const end = way[way.length - 1], p = climb(way); expect(Math.hypot(p.x - end.x, p.z - end.z)).toBeLessThan(0.6) }
   expect(hill.at(line(gate.p).at(-1)!.x, line(gate.p).at(-1)!.z)).toBeGreaterThan(65)
+  // You stand on the steps, not in them or above them, and the handrails stop you.
+  const rock = new Collision(Object.assign({ ...life().c, planted: [] as number[] }) as City)
+  for (const r of hill.rails) rock.addRail(r.flatMap(([x, , z]) => [x, z]))
+  for (const q of [south, gate]) q.h.forEach((h, i) => { if (h > 0.1) expect(Math.abs(hill.at(q.p[i * 2], q.p[i * 2 + 1]) - h)).toBeLessThan(0.12) })
+  expect(hill.rails.length).toBeGreaterThan(3)
+  const turn = (a: number[], b: number[], c: number[]) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), rails = hill.rails.flatMap(r => r.slice(1).map((q, i) => [[r[i][0], r[i][2]], [q[0], q[2]]]))
+  for (const q of hill.paths) for (let i = 1; i < q.h.length - 1; i += 6) for (const side of [1.4, -1.4]) { // run to both sides from every part of the paths
+    const p = { x: q.p[i * 2], z: q.p[i * 2 + 1] }, a = Math.atan2(q.p[i * 2 + 2] - p.x, q.p[i * 2 + 3] - p.z) + side
+    for (let n = 0; n < 40; n++) {
+      const from = { ...p }
+      p.x += Math.sin(a) * 0.15; p.z += Math.cos(a) * 0.15; rock.push(p, 0.35); hill.walk(from, p)
+      const u = [from.x, from.z], v = [p.x, p.z]
+      expect(rails.some(([c, d]) => Math.hypot(c[0] - p.x, c[1] - p.z) < 3 && turn(u, v, c) * turn(u, v, d) < 0 && turn(c, d, u) * turn(c, d, v) < 0)).toBe(false)
+    }
+  }
   // The cliff in the south-west cannot be climbed.
   const wall = climb([{ x: 2560, z: -4068 }, { x: SUMMIT.x, z: SUMMIT.z }])
   expect(hill.at(wall.x, wall.z)).toBeLessThan(75)

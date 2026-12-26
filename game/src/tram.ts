@@ -79,7 +79,9 @@ export class Tram {
         const p = this.at(t, Math.max(2, Math.min(t.long - 2, this.nearest(t, { x, z }).d + along))), off = [3.1, 3.8, -3.1, -3.8, 4.8, -4.8].find(q => { const a = this.beside(p, q); return world.isFree(a.x, a.z, 0.9) && this.tracks.every(u => this.nearest(u, a).off > 2.6) })
         if (off === undefined) continue
         const a = this.beside(p, off), face = off > 0 ? p.h + Math.PI / 2 : p.h - Math.PI / 2 // the open side looks at the rails
-        at.push(new THREE.Matrix4().makeRotationY(face).setPosition(a.x, 0, a.z))
+        const m = new THREE.Matrix4().makeRotationY(face).setPosition(a.x, 0, a.z)
+        at.push(m)
+        for (const line of [[-2.9, -0.75, 2.9, -0.75], [-2.5, -0.65, -2.5, -0.24, 0.5, -0.24, 0.5, -0.65], [3.36, 0.3, 3.44, 0.3]]) world.addThing(line.map((_, i) => { const p = new THREE.Vector3(line[i - (i % 2)], 0, line[i - (i % 2) + 1]).applyMatrix4(m); return i % 2 ? p.z : p.x }))
         if (!spot) for (const e of [6.5, -6.5, 5, -5, 0]) { // next to the shelter, so nothing is in front of the camera
           const q = this.at(t, Math.max(1, Math.min(t.long - 1, this.nearest(t, a).d + e))), b = this.beside(q, off - Math.sign(off) * 0.5)
           if (!world.isFree(b.x, b.z, 0.4) || (e && Math.hypot(b.x - a.x, b.z - a.z) < 4.2)) continue
