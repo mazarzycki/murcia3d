@@ -3,7 +3,9 @@ import { download } from './loading'
 export type Ring = number[] // x, z, x, z...
 export interface Place { n: string; x: number; z: number; k: number; shop?: boolean }
 /** s = style, -1 is plain stone. e = walls: -1 street, 0 open, else covered up to that height. shops = what assignShops found, one list per wall. */
-export interface Building { h: number; s: number; r: Ring[]; e: number[]; /** Open parts of walls that a neighbour covers only partly: wall, from, to (metres along it), lower end. */ g?: number[]; shops?: (number[] | null)[] }
+export interface Building { h: number; s: number; r: Ring[]; e: number[]; /** Open parts of walls that a neighbour covers only partly: wall, from, to (metres along it), lower end. */ g?: number[]; shops?: (number[] | null)[];
+  /** A real house of the old town: its number, the colour of its plain walls, and on one part the lines and heights of its fronts and its shops. See oldtown.ts. Its walls have -2 in e. */
+  own?: number; side?: string; bare?: boolean; f?: number; line?: [number, number][][]; tops?: number[]; ids?: number[] }
 export interface City {
   formatVersion: 8
   name: string
@@ -15,7 +17,7 @@ export interface City {
   tram: number[][]
   spawn: [number, number, number] // x, z, heading
   buildings: Building[]
-  surfaces: { k: 'road' | 'path' | 'park' | 'pave' | 'water' | 'lot' | 'tram' | 'field' | 'slab' | 'pool'; r: Ring[]; /** A football pitch. */ mown?: true }[]
+  surfaces: { k: 'road' | 'path' | 'park' | 'pave' | 'water' | 'lot' | 'tram' | 'field' | 'slab' | 'pool'; r: Ring[]; /** A football pitch. */ mown?: true; /** Real stones, see STONES in chunk.ts, and how their pattern lies: x, z, angle. */ m?: string; t?: [number, number, number] }[]
   river: Ring[] // whole river, also below bridges
   deck: Ring[]
   rails: number[][]

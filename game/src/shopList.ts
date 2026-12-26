@@ -69,11 +69,12 @@ export const LIVELY = ['Plaza de las Flores', 'Catedral de Murcia', 'Teatro Rome
 
 /**
  * Gives every shop front its shop, so that the same kind is not next door and the same name is far away.
- * lively: squares that are known for their bars. The result stands in `shops` of each building: one list per wall, one number per shop (kind times NAMES plus name).
+ * lively: squares that are known for their bars. fixed: shops of the houses in oldtown.ts. The result stands in `shops` of each building: one list per wall, one number per shop (kind times NAMES plus name).
  */
-export function assignShops(buildings: Building[], lively: { x: number; z: number }[] = []) {
+export function assignShops(buildings: Building[], lively: { x: number; z: number }[] = [], fixed: [x: number, z: number, id: number][] = []) {
   const r = seeded(1266), cells = new Map<number, number[]>(), byKind = new Float64Array(KINDS), byName = new Float64Array(KINDS * NAMES)
   const cell = (x: number, z: number) => (Math.floor(x / CELL) + 2048) * 4096 + Math.floor(z / CELL) + 2048
+  for (const [x, z, id] of fixed) { const key = cell(x, z), l = cells.get(key); if (l) l.push(x, z, id); else cells.set(key, [x, z, id]) } // shops that have their place already
   for (const b of buildings) {
     if (b.s < 0 && b.s !== -3) continue
     let e = 0, lists: (number[] | null)[] | undefined

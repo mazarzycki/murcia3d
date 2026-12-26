@@ -76,8 +76,11 @@ export function furniture(city: City, net: Navigation, world: Collision, christm
     const tree: THREE.BufferGeometry[] = [cyl(0.05, 2.6, 9, 4.6, '#1f5a35'), cyl(0.2, 0.2, 0.6, 0.2, '#5b4331')]
     for (let i = 0; i < 130; i++) { const h = r(), a = i * 2.4; tree.push(tinted(new THREE.OctahedronGeometry(0.11).translate(Math.cos(a) * 2.6 * (1 - h) * 1.03, 0.2 + h * 8.8, Math.sin(a) * 2.6 * (1 - h) * 1.03), colours[i % 4])) }
     tree.push(tinted(new THREE.OctahedronGeometry(0.45).translate(0, 9.5, 0), '#ffe28a'))
-    const [sx, sz] = city.spawn
-    many(join(tree), [new THREE.Matrix4().makeTranslation(sx - 14, 0, sz - 9)].filter(m => world.isFree(m.elements[12], m.elements[14], 2)), new THREE.MeshBasicMaterial({ vertexColors: true }))
+    const [sx, sz] = city.spawn, x = city.sample ? sx - 14 : -127.6, z = city.sample ? sz - 9 : -14.2 // beside the awnings
+    if (world.isFree(x, z, 2)) {
+      many(join(tree), [new THREE.Matrix4().makeTranslation(x, 0, z)], new THREE.MeshBasicMaterial({ vertexColors: true }))
+      world.addThing(round(2.2).flatMap(([u, v]) => [x + u, z + v]))
+    }
   }
   return group
 }

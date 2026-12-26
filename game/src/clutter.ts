@@ -102,9 +102,9 @@ export class Clutter {
   private reach = REACH
   private you = { value: new THREE.Vector2() }
 
-  /** avoid: doors, lights and stops that must stay clear, with the distance to keep. */
-  constructor(scene: THREE.Object3D | null, city: City, private world: Collision, private net: Navigation, walks: Sidewalks, cars: Vec[], avoid: [number, number, number][], christmas = false) {
-    this.place(city, walks, cars, avoid)
+  /** avoid: doors, lights and stops that must stay clear, with the distance to keep. tables: places that are known. */
+  constructor(scene: THREE.Object3D | null, city: City, private world: Collision, private net: Navigation, walks: Sidewalks, cars: Vec[], avoid: [number, number, number][], christmas = false, tables: { x: number; z: number; a: number }[] = []) {
+    this.place(city, walks, cars, avoid, tables)
     if (!scene) return
     const { t, geo } = printed(), all = { ...shapes(christmas), ...geo }, plain = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), print = new THREE.MeshLambertMaterial({ map: t })
     // Only the white parts take the colour of the copy: the pot, not the leaves.
@@ -121,7 +121,7 @@ export class Clutter {
     cloth.onBeforeCompile = s => { tint(s); shy(s, 'float t = clamp(dot(at - eye, way) / max(dot(way, way), 0.01), 0.0, 1.0); transformed.xz *= smoothstep(1.35, 1.75, distance(at, eye + way * t));') }
     for (const k of Object.keys(TRAITS) as Kind[]) this.copies[k] = new Copies(scene, all[k]!, k === 'parasol' ? cloth : TRAITS[k].printed ? print : plain, TRAITS[k].max)
   }
-  private place(city: City, walks: Sidewalks, cars: Vec[], avoid: [number, number, number][]) {
+  private place(city: City, walks: Sidewalks, cars: Vec[], avoid: [number, number, number][], tables: { x: number; z: number; a: number }[]) {
     const r = seeded(88), more = seeded(89), two = () => (more() < 0.3 ? 'motorbike' : 'scooter'), { net, world } = this
     // Where people walk, in small squares
     const W = 6, lines = new Map<string, [number, number, number, number][]>()
@@ -162,6 +162,12 @@ export class Clutter {
     }
     const pick = <T,>(l: T[]) => l[Math.floor(r() * l.length)]
 
+    // Under the awnings of the squares around the Cathedral
+    for (const t of tables) {
+      if (!world.isFree(t.x, t.z, 0.7)) continue
+      const table = put('table', t.x, t.z, t.a), seat = CHAIRS[Math.floor(Math.abs(t.x) / 9) % 3], n = more() < 0.4 ? 4 : 3, turn = t.a + more() * 0.4
+      for (let m = 0; m < n; m++) { const a = turn + (m * 6.2832) / n; put('chair', t.x + Math.sin(a) * 0.72, t.z + Math.cos(a) * 0.72, a + Math.PI + (more() - 0.5) * 0.4, seat, false).table = table }
+    }
     // In front of the shops: terraces, goods, menus and plants
     for (const b of city.buildings) {
       if (b.s < 0) continue

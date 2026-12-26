@@ -16,7 +16,7 @@ import { L } from './textures'
  */
 type Paint = { c: string; m?: 'brick' | 'stone' }
 interface Zone { floors: number; main?: string; side?: string; corner?: string; wall?: Paint; frame?: string; parapet?: string; rail?: Rail; line?: string }
-interface Rail { k: 0 | 1 | 2; c: string } // upright bars, tubes, glass
+interface Rail { k: 0 | 1 | 2 | 3; c: string } // upright bars, tubes, glass, small stone columns
 interface Base { k: 'win' | 'rib' | 'gallery' | 'glass' | 'slit'; c: string; band?: string }
 export interface Look {
   /** Somewhere in the building, and its number in the map. */
@@ -731,7 +731,8 @@ export function railMaterial() {
       float edge_ = max(smoothstep(0.94, 0.95, vRail.y), 1.0 - smoothstep(0.03, 0.04, vRail.y));
       if (vRail.z < 0.5) diffuseColor.a = max(edge_, line_(vRail.x, 0.125, 0.026));
       else if (vRail.z < 1.5) diffuseColor.a = max(max(edge_, line_(vRail.y, 0.33, 0.07)), line_(vRail.x, 1.5, 0.05));
-      else diffuseColor.a = max(max(edge_, line_(vRail.x, 1.2, 0.05)), 0.62);
+      else if (vRail.z < 2.5) diffuseColor.a = max(max(edge_, line_(vRail.x, 1.2, 0.05)), 0.62);
+      else diffuseColor.a = line_(vRail.x, 0.26, 0.1 + 0.07 * sin(vRail.y * 9.0 - 0.9));
       if (diffuseColor.a < 0.02) discard;`)
   }
   return m

@@ -64,6 +64,8 @@ python mapbuilder/build_city.py build
 | Real people in the streets: who is who, waiting, walking | `game/src/folk.ts`, made by `folk/` |
 | Full screen button | `game/src/fullscreen.ts` |
 | Real fronts on Gran Vía | `LOOKS` in `game/src/granvia.ts` |
+| Real houses around the Cathedral | `HOUSES` in `game/src/oldtown.ts`, tools in `game/src/fronts.ts` |
+| Paving, awnings and the cross on those squares | `mapbuilder/old_town.py`, `STONES` in `game/src/chunk.ts`, `game/src/squares.ts` |
 | Shopping centre, large shops and their signs in the north | `game/src/condomina.ts`, `UNITS` for the shops |
 | Ravines, bushes, trees on car parks, paving around the stadium | `game/src/dryland.ts` |
 | Simple figures: footballers, and everybody if the real people cannot be loaded | `game/src/people.ts` |

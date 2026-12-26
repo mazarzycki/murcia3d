@@ -2,8 +2,10 @@ import { buildCathedral, FEET, inFront, isCathedral } from '../src/cathedral'
 import { DRY, hallOf } from '../src/condomina'
 import { addDryland, plantLots } from '../src/dryland'
 import { bays, lookOf, LOOKS } from '../src/granvia'
+import { addOldTown, HOUSES, houseShops } from '../src/oldtown'
+import { Squares, tables } from '../src/squares'
 import { Hill, SUMMIT } from '../src/hill'
-import { cut } from '../src/solid'
+import { cut, Solids } from '../src/solid'
 import { Cab } from '../src/cab'
 import { Coach, STEPS } from '../src/coach'
 import { download } from '../src/loading'
@@ -1111,3 +1113,41 @@ test('the loading bar follows the download', async () => {
   expect(seen[seen.length - 1]).toBe(1)
   expect(seen.every((n, i) => !i || n >= seen[i - 1])).toBe(true)
 })
+
+test('the real houses around the Cathedral stand on their own buildings, and you can still walk everywhere', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  expect(addOldTown(c)).toBe(!c.sample)
+  if (c.sample) return // the small test city has no Cathedral square
+  expect(HOUSES.filter((_, i) => !c.buildings.some(b => b.f === i)).map(h => h.name)).toEqual([])
+  for (const b of c.buildings) if (b.f !== undefined) { // every front follows walls of the map
+    const h = HOUSES[b.f], long = b.line!.map(l => l.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - l[i][0], p[1] - l[i][1]), 0))
+    let marked = 0
+    for (const q of c.buildings) if (q.own === b.f) { let e = 0; for (const r of q.r) for (let i = 0; i < r.length; i += 2) if (q.e[e++] === -2) marked += Math.hypot(r[(i + 2) % r.length] - r[i], r[(i + 3) % r.length] - r[i + 1]) }
+    expect([h.name, marked > long.reduce((s, v) => s + v, 0) * 0.8]).toEqual([h.name, true])
+  }
+  const fixed = houseShops(c)
+  expect(fixed.length).toBeGreaterThan(80)
+  for (const [, , id] of fixed) expect(id >= 0 && id < KINDS * NAMES && Number.isInteger(id)).toBe(true)
+  for (const [i, a] of fixed.entries()) for (const b of fixed.slice(i + 1)) if (a[2] === b[2]) expect([a, b, Math.hypot(a[0] - b[0], a[1] - b[1]) > 60]).toEqual([a, b, true]) // the same name is never close by
+  assignShops([...c.buildings, ...c.outer.buildings], c.places.filter(p => LIVELY.includes(p.n)), fixed)
+  let walls = 0
+  for (const o of partition(c, []).values()) if (o.buildings.some(b => b.own !== undefined)) {
+    const q = buildChunk(o)
+    for (const a of [q.body!, q.rails, ...q.fine.map(f => f.a)]) if (a) {
+      expect(a.pos.every(Number.isFinite) && a.sur.every(Number.isFinite)).toBe(true)
+      expect(a.idx.reduce((m, v) => Math.max(m, v), 0)).toBeLessThan(a.pos.length / 3)
+      walls += a.idx.length / 3
+    }
+  }
+  expect(walls).toBeLessThan(900000)
+  // Awnings, cross, fountain and pots: nobody walks into them, and the player gets around them.
+  const w = new Collision(c), before = new Collision(c), squares = new Squares(w), clear = (x: number, z: number) => w.isFree(x, z, 0.4)
+  expect(squares.group.children.length).toBe(3)
+  for (const t of tables()) expect([t.x, t.z, before.isFree(t.x, t.z, 0.7)]).toEqual([t.x, t.z, true])
+  const solid = new Solids(c, w)
+  for (let i = 0; i < 80; i++) solid.step({ x: -40, z: -25 })
+  const seen = new Set<string>(), todo: [number, number][] = [[-98, -6]], key = (x: number, z: number) => `${Math.round(x * 2)},${Math.round(z * 2)}`
+  while (todo.length) { const [x, z] = todo.pop()!, k = key(x, z); if (seen.has(k) || x < -190 || x > 110 || z < -150 || z > 70 || !clear(x, z)) continue; seen.add(k); todo.push([x + 0.5, z], [x - 0.5, z], [x, z + 0.5], [x, z - 0.5]) }
+  const reach = (x: number, z: number) => { for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) if (seen.has(key(x + a / 2, z + b / 2))) return true; return false }
+  for (const [x, z] of [[-55, -7], [-147, -15], [-114, 66], [-20, -58], [-18, -92], [-44, -110], [2, -80], [30, -50], [60, -30], [90, -18], [0, 10], [4, 48], [-122, 30], [-68, -50], [-86, -70], [-27, -56]]) expect([x, z, reach(x, z)]).toEqual([x, z, true])
+}, 120000)
