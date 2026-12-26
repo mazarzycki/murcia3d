@@ -5,6 +5,9 @@ import { bays, lookOf, LOOKS } from '../src/granvia'
 import { Hill, SUMMIT } from '../src/hill'
 import { cut } from '../src/solid'
 import { Cab } from '../src/cab'
+import { Coach, STEPS } from '../src/coach'
+import { download } from '../src/loading'
+import { Pace } from '../src/pace'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { ShapeUtils, Vector2 } from 'three'
@@ -1056,3 +1059,55 @@ test('you can climb the rock of Monteagudo on its paths, and cars stay below', (
   const album = cards(c, net)
   expect(album.map(q => q.id)).toEqual(expect.arrayContaining(['Cristo de Monteagudo', 'Monteagudo']))
 }, 60000)
+
+test('the guide for new players waits for each step, goes on by itself and can be skipped', () => {
+  const c = new Coach(), seen: string[] = [], ends: boolean[] = []
+  c.onStep = s => seen.push(s.name); c.onEnd = f => ends.push(f)
+  const p = { at: { x: 0, z: 0 }, looked: 0, driving: false, map: false, lola: 300, busy: false }
+  const run = (s: number, change: () => void = () => {}) => { for (let t = 0; t < s; t += 0.1) { change(); c.update({ ...p, at: { ...p.at } }, 0.1) } }
+  c.start(); run(20)
+  expect(c.at).toBe(0) // nobody hurries you
+  run(4, () => { p.at.x += 0.2 }); expect(c.step!.name).toBe('look')
+  run(3, () => { p.looked += 0.06 }); expect(c.step!.name).toBe('car')
+  p.driving = true; run(1); expect(c.step!.name).toBe('drive')
+  p.driving = false; run(2); expect(c.step!.name).toBe('car') // got out too early
+  p.driving = true; run(1); run(6, () => { p.at.x += 1 }); expect(c.step!.name).toBe('map')
+  p.map = true; c.update(p, 0); p.map = false
+  expect(c.step!.name).toBe('lola')
+  p.lola = 20; run(2)
+  expect(c.on).toBe(false)
+  expect(ends).toEqual([true])
+  expect(seen).toEqual(['walk', 'look', 'car', 'drive', 'car', 'drive', 'map', 'lola'])
+  c.start(); c.stop(); expect(ends).toEqual([true, false])
+  c.start(false); expect(c.count).toBe(STEPS.length - 1) // you already know Lola
+  p.busy = true; run(0.2); expect(c.on).toBe(false) // the police come first
+  for (const s of STEPS) for (const t of [s.touch, s.keys]) expect(translate(t)).not.toBe(t)
+})
+test('slow phones get lighter graphics by themselves, but nobody loses a setting they chose', () => {
+  /** Plays for a while. `cost`: milliseconds of one picture with these settings. */
+  const play = (cost: (q: string, ratio: number) => number, q: 'low' | 'high' | 'ultra' = 'high', chosen = false) => {
+    const pace = new Pace(), MOST = { low: 1.3, high: 2.5, ultra: 2.5 }
+    let ratio = MOST[q], steps = 0
+    for (let i = 0; i < 30; i++) {
+      const c = pace.next(cost(q, ratio), q, ratio, MOST[q], chosen)
+      if (c === 'high' || c === 'low') { q = c; ratio = MOST[c]; chosen = false } else if (c === 'back') ratio = MOST[q]
+      else if (c === 'less') ratio = Math.max(q === 'low' ? 0.8 : 1, ratio * 0.8)
+      if (c) steps = i + 1
+    }
+    return { q, ratio: +ratio.toFixed(2), steps }
+  }
+  expect(play(() => 13)).toEqual({ q: 'high', ratio: 2.5, steps: 0 }) // a fast phone
+  expect(play((q, r) => (q === 'low' ? 18 : 30 + r * 16))).toMatchObject({ q: 'low', ratio: 1.3 }) // a weak one
+  expect(play((q, r) => (q === 'low' ? 18 : 30 + r * 16)).steps).toBeLessThan(4)
+  expect(play((q, r) => (q === 'low' ? 18 : 30 + r * 16), 'high', true).q).toBe('high') // chosen by the player: only fewer pixels
+  expect(play((_, r) => 8 + r * 12).q).toBe('high') // fewer pixels are enough
+  expect(play(() => 33.3)).toMatchObject({ q: 'high', ratio: 2.5 }) // saving battery at 30 pictures a second
+  expect(play((q, r) => (q === 'ultra' ? 40 : 6 + r * 7), 'ultra', true).q).toBe('high')
+})
+test('the loading bar follows the download', async () => {
+  const seen: number[] = [], bytes = new Uint8Array(300_000).map((_, i) => i % 251)
+  const got = await download(new Response(bytes), bytes.length, n => seen.push(n))
+  expect(got).toEqual(bytes)
+  expect(seen[seen.length - 1]).toBe(1)
+  expect(seen.every((n, i) => !i || n >= seen[i - 1])).toBe(true)
+})
