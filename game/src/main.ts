@@ -15,6 +15,7 @@ import { addDryland, plantLots } from './dryland'
 import { Motorway } from './motorway'
 import { Tram, type Stop } from './tram'
 import { type Arrival, Cab } from './cab'
+import { Coach } from './coach'
 import { Collision, RIVER, STREET, THINGS as LOOSE, WATER_Y } from './collision'
 import { language, missing, setLanguage, tr, translatePage } from './i18n'
 import { Input } from './input'
@@ -58,6 +59,8 @@ import { sky } from './sky'
 import { dark } from './textures'
 import { besideLanes, Traffic } from './traffic'
 import { Navigation, type Route } from './navigation'
+import { LoadingBar } from './loading'
+import { Pace } from './pace'
 import { Sound, surfaceAt, surroundings } from './sound'
 import { Splash } from './splash'
 import { IDLE, STATS, Vehicle } from './vehicle'
@@ -77,10 +80,14 @@ const QUALITY = {
 
 async function start() {
   translatePage()
+  const bar = new LoadingBar($('play'))
+  bar.to(0.04, 0.6, tr('Loading the map'))
   if (TEST) try { // begin with the money, medals and settings of the normal game
     if (!localStorage.getItem(`${SAVE}-progress`)) for (const k of ['progress', 'quality', 'sound']) { const v = localStorage.getItem(`murcia-open-world-${k}`); if (v) localStorage.setItem(`${SAVE}-${k}`, v) }
   } catch { /* a fresh game */ }
-  const [city, hill] = await Promise.all([loadCity(), loadHill(), loadMaterials()]), rock = city.sample ? null : hill, horizon = city.sample ? null : await loadHorizon(!rock)
+  const [city, hill] = await Promise.all([loadCity(n => bar.to(0.04 + n * 0.5)), loadHill(), loadMaterials()]), rock = city.sample ? null : hill, horizon = city.sample ? null : await loadHorizon(!rock)
+  bar.to(0.74, 5, tr('Building the city'))
+  await bar.breathe()
   /** Height of the ground above the streets: only the rock of Monteagudo is not level. */
   const rise = (p: { x: number; z: number }) => rock?.at(p.x, p.z) ?? 0
   const hasGround = addStadium(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), world = new Collision(city)
@@ -272,6 +279,7 @@ async function start() {
   }
 
   function openMap() {
+    teach(0, true)
     running = false
     hear(false)
     $('hud').hidden = true
@@ -317,6 +325,7 @@ async function start() {
   const waiting: [string, string, number][] = []
   /** One message at a time: a new one waits until the current one has been readable. */
   function toast(title: string, text: string, time = 7) {
+    if (coach.on) { waiting.push([title, text, time]); return }
     if (!$('toast').hidden && toastTime > 0) { waiting.push([title, text, time]); toastTime = Math.min(toastTime, 4); return }
     const [b, t] = $('toast').children
     b.textContent = tr(title)
@@ -678,6 +687,8 @@ async function start() {
       player.heading = yaw = city.spawn[2]
       wear({})
       count(`Character ${player.look.woman ? 'woman' : 'man'}`)
+      greeted = true // the guide leads to Lola
+      coach.start()
       play()
     }
   }
@@ -1024,12 +1035,13 @@ async function start() {
   let real: 'loading' | 'here' | 'failed' = 'loading', trouble = ''
   $('settings').onclick = () => page('Settings', () => [
     { title: 'Graphics', text: tr({ low: 'Low: for older phones, or to save battery', high: 'High: shadows, balconies, more traffic and people', ultra: 'Ultra: also soft shadows in corners and glowing lights. For strong phones' }[quality]) + (measured ? `. ${tr(`Last minute of play: ${measured} frames per second`)}` : ''),
-      choices: ([['low', 'Low'], ['high', 'High'], ['ultra', 'Ultra']] as const).map(([q, label]) => ({ label, now: quality === q, act: () => { if (quality !== q) measured = 0; setQuality(q); remember() } })) },
+      choices: ([['low', 'Low'], ['high', 'High'], ['ultra', 'Ultra']] as const).map(([q, label]) => ({ label, now: quality === q, act: () => { if (quality !== q) measured = 0; setQuality(q); remember(); pace.reset(); chosen = true; try { localStorage.setItem(`${SAVE}-chosen`, q) } catch { /* only for this visit */ } } })) },
     ...(whole.can ? [{ title: 'Full screen', text: whole.on ? 'On. The Back gesture of the phone or Esc ends it and pauses the game.' : 'Without the bars of the browser and the phone', button: whole.on ? 'Turn off' : 'Turn on', act: () => whole.toggle() }] : []),
     { title: 'Time of day', text: era === 'auto' ? 'A day passes in about 20 minutes' : era === 'day' ? 'Always day' : 'Always night', button: era === 'auto' ? 'Always day' : era === 'day' ? 'Always night' : 'Let it pass', act: () => {
       era = era === 'auto' ? 'day' : era === 'day' ? 'night' : 'auto'
       try { localStorage.setItem(`${SAVE}-time`, era) } catch { /* not remembered */ }
     } },
+    ...(!newcomer() && !coach.on && !seat && !story.mission && !race.running && !police.stars && !interiors.inside ? [{ title: 'First steps', text: 'A short guide for new players: walking, driving and the map', button: 'Show', act: () => { backToMenu = false; closePanel(); coach.start(!story.done) } }] : []),
     { title: 'Sound', text: soundOn ? 'On' : 'Off', button: soundOn ? 'Turn off' : 'Turn on', act: () => {
       soundOn = !soundOn
       if (!soundOn) hear(false)
@@ -1092,7 +1104,7 @@ async function start() {
     if (race.running) return race.held ? null : { label: 'Quit race', go: endRace }
     if (delivery.active) return driving && Math.abs(driving.speed) < 3 ? { label: 'Stop delivering', go: () => delivery.stop() } : null
     if (story.mission) return story.riddle ? { label: 'Show the way', go: () => story.help() } : null
-    if (driving?.kind === TAXI && taxi.state === 'off') return { label: 'Start work', go: () => { taxi.start(driving!); say('Pick up your passenger') } }
+    if (driving?.kind === TAXI && taxi.state === 'off' && !coach.on) return { label: 'Start work', go: () => { taxi.start(driving!); say('Pick up your passenger') } }
     if (driving && (taxi.state === 'pickup' || taxi.state === 'leaving')) return { label: 'Stop work', go: () => taxi.stop() }
     return null
   }
@@ -1163,11 +1175,16 @@ async function start() {
 
   // ---- quality
   let quality: keyof typeof QUALITY = 'high', ultra: Ultra | null = null
+  const pace = new Pace()
+  /** most: pixels per point at the start of a setting. chosen: the player picked it. */
+  let most = 1, chosen = false, warm = 1.2, slow = 0, frames = 0
   function remember() { try { localStorage.setItem(`${SAVE}-quality`, quality) } catch { /* not remembered */ } }
   function setQuality(q: keyof typeof QUALITY) {
     quality = q
     const s = QUALITY[q]
-    ratio = Math.min(devicePixelRatio, s.ratio)
+    most = ratio = Math.min(devicePixelRatio, s.ratio)
+    warm = 1.2 // give the new setting a moment before measuring it
+    slow = frames = 0
     dark.relief.value = q === 'low' ? 0 : 1
     const shadows = s.shadow > 0
     if (renderer.shadowMap.enabled !== shadows) scene.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) m.needsUpdate = true })
@@ -1187,13 +1204,68 @@ async function start() {
     resize()
   }
   let greeted = false, told = false
+  // ---- the first minute of a new player
+  const coach = new Coach(), typed = matchMedia('(hover:hover) and (pointer:fine)').matches
+  /** lead: tell what to do as soon as Lola is near. */
+  let looked = 0, lead = false
+  coach.onStep = s => {
+    if (coach.at === 0) { waiting.length = toastTime = 0; $('toast').hidden = true }
+    const [text, small] = $('coach').children
+    text.textContent = tr(typed ? s.keys : s.touch)
+    small.textContent = `${coach.at + 1} / ${coach.count}`
+    $('coach').hidden = false
+    ring(s.light)
+    if (s.name === 'car') { const c = hail(); goal = c && { name: tr('Your taxi'), x: c.x, z: c.z }; route = null; planWait = 0 }
+    if (s.name === 'drive') goal = route = null
+    if (s.name === 'lola') { goal = { ...story.home.road, name: 'Lola' }; route = null; planWait = 0 }
+  }
+  coach.onEnd = finished => {
+    $('coach').hidden = true
+    ring('')
+    if (goal?.name === tr('Your taxi')) goal = route = null
+    lead = finished && !story.done
+    count(finished ? 'Guide finished' : 'Guide stopped', true)
+  }
+  $('skip').onclick = () => coach.stop()
+  /** A yellow ring around the thing to use now. */
+  function ring(id: string) {
+    document.querySelector('.lit')?.classList.remove('lit')
+    $('swipe').hidden = id !== 'swipe'
+    if (id && id !== 'swipe') $(id).classList.add('lit')
+  }
+  function teach(dt: number, open = false) {
+    const at = driving ?? player
+    if (lead && !coach.on && Math.hypot(story.home.x - at.x, story.home.z - at.z) < 32) { lead = false; if (!story.mission) toast('Lola', 'Stop in the white light and tap “Talk to Lola”.', 9) }
+    if (!coach.on) return
+    coach.update({ at, looked, driving: !!driving, map: open, lola: Math.hypot(story.home.x - at.x, story.home.z - at.z), busy: !!(story.mission || race.running || police.stars || seat || delivery.active) }, dt)
+  }
+  /** A free taxi close to you: one that is parked nearby, or one that comes to the next kerb. */
+  function hail(): Vehicle | null {
+    const far = (c: { x: number; z: number }) => Math.hypot(c.x - player.x, c.z - player.z), free = cars.filter(c => c.kind === TAXI && !traffic.has(c) && c.owned < 0 && c.y === 0 && c.damage < 0.5).sort((a, b) => far(a) - far(b))
+    const car = free[0]
+    if (!car || far(car) < 55) return car ?? null
+    let best: { x: number; z: number; heading: number } | null = null
+    for (const d of [0, 15, 25, 35, 45, 55]) for (let k = 0; k < 10; k++) {
+      const s = roads.spot({ x: player.x + Math.cos(k * 0.628) * d, z: player.z + Math.sin(k * 0.628) * d }, true)
+      for (const side of [1, -1]) { // beside the lane, so the traffic can pass
+        const o = (Math.max(s.w / 2 + 0.3, Math.min(s.w / 4, 2.4) + 2.05)) * side, p = { x: s.x - Math.cos(s.heading) * o, z: s.z + Math.sin(s.heading) * o, heading: s.heading + (side < 0 ? Math.PI : 0) }
+        const ends = [-1.6, 0, 1.6].map(l => ({ x: p.x + Math.sin(p.heading) * l, z: p.z + Math.cos(p.heading) * l }))
+        if (far(p) < 9 || far(p) > 70 || (best && far(best) <= far(p)) || ends.some(e => !world.isFree(e.x, e.z, 1.15)) || cars.some(c => c !== car && Math.hypot(c.x - p.x, c.z - p.z) < 5.6)) continue
+        best = p
+      }
+    }
+    if (best) Object.assign(car, best, { vx: 0, vz: 0, steer: 0, damage: 0 })
+    return car
+  }
   function play() {
     if (newcomer()) return choose()
     if (!greeted && !story.done && !story.mission) toast('Lola needs a driver', 'She is waiting near Plaza de las Flores. Look for the white light, or open Story in the menu.', 9)
     greeted = true
     if (unseen) { const k = unseen; unseen = null; attend(arena!.places[k.place], GUESTS[games() % GUESTS.length], k) }
-    if (homeRoom && !wallet.p.home && !told) { told = true; toast('You have a home', 'A flat under the roof near the Cathedral, on Calle de la Frenería. Look for the blue sign, or tap Home on the map.', 9) }
+    if (homeRoom && !wallet.p.home && !told && !coach.on) { told = true; toast('You have a home', 'A flat under the roof near the Cathedral, on Calle de la Frenería. Look for the blue sign, or tap Home on the map.', 9) }
     count('Play', true)
+    warm = 1.2
+    slow = frames = 0
     running = true
     begun = true
     whole.open()
@@ -1484,6 +1556,7 @@ async function start() {
     if (seat) return watch(dt)
     const t = driving ?? player
     yaw -= input.lookX * 0.006
+    looked += Math.abs(input.lookX) * 0.006
     pitch = Math.max(-0.75, Math.min(1.1, pitch + input.lookY * 0.004))
     lookIdle = input.lookX || input.lookY || input.looking ? 0 : lookIdle + dt
     input.lookX = input.lookY = 0
@@ -1697,7 +1770,8 @@ async function start() {
   function hud(dt: number) {
     if ((edgeWait -= dt) < 0 && !interiors.inside && world.atEdge(driving ?? player, 1.6)) { edgeWait = 8; say('The map ends here') }
     noticeTime -= dt
-    if ((toastTime -= dt) < 0) {
+    teach(dt)
+    if (!coach.on && (toastTime -= dt) < 0) {
       $('toast').hidden = true
       const next = waiting.shift()
       if (next) toast(...next)
@@ -1753,7 +1827,8 @@ async function start() {
   }
   invite()
 
-  let last = now, played = 0, shown = 0, debt = 0, slow = 0, frames = 0
+  try { chosen = localStorage.getItem(`${SAVE}-chosen`) === quality } catch { /* unknown */ }
+  let last = now, played = 0, shown = 0, debt = 0
   let minutes = 0
   /** After every full minute of play. */
   function minute() {
@@ -1781,11 +1856,15 @@ async function start() {
       played += dt
       shown++
       if (played >= 60) { measured = Math.round(shown / played); played = shown = 0; minute() }
-      slow += dt
-      if (++frames === 90) {
-        if (slow / 90 > 0.025 && ultra && ratio < 1.7) { setQuality('high'); remember(); say('Ultra is too heavy for this phone. Back to High.') }
-        else if (slow / 90 > 0.025 && ratio > 1) { ratio = Math.max(1, ratio * 0.8); resize() }
+      if ((warm -= dt) < 0) { slow += dt; frames++ }
+      if (frames >= 90 || (slow > 3 && frames >= 12)) {
+        const change = pace.next((slow / frames) * 1000, quality, ratio, most, chosen)
         slow = frames = 0
+        if (change === 'high' || change === 'low') {
+          setQuality(change); remember(); chosen = false
+          if (change === 'high') say('Ultra is too heavy for this phone. Back to High.')
+          else toast('Low graphics', 'The game runs more smoothly on this phone this way. You can change it in Settings.')
+        } else if (change) { ratio = change === 'back' ? most : Math.max(quality === 'low' ? 0.8 : 1, ratio * 0.8); resize() }
       }
     } else if (running) debt = 0
     else if (!begun) { // the city is already alive on the main page
@@ -1804,16 +1883,19 @@ async function start() {
   for (let share = 0; share < 1;) {
     scenery.update(sight.x, sight.z, true)
     share = scenery.ready(sight.x, sight.z)
-    $('play').textContent = share < 1 ? `${Math.round(share * 100)}%` : tr('Play')
+    bar.to(0.74 + share * 0.18)
     if (share < 1) await new Promise(done => setTimeout(done, 12))
   }
+  bar.to(0.98, 4, tr('Almost ready'))
+  await bar.breathe()
   await Promise.race([renderer.compileAsync(scene, camera).catch(() => {}), new Promise(done => setTimeout(done, 5000))])
+  $('play').textContent = tr('Play')
   $<HTMLButtonElement>('play').disabled = false
   $('again').hidden = newcomer()
   last = now = performance.now()
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { rise, rock, cab, callCab, frame, get trip() { return trip }, get goal() { return goal }, set goal(v: Goal | null) { goal = v }, set now(v: number) { now = v }, crowd, terraces, dogs, riders, grass, choose, stage, get choosing() { return choosing }, clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { rise, rock, coach, get quality() { return quality }, get ratio() { return ratio }, cab, callCab, frame, get trip() { return trip }, get goal() { return goal }, set goal(v: Goal | null) { goal = v }, set now(v: number) { now = v }, crowd, terraces, dogs, riders, grass, choose, stage, get choosing() { return choosing }, clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, get camYaw() { return yaw }, set pitch(v: number) { pitch = v },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); paint() },

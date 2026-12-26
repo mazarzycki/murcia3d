@@ -40,6 +40,16 @@ a{color:inherit;text-underline-offset:3px}
 #hud.seated #act{bottom:120px}
 #toast{left:50%;bottom:26px;transform:translateX(-50%);width:min(440px,46vw);padding:12px 16px;border-radius:10px;background:rgba(16,31,62,.9);font-weight:400;font-size:15px}
 #toast b{display:block;color:var(--lemon);font-size:17px;font-weight:600}
+#coach{left:50%;top:84px;transform:translateX(-50%);width:min(440px,46vw);padding:14px 16px 6px;border-radius:10px;background:var(--glaze);color:var(--ink);font-size:17px;line-height:1.35;display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:12px;box-shadow:0 6px 24px rgba(8,18,40,.35)}
+#hud:has(#coach:not([hidden])) #notice{top:auto;bottom:30px}
+#coach p{margin:0;grid-column:1/-1}#coach small{font-size:14px;font-variant-numeric:tabular-nums;opacity:.75}
+#hud #skip{width:auto;height:44px;border-radius:8px;padding:0 2px;background:none;color:var(--cobalt);font-size:15px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+#swipe{right:20%;top:46%;width:52px;height:52px;border-radius:50%;background:rgba(244,248,249,.8);border:3px solid var(--lemon);animation:swipe 1.9s ease-in-out infinite}
+@keyframes swipe{0%{transform:translateX(56px);opacity:0}20%{opacity:1}80%{opacity:1}100%{transform:translateX(-56px);opacity:0}}
+#hud .lit{animation:lit .75s ease-in-out infinite alternate}
+@keyframes lit{from{box-shadow:0 0 0 3px var(--lemon)}to{box-shadow:0 0 0 11px rgba(255,208,46,.45)}}
+@media(prefers-reduced-motion:reduce){#swipe{animation:none}#hud .lit{animation:none;box-shadow:0 0 0 5px var(--lemon)}}
+@media(hover:hover) and (pointer:fine){#swipe{display:none!important}}
 #stick{left:26px;bottom:34px;width:124px;height:124px;border-radius:50%;background:rgba(16,31,62,.35);border:2px solid rgba(244,248,249,.5)}
 #stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:var(--glaze);opacity:.88}
 #pedals{right:18px;bottom:30px;display:grid;grid-template-columns:74px 74px;gap:12px;direction:rtl}
@@ -76,7 +86,9 @@ h1{margin:0;font:400 1em/1 "Yeseva One",Georgia,serif;--t:clamp(46px,min(11vw,15
 #note{margin:0 0 14px;font-size:17px;max-width:34ch;text-shadow:0 1px 8px rgba(8,18,40,.7)}
 #start{display:flex;gap:10px}#menu #full{width:60px;min-height:60px;padding:0;border-radius:8px;background:var(--shade);border:2px solid var(--glaze);display:grid;place-items:center;flex:none}#full svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}#full:not([aria-pressed=true]) .in,#full[aria-pressed=true] .out{display:none}
 #menu #play{display:block;min-width:210px;min-height:60px;padding:0 34px;border-radius:8px;background:var(--lemon);color:var(--ink);font-size:23px;font-weight:700}
-#menu #play:disabled{background:var(--grout);cursor:progress}
+#menu #play{position:relative;isolation:isolate;overflow:hidden}
+#menu #play:disabled{background:var(--grout);cursor:progress;font-size:19px}
+#menu #play:disabled::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--lemon);transform-origin:0 50%;transform:scaleX(var(--done,0));transition:transform var(--pace,.3s) cubic-bezier(.2,.6,.4,1);will-change:transform}
 #menu nav{display:flex;flex-wrap:wrap;gap:2px 22px;margin:12px 0 8px}
 #menu nav button{background:none;padding:0;min-height:46px;font-size:17px;border-bottom:2px solid transparent;text-shadow:0 1px 8px rgba(8,18,40,.8)}
 @media(hover:hover){#menu nav button:hover{border-color:var(--lemon)}#menu #play:not(:disabled):hover{background:#ffdc5c}}
@@ -121,7 +133,7 @@ h1{margin:0;font:400 1em/1 "Yeseva One",Georgia,serif;--t:clamp(46px,min(11vw,15
 .stack div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:4px 18px;padding:9px 0;border-top:1px solid #14264a22}
 .keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 18px}.keys div{display:flex;gap:10px;align-items:baseline}
 #text .keys dt{min-width:64px;text-align:center;border:1.5px solid var(--cobalt);border-radius:4px;padding:1px 6px;color:var(--cobalt);font-size:14px}
-@media(max-width:560px){#toast{width:calc(100% - 28px);top:182px;bottom:auto}#hud:has(#toast:not([hidden])) #notice{top:auto;bottom:250px}#info{right:72px}#street{font-size:15px}#purse{top:126px;right:14px}#notice{top:204px}.stack div{grid-template-columns:1fr}}
+@media(max-width:560px){#toast,#coach{width:calc(100% - 28px);top:182px;bottom:auto}#hud:has(#toast:not([hidden])) #notice,#hud:has(#coach:not([hidden])) #notice{top:auto;bottom:250px}#info{right:72px}#street{font-size:15px}#purse{top:126px;right:14px}#notice{top:204px}.stack div{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* ---- choose your character: you on one side, the choices on the other */

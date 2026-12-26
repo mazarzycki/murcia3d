@@ -1,3 +1,4 @@
+import { download } from './loading'
 /** Shape of world/city.json, written by mapbuilder/build_city.py. */
 export type Ring = number[] // x, z, x, z...
 export interface Place { n: string; x: number; z: number; k: number; shop?: boolean }
@@ -37,11 +38,13 @@ export interface City {
   attribution: string[]
 }
 
-export async function loadCity(): Promise<City> {
+/** Size of the map file in bytes, see vite.config.ts. */
+declare const MAP_SIZE: number
+export async function loadCity(progress: (share: number) => void = () => {}): Promise<City> {
   const get = async (cache: RequestCache) => {
     const res = await fetch('./world/city.json', { cache })
     if (!res.ok) throw new Error(`City file missing (${res.status})`)
-    return (await res.json()) as City
+    return JSON.parse(new TextDecoder().decode(await download(res, MAP_SIZE, progress))) as City
   }
   let city = await get('default')
   if (city.formatVersion !== 8) city = await get('reload') // the browser still had the map of an older version
