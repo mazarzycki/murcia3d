@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { ShapeUtils, Vector2 } from 'three'
 import { expect, test } from 'vitest'
-import { seeded, type City } from '../src/city'
+import { seeded, type Building, type City } from '../src/city'
 import { Collision, RIVER, WATER_Y } from '../src/collision'
 import { Navigation } from '../src/navigation'
 import { Delivery, payment } from '../src/delivery'
@@ -919,4 +919,20 @@ test('the land around Nueva Condomina has car parks instead of halls, and nothin
     fine += o.fine.length
   }
   expect(fine).toBeGreaterThan(5)
+})
+test('a wall that a neighbour covers only partly has no hole', () => {
+  const house = (g?: number[]): Building => ({ h: 22.7, s: 30, r: [[0, 0, 40, 0, 40, 10, 0, 10]], e: [0, 0, 4.1, 0], ...(g && { g }) }) // the wall at z = 10 runs from x = 40 to x = 0
+  const covered = (b: Building, x: number, y: number) => {
+    const o = buildChunk([...partition({ ...life().c, buildings: [b], surfaces: [], trees: [], groves: [] } as City, []).values()][0]).body!
+    for (let i = 0; i < o.idx.length; i += 3) {
+      const p = [0, 1, 2].map(k => [0, 1, 2].map(a => o.pos[o.idx[i + k] * 3 + a]))
+      if (p.some(v => Math.abs(v[2] - 10) > 0.01)) continue
+      const s = p.map((v, k) => { const w = p[(k + 1) % 3]; return (w[0] - v[0]) * (y - v[1]) - (w[1] - v[1]) * (x - v[0]) })
+      if (s.every(v => v >= 0) || s.every(v => v <= 0)) return true
+    }
+    return false
+  }
+  expect([covered(house(), 38, 2), covered(house(), 38, 10)]).toEqual([false, true]) // the hole that Marek found
+  const mended = house([2, 0, 4.8, 0])
+  expect([covered(mended, 38, 2), covered(mended, 36, 3.9), covered(mended, 38, 10), covered(mended, 30, 2)]).toEqual([true, true, true, false])
 })

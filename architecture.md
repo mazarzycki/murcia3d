@@ -258,4 +258,5 @@ This is not legal advice.
   - To add another street: look at the photos, write the looks, and widen the box in `lookOf`.
 - `condomina.ts`: the shopping centre and the large shops beside the stadium. `hallOf` finds them by their place, `drawHall` draws them in the worker with the tools of `granvia.ts` (`Draw`, `Row`), `buildLetters` writes the names on the page.
 - `dryland.ts`: everything north of `DRY` is dry land. `addDryland` puts bushes, reeds and palms into `city.planted` before the collisions are made, `plantLots` puts trees and tall lamps (`city.masts`) between the parking bays, `buildDryland` draws the green strips and the paving. Small plants are only drawn nearby (`REACH` in `trees.ts`).
+- Walls behind a neighbour are not drawn. `e` has one height for each wall; `g` lists the parts of a wall that the neighbour leaves open (`find_gaps` in `build_city.py`, drawn in `chunk.ts`). Without them there were holes you could look through but not walk through.
 - The land registry lists car parks and their lanes as buildings. `is_ground` in `build_city.py` leaves them out north of `DENSE`, and `ONE_HALL` joins the pieces of a hall.
