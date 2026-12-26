@@ -10,11 +10,12 @@ import { Scenery } from './cityMesh'
 import { FullScreen } from './fullscreen'
 import { parkingBays } from './lots'
 import { FEET, isCathedral } from './cathedral'
-import { DRY } from './condomina'
+import { CENTRE, DRY } from './condomina'
 import { addDryland, plantLots } from './dryland'
 import { Motorway } from './motorway'
 import { Tram, type Stop } from './tram'
-import { Collision, RIVER, STREET, WATER_Y } from './collision'
+import { type Arrival, Cab } from './cab'
+import { Collision, RIVER, STREET, THINGS as LOOSE, WATER_Y } from './collision'
 import { language, missing, setLanguage, tr, translatePage } from './i18n'
 import { Input } from './input'
 import { Minimap, streetAt } from './minimap'
@@ -27,6 +28,7 @@ import { Signals } from './signals'
 import { Clutter, type Item } from './clutter'
 import { Ultra } from './ultra'
 import { assignShops, LIVELY } from './shopList'
+import { loadHill } from './hill'
 import { loadHorizon } from './horizon'
 import { addPlaza, PLAZA, Plaza, wallOff } from './plaza'
 import { Beacons, furniture } from './street'
@@ -35,8 +37,9 @@ import { Delivery, SPACE } from './delivery'
 import { medal, PRIZES, Race, tracks, type Track } from './races'
 import { Match } from './match'
 import { Penalties, SHOTS, SPOT } from './penalties'
-import { addArena, ARENA, Arena, arenaHeading, door as arenaDoor, fromArena, toArena, type Place as Seat } from './arena'
+import { addArena, ARENA, Arena, arenaHeading, door as arenaDoor, fromArena, toArena, type Place as Seat, closeFront } from './arena'
 import { GUESTS, HOME as MURCIA, type Kept, League } from './league'
+import { cut, Solids } from './solid'
 import { addStadium, gate, headingOf, NAME as GROUND, PITCH, Stadium, toLocal, toWorld } from './stadium'
 import { MISSIONS, Story } from './story'
 import { FIRST_MONEY, euro, Wallet } from './wallet'
@@ -77,9 +80,12 @@ async function start() {
   if (TEST) try { // begin with the money, medals and settings of the normal game
     if (!localStorage.getItem(`${SAVE}-progress`)) for (const k of ['progress', 'quality', 'sound']) { const v = localStorage.getItem(`murcia-open-world-${k}`); if (v) localStorage.setItem(`${SAVE}-${k}`, v) }
   } catch { /* a fresh game */ }
-  const [city, land] = await Promise.all([loadCity(), loadHorizon(), loadMaterials()]), horizon = city.sample ? null : land
+  const [city, hill] = await Promise.all([loadCity(), loadHill(), loadMaterials()]), rock = city.sample ? null : hill, horizon = city.sample ? null : await loadHorizon(!rock)
+  /** Height of the ground above the streets: only the rock of Monteagudo is not level. */
+  const rise = (p: { x: number; z: number }) => rock?.at(p.x, p.z) ?? 0
   const hasGround = addStadium(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), world = new Collision(city)
   if (hasPlaza) wallOff(city, world)
+  if (rock) { rock.join(city, world); rock.plant(city) }
   assignShops([...city.buildings, ...city.outer.buildings], city.places.filter(p => LIVELY.includes(p.n)))
   const view = $<HTMLCanvasElement>('view')
   const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' })
@@ -93,6 +99,7 @@ async function start() {
   scene.fog = fog
   scene.add(heaven.dome, fill)
   if (horizon) scene.add(horizon.mesh)
+  if (rock) { rock.build(world); scene.add(rock.group) }
   const sun = new THREE.DirectionalLight('#ffecca', 2.5)
   sun.shadow.camera.left = sun.shadow.camera.bottom = -72
   sun.shadow.camera.right = sun.shadow.camera.top = 72
@@ -107,6 +114,8 @@ async function start() {
   const scenery = new Scenery(city, bays, reflections), motorway = new Motorway(city, seeded(5)), tram = new Tram(city, world)
   scene.add(motorway.group, tram.group)
   scene.add(sun, sun.target, scenery.group, furniture(city, roads, world, isChristmas(new Date())))
+  const solids = new Solids(city, world)
+  for (const m of scenery.standOut) cut(world, m.geometry.getAttribute('position').array, m.geometry.index?.array ?? null)
   const lights = new Lights(scene, city, world, roads)
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700)
 
@@ -174,6 +183,7 @@ async function start() {
   const groundStop = { ...roads.spot(gate, true), name: GROUND }
   // Nueva Condomina: Real Murcia plays here, and you can buy a ticket.
   const arena = hasArena ? new Arena(scene) : null, arenaSign = arena ? doorSign(ARENA, tr('Tickets')) : null
+  if (arena) closeFront(world)
   if (arenaSign) { arenaSign.position.set(arenaDoor.x, 4.6, arenaDoor.z); scene.add(arenaSign) }
   let seat: Seat | null = null, league: League | null = null, invited = false, unseen: Kept | null = null
   const queue = arena ? Array.from({ length: 16 }, (_, i) => {
@@ -213,10 +223,11 @@ async function start() {
   $('full').onclick = () => whole.toggle()
   input.onPause = () => performance.now() - whole.ended > 400 && (big.open ? closeMap() : running ? pause() : play())
   const big = new BigMap($('bigmap'), $<HTMLCanvasElement>('bigview'), city, map)
-  big.onPick = g => { goal = g.name ? g : { ...g, name: streetAt(city, g.x, g.z) || tr('Chosen point') }; plan(); shareMap() }
+  big.onPick = g => { goal = g.name ? g : { ...g, name: streetAt(city, g.x, g.z) || tr('Chosen point') }; tapped = goal; plan(); shareMap() }
   input.onMap = () => (big.open ? closeMap() : running && openMap())
   $('map').onclick = $('openmap').onclick = openMap
   $('closemap').onclick = closeMap
+  $('cab').onclick = callCab
   $('zoomin').onclick = () => big.step(1.5)
   $('zoomout').onclick = () => big.step(1 / 1.5)
   $('cleargoal').onclick = () => { goal = route = null; shareMap(); big.draw() }
@@ -685,6 +696,85 @@ async function start() {
     openPanel('Your vehicles', () => (wallet.p.cars.length ? wallet.p.cars.map((o, i) => ({ title: `Your ${STATS[o.kind].name.toLowerCase()}`, text: o.damage > 0.01 ? `${Math.round(o.damage * 100)}% damaged` : 'In good shape', button: 'Bring', act: () => { deliver(i, at); closePanel(); say('It is waiting outside') } }))
       : [{ title: 'You have no car of your own yet', text: 'Garages sell them. Look for the blue lights on the map.' }]))
   }
+  // ---- a taxi takes you to any place
+  const cab = new Cab(city, roads, world, rock?.paths, (x, z) => rock?.covers(x, z) ?? false)
+  /** hold: how long it stays dark. out: the time since it began to get light again. */
+  let trip: { to: Goal; at: Arrival; from: number; minutes: number; t: number; moved: boolean; out: number } | null = null
+  /** In the test version you go exactly to the point that you tapped, and it costs nothing. */
+  let tapped: Goal | null = null
+  function noCab() {
+    return seat ? 'Leave the match first.' : race.running ? 'Finish the race first.' : delivery.active ? 'Finish your delivery first.' : taxi.state !== 'off' ? 'You are at work. Finish your shift first.'
+      : story.mission ? 'Finish your job for Lola first, or stop it under Story.' : police.stars ? 'Nobody stops for you while the police are looking for you.' : player.y < 0 || (driving && driving.y < 0) ? 'Get out of the water first.' : ''
+  }
+  function callCab() {
+    big.hide()
+    const mall = city.places.find(p => p.n === CENTRE), at = spotOutside()
+    const list: Goal[] = postcards.map(c => ({ name: c.id, ...(c.id === ARENA && arena ? { x: arenaDoor.x, z: arenaDoor.z } : c.id === GROUND && ground ? { x: gate.x, z: gate.z } : { x: c.x, z: c.z }) }))
+    if (mall) { const { x, z } = cab.stop(mall); list.push({ name: 'Shopping centre Nueva Condomina', x, z }) }
+    if (TEST && rock) { const p = rock.paths[rock.paths.length - 1].p; list.push({ name: 'Monteagudo Castle, top of the steps', x: p[p.length - 2], z: p[p.length - 1] }) }
+    for (const o of list) o.name = tr(o.name)
+    list.sort((a, b) => a.name.localeCompare(b.name))
+    if (homeRoom) list.unshift({ name: tr('Home'), x: homeRoom.door.x, z: homeRoom.door.z })
+    if (goal) list.unshift(goal)
+    openPanel('Take a taxi', () => {
+      const no = noCab()
+      if (no) return [{ title: 'No taxi right now', text: no }]
+      return list.filter(to => cab.way(at, to) > 60).map(to => {
+        const way = cab.way(at, to), minutes = cab.minutes(way), price = TEST ? 0 : cab.fare(way, isNight(now24()))
+        return { title: to.name, text: `${metres(way)}, ${minutes} minutes`, button: price ? euro(price) : 'Free', off: wallet.p.money < price, act: () => {
+          if (price && !wallet.pay(price)) return
+          closePanel()
+          count('Taxi trip', true)
+          sound?.door()
+          trip = { to, at: TEST && (to === tapped || rock?.covers(to.x, to.z)) ? cab.exact(to) : cab.stop(to), from: hour, minutes, t: 0, moved: false, out: 0 }
+          waiting.length = toastTime = 0
+          $('sleep').hidden = false
+          $('toast').hidden = $('hud').hidden = true
+          $('sleep').dataset.to = tr(to.name)
+          travel(0, false)
+        } }
+      })
+    })
+  }
+  function arrive() {
+    const { to, at, from, minutes } = trip!
+    trip!.moved = true
+    if (driving) { driving.vx = driving.vz = 0; driving = null }
+    interiors.inside = null
+    Object.assign(player, { x: at.x, z: at.z, heading: at.heading, y: 0, vy: 0, pace: 0, flat: 0, down: 0 })
+    world.push(player, 0.35, STREET | LOOSE)
+    yaw = player.heading
+    pitch = 0.06
+    hour = (from + minutes / 60) % 24
+    // The last steps are yours: the purple line shows them.
+    goal = Math.hypot(to.x - at.x, to.z - at.z) > 18 ? to : null
+    route = null
+    planWait = 0
+    if (!rock?.covers(at.x, at.z)) traffic.depart(player, TAXI, 0xf4f3ef)
+  }
+  /** Dark on the way, until the streets at the other end are there. */
+  function travel(dt: number, blank: boolean) {
+    if (!trip) return
+    trip.t += Math.min(dt, 0.05)
+    if (trip.t > 0.5 && !trip.moved) arrive()
+    else if (trip.moved && !blank && trip.t > 1.7) trip.out += dt
+    hour = (trip.from + (trip.minutes / 60) * Math.min(1, trip.t / 1.6)) % 24
+    $('sleep').textContent = clock(hour)
+    $('sleep').style.opacity = String(Math.max(0, Math.min(1, trip.t / 0.4, 1 - trip.out / 0.5)))
+    if (trip.out > 0.5) endTrip()
+  }
+  function endTrip() {
+    if (!trip) return
+    if (!trip.moved) arrive()
+    const to = trip.to
+    trip = null
+    $('sleep').hidden = true
+    delete $('sleep').dataset.to
+    $('hud').hidden = !running
+    sound?.door()
+    toast(to.name, 'Have a nice day!', 3)
+    save()
+  }
   // ---- the tram
   function ride(from: Stop) {
     const far = (q: Stop) => Math.hypot(q.x - from.x, q.z - from.z) * 1.15
@@ -971,7 +1061,7 @@ async function start() {
     const at = driving ?? player
     if (at.y < 0) return null
     const calmNow = !story.mission && taxi.state === 'off' && !delivery.active && !race.running
-    if (nap || wash) return null
+    if (nap || wash || trip) return null
     const thing = interiors.inside?.home?.near(player)
     if (thing) return THINGS[thing.id]
     if (interiors.inside) return interiors.atCounter(player) ? { label: 'Eat something', go: () => eat({ name: interiors.inside!.id }) } : interiors.atExit(player) ? { label: 'Go outside', go: leave } : null
@@ -1110,11 +1200,12 @@ async function start() {
     camera.clearViewOffset()
     hear(true)
     $('menu').hidden = true
-    $('hud').hidden = !!(nap || wash)
+    $('hud').hidden = !!(nap || wash || trip)
     if (history.state !== 'game') try { history.pushState('game', '') } catch { /* not allowed here */ }
     view.focus()
   }
   function pause() {
+    endTrip()
     running = false
     hear(false)
     save()
@@ -1201,7 +1292,7 @@ async function start() {
     say('You fell off')
   }
   function use() {
-    if (!running || fall.time > 0) return
+    if (!running || trip || fall.time > 0) return
     if (seat) return wantHome()
     if (penalties.on) { penalties.stop(); return }
     if (player.y < 0) {
@@ -1281,9 +1372,11 @@ async function start() {
       else if (driving.bike && driving.thrown) tumble(driving)
     } else if (fall.time > 0) { // lying on the ground
       fall.time -= STEP
+      const from = { x: player.x, z: player.z }
       player.x += fall.vx * STEP; player.z += fall.vz * STEP
       fall.vx *= Math.exp(-3 * STEP); fall.vz *= Math.exp(-3 * STEP)
       world.push(player, 0.35)
+      rock?.walk(from, player)
       player.pace = 0
       player.down += ((fall.time > 0.5 ? 1 : 0) - player.down) * Math.min(1, STEP * 9)
       if (fall.time <= 0) player.down = 0
@@ -1305,14 +1398,16 @@ async function start() {
         const dx = fx * input.moveY - fz * input.moveX, dz = fz * input.moveY + fx * input.moveX
         player.heading = turnTo(player.heading, Math.atan2(dx, dz), 0.2)
       }
+      const from = { x: player.x, z: player.z }
       player.x += Math.sin(player.heading) * player.pace * STEP
       player.z += Math.cos(player.heading) * player.pace * STEP
       if (player.y === 0) for (const c of cars) keepOut(player, c)
-      world.push(player, 0.35, player.y < -0.6 ? RIVER : STREET)
+      solids.step(player); world.push(player, 0.35, player.y < -0.6 ? RIVER : STREET | LOOSE)
+      rock?.walk(from, player)
       const beat = Math.floor((player.stride + 1.2) / Math.PI)
       player.stride += player.pace * STEP * 2.3 + (swims ? 0.02 : 0)
       if (Math.floor((player.stride + 1.2) / Math.PI) !== beat && player.pace > 0.6 && (swims || !inRiver))
-        sound?.step(swims ? 'water' : surfaceAt(city, player.x, player.z), player.pace)
+        sound?.step(swims ? 'water' : rise(player) > 0.2 ? 'grass' : surfaceAt(city, player.x, player.z), player.pace)
     }
     const me = spotOutside()
     interiors.step(STEP, player)
@@ -1426,7 +1521,7 @@ async function start() {
     }
     const room_ = interiors.inside, want = room_ && room_.height < 5 ? 3.1 : driving ? (driving.bike ? 4.9 : 6.6) + fast * 2.2 : 4.6
     // Follows falls smoothly and stays just above the water while swimming.
-    level += ((driving ? driving.y : player.y < 0 ? player.y + 0.75 : 0) - level) * (1 - Math.exp(-9 * dt))
+    level += ((driving ? driving.y : player.y < 0 ? player.y + 0.75 : rise(player)) - level) * (1 - Math.exp(-9 * dt))
     const eye = (driving ? 1.5 : 1.55) + level, low = level < -1 ? WATER_Y + 0.4 : 0.5
     // Below the horizon the camera stays put and tilts up instead, to see towers and facades.
     const tilt = Math.max(-0.04, pitch), up = tilt - pitch
@@ -1435,9 +1530,15 @@ async function start() {
     const room = world.clear(t, end, eye + Math.sin(tilt) * want, level < -1 ? RIVER : STREET)
     const allowed = room < 1 ? Math.max(0.7, want * room - 0.45) : want
     dist = allowed < dist ? allowed : dist + (allowed - dist) * (1 - Math.exp(-4 * dt))
+    let lift = 0 // On the rock the camera looks over the ground behind you, and comes closer in front of a cliff.
+    if (rock && !room_) for (let d = 0.6; d <= dist; d += 0.2) {
+      const over = (rise({ x: t.x - Math.sin(yaw) * Math.cos(tilt) * d, z: t.z - Math.cos(yaw) * Math.cos(tilt) * d }) + 0.45 - eye - Math.sin(tilt) * d) / d
+      if (over > 0.42) { dist = Math.max(0.9, d - 0.2); break }
+      lift = Math.max(lift, over)
+    }
     camera.position.set(
       t.x - Math.sin(yaw) * Math.cos(tilt) * dist,
-      Math.max(low, eye + Math.sin(tilt) * dist + (driving ? Math.max(0, 3.4 - dist) * 0.55 : 0)),
+      Math.max(low, eye + (Math.sin(tilt) + lift) * dist + (driving ? Math.max(0, 3.4 - dist) * 0.55 : 0)),
       t.z - Math.cos(yaw) * Math.cos(tilt) * dist)
     if (room_) camera.position.y = Math.min(camera.position.y, room_.height - 0.4)
     camera.lookAt(t.x, eye + Math.tan(up) * dist, t.z)
@@ -1493,6 +1594,7 @@ async function start() {
     daylight.set(h)
     heaven.set(daylight)
     horizon?.draw(daylight, !seat && !interiors.inside)
+    rock?.draw(camera, !seat && !interiors.inside, daylight.night)
     fog.color.copy(daylight.fog)
     fill.color.copy(daylight.sky); fill.groundColor.copy(daylight.earth); fill.intensity = daylight.fill
     sun.color.copy(daylight.sun); sun.intensity = daylight.power
@@ -1515,7 +1617,7 @@ async function start() {
       const wide = choosing ? 30 : begun ? 72 : 150, texel = (wide * 2) / sun.shadow.mapSize.x, ahead = begun && !seat && !choosing ? 34 : 0, box = sun.shadow.camera
       if (box.right !== wide) { box.left = box.bottom = -wide; box.right = box.top = wide; box.updateProjectionMatrix() }
       const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize(), up = new THREE.Vector3().crossVectors(SUN, right)
-      const p = new THREE.Vector3(at.x + Math.sin(yaw) * ahead, 0, at.z + Math.cos(yaw) * ahead)
+      const p = new THREE.Vector3(at.x + Math.sin(yaw) * ahead, rise(at), at.z + Math.cos(yaw) * ahead)
       const u = Math.round(p.dot(right) / texel) * texel, v = Math.round(p.dot(up) / texel) * texel
       sun.target.position.copy(right.multiplyScalar(u)).addScaledVector(up, v).addScaledVector(SUN, p.dot(SUN))
       sun.position.copy(sun.target.position).addScaledVector(SUN, 230)
@@ -1542,7 +1644,7 @@ async function start() {
     while (puffs.length && puffs[0].age > 1.8) puffs.shift()
     smoke.end()
     const marks = [
-      ...postcards.filter(c => !wallet.p.cards.includes(c.id)).map(c => ({ x: c.x, z: c.z, colour: '#39d07a', size: 1.3 })),
+      ...postcards.filter(c => !wallet.p.cards.includes(c.id)).map(c => ({ x: c.x, y: rise(c), z: c.z, colour: '#39d07a', size: 1.3 })),
 ...(race.running ? [] : places.map(p => ({ x: p.x, z: p.z, colour: { garage: '#3aa0ff', food: '#ff9d3a', delivery: '#19c9b0', race: '#ff4f8b' }[p.kind], size: p.kind === 'food' ? 1.6 : 2.6 }))),
     ]
     if (story.nextUp && !story.mission && !race.running) marks.push({ x: story.home.road.x, z: story.home.road.z, colour: '#ffffff', size: 2.2 })
@@ -1567,7 +1669,7 @@ async function start() {
     beacons.draw(begun ? marks : [], eye, now / 1000)
     const sway = player.y <= AFLOAT + 0.05 ? Math.sin(now / 500) * 0.05 : 0
     figures.length = 0
-    if (!driving && !seat) figures.push({ ...player, y: player.y + sway, me: true })
+    if (!driving && !seat) figures.push({ ...player, y: player.y + sway + (player.y === 0 ? rise(player) : 0), me: true })
     if (driving?.bike) figures.push({ ...player, me: true, ...bikes.seat(driving), y: driving.y, heading: driving.heading, pace: 0, down: 0, flat: 0, pose: bikes.pose(driving, driving.kind === KICK ? 0xf1efe8 : driving.colour) })
     if (!interiors.inside && !seat) figures.push(...bikes.riders(cars, eye))
     crowd.draw([...figures, ...(league ? league.people : queue), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...match.people, ...(penalties.on ? [penalties.keeper] : []), ...(interiors.inside?.people ?? []), ...police.units.flatMap(u => u.officer ?? []), ...(choosing ? walkers.list.filter(p => Math.hypot(p.x - eye.x, p.z - eye.z) > 6) : walkers.list), ...(seat || interiors.inside ? [] : [...terraces.people, ...riders.list])], eye)
@@ -1665,9 +1767,11 @@ async function start() {
     // After a jump to another part of the city, wait until the streets around you are there.
     const here = begun ? spotOutside() : sight, blank = scenery.ready(here.x, here.z, 170) < 1
     scenery.update(here.x, here.z, blank)
-    if (blank !== !$('wait').hidden) $('wait').hidden = !blank || !running
+    if ((blank && !trip) !== !$('wait').hidden) $('wait').hidden = !blank || !running || !!trip
+    if (running) travel(dt, blank)
     if (running && !blank) {
       input.read()
+      if (trip) input.moveX = input.moveY = 0
       for (debt += dt; debt >= STEP; debt -= STEP) step()
       hud(dt)
       listen(dt)
@@ -1709,7 +1813,7 @@ async function start() {
   last = now = performance.now()
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { set now(v: number) { now = v }, crowd, terraces, dogs, riders, grass, choose, stage, get choosing() { return choosing }, clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { rise, rock, cab, callCab, frame, get trip() { return trip }, get goal() { return goal }, set goal(v: Goal | null) { goal = v }, set now(v: number) { now = v }, crowd, terraces, dogs, riders, grass, choose, stage, get choosing() { return choosing }, clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, get camYaw() { return yaw }, set pitch(v: number) { pitch = v },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); paint() },

@@ -41,12 +41,18 @@ export function furniture(city: City, net: Navigation, world: Collision, christm
     }
   })
   many(join([cyl(0.09, 0.11, 0.85, 0.42, '#3a4247'), cyl(0.1, 0.1, 0.1, 0.72, '#e8e4da'), tinted(new THREE.SphereGeometry(0.1, 8, 5).translate(0, 0.86, 0), '#3a4247')]), posts)
-  const clear = (l: { p: { x: number; z: number }; m: THREE.Matrix4 }[], r: number) => l.filter(o => world.isFree(o.p.x, o.p.z, r) && !net.onStreet(o.p.x, o.p.z, 0.1)).map(o => o.m)
-  many(shelter, clear(city.street.stops.map(s => kerb(s, 1.9)), 1))
-  many(sign, clear(city.street.taxis.map(s => kerb(s, 0.8)), 0.4))
+  const spot = new THREE.Vector3()
+  /** Places with room for it. You cannot walk through the lines given with it. */
+  const clear = (l: { p: { x: number; z: number }; m: THREE.Matrix4 }[], r: number, ...lines: [number, number][][]) => l.filter(o => world.isFree(o.p.x, o.p.z, r) && !net.onStreet(o.p.x, o.p.z, 0.1)).map(o => {
+    for (const q of lines) world.addThing(q.flatMap(([x, z]) => { spot.set(x, 0, z).applyMatrix4(o.m); return [spot.x, spot.z] }))
+    return o.m
+  })
+  const round = (r: number): [number, number][] => Array.from({ length: 25 }, (_, i) => [Math.cos((i / 24) * Math.PI * 2) * r, Math.sin((i / 24) * Math.PI * 2) * r])
+  many(shelter, clear(city.street.stops.map(s => kerb(s, 1.9)), 1, [[-1.6, 0.35], [-1.6, -0.75], [1.62, -0.75]], [[-1.1, -0.65], [-1.1, -0.25], [1.1, -0.25], [1.1, -0.65]], round(0.05).map(([x, z]) => [x + 2.1, z + 0.4])))
+  many(sign, clear(city.street.taxis.map(s => kerb(s, 0.8)), 0.4, round(0.05)))
   const flat = (l: [number, number][]) => l.map(([x, z]) => ({ p: { x, z }, m: new THREE.Matrix4().makeTranslation(x, 0, z) }))
-  many(bench, clear(flat(city.street.benches), 0.5))
-  many(fountain, clear(flat(city.street.fountains), 2))
+  many(bench, clear(flat(city.street.benches), 0.5, [[-0.85, -0.24], [0.85, -0.24], [0.85, 0.21], [-0.85, 0.21], [-0.85, -0.24]]))
+  many(fountain, clear(flat(city.street.fountains), 2, round(3.05)))
 
   if (christmas) {
     const arches: THREE.Matrix4[] = [], bulbs: THREE.BufferGeometry[] = [], r = seeded(24), colours = ['#ffd66b', '#ffd66b', '#ff6b5e', '#7fd6ff']
@@ -80,7 +86,7 @@ export function furniture(city: City, net: Navigation, world: Collision, christm
 export class Beacons {
   private pool: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>[] = []
   constructor(private scene: THREE.Scene) {}
-  draw(list: { x: number; z: number; colour: string; size: number }[], eye: THREE.Vector3, time: number) {
+  draw(list: { x: number; y?: number; z: number; colour: string; size: number }[], eye: THREE.Vector3, time: number) {
     const near = list.filter(b => Math.hypot(b.x - eye.x, b.z - eye.z) < 230)
     while (this.pool.length < near.length) {
       const fade = document.createElement('canvas')
@@ -97,7 +103,7 @@ export class Beacons {
       const b = near[i]
       m.visible = !!b
       if (!b) return
-      m.position.set(b.x, 0.03, b.z)
+      m.position.set(b.x, (b.y ?? 0) + 0.03, b.z)
       const s = b.size * (1 + Math.sin(time * 2.5) * 0.06)
       m.scale.set(s, 1.6 + b.size * 1.1, s)
       m.material.color.set(b.colour)

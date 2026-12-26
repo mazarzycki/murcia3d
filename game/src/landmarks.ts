@@ -127,5 +127,7 @@ function theatre(city: City) {
     k.box(0.3, 2.6, 1.8, -0.65, 11.6, z, TRIM); k.box(0.32, 2, 1.3, -0.7, 11.9, z, '#3d4e5c')
   }
   for (let i = -3; i <= 2; i++) k.box(0.5, h - 5.6, 0.7, -0.7, 5.5, (i + 0.5) * (w / 5.4), TRIM)
-  return [k.mesh()]
+  const m = k.mesh()
+  m.userData.solid = true
+  return [m]
 }

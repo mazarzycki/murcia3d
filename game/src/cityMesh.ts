@@ -24,6 +24,8 @@ export class Scenery {
   readonly water: THREE.MeshStandardMaterial
   /** Balconies and awnings are only shown close by, or within r metres if that is given. */
   near: { x: number; z: number; mesh: THREE.Mesh; r?: number }[] = []
+  /** Models that stand out from the outline of their building, see cut in solid.ts. */
+  readonly standOut: THREE.Mesh[]
   private parts: Map<string, ChunkData>
   private loaded = new Map<string, Loaded>()
   private asked = new Set<string>()
@@ -44,7 +46,9 @@ export class Scenery {
     for (const { mesh, reach } of church) if (reach) { mesh.geometry.computeBoundingSphere(); const c = mesh.geometry.boundingSphere!.center; mesh.visible = false; this.near.push({ x: c.x, z: c.z, mesh, r: reach }) }
     const plants = buildTrees(city)
     for (const mesh of plants) if (mesh.userData.reach) { const c = mesh.boundingSphere!.center; mesh.visible = false; this.near.push({ x: c.x, z: c.z, mesh, r: mesh.userData.reach as number }) }
-    this.group.add(...banks(city, this.mat), ...plants, ...church.map(c => c.mesh), ...buildLandmarks(city), buildNames(city.buildings), buildLetters(city.buildings), buildDryland(city))
+    const marks = buildLandmarks(city)
+    this.standOut = [...church.map(c => c.mesh), ...marks.filter(m => m.userData.solid)]
+    this.group.add(...banks(city, this.mat), ...plants, ...church.map(c => c.mesh), ...marks, buildNames(city.buildings), buildLetters(city.buildings), buildDryland(city))
     try {
       this.worker = new Worker(new URL('./chunk.worker.ts', import.meta.url), { type: 'module' })
       this.worker.onmessage = e => { this.arrived.push(e.data as Chunk) }

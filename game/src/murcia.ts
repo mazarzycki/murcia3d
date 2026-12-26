@@ -19,6 +19,8 @@ const CARDS: [find: string, title: string, fact: string][] = [
   ['Palacio Episcopal de Murcia', 'Palacio Episcopal', 'The bishop’s palace from the 18th century, facing the Cathedral across Plaza del Cardenal Belluga.'],
   ['La Condomina', 'La Condomina', 'Real Murcia played here from 1924 to 2006. Today the club plays at Nueva Condomina, in the north of the city, and UCAM Murcia uses the old ground.'],
   ['Nueva Condomina', 'Nueva Condomina', 'The home of Real Murcia, opened in October 2006, with about 32,000 seats. Its name today is Estadio Enrique Roca. The matches in this game are invented.'],
+  ['Cristo de Monteagudo', 'Cristo de Monteagudo', 'The statue on the castle is 14 metres tall and stands on a pedestal of 20 metres. It was unveiled in 1951. The first one, from 1926, was destroyed in the Civil War.'],
+  ['Centro de Visitantes de Monteagudo', 'Monteagudo', 'The rock rises to 149 metres above the sea, with an Islamic castle on top. Remains of Bronze Age houses were found at its foot, and the visitor centre shows them.'],
   ['Plaza Circular', 'Plaza Circular', 'People call this square La Redonda. The fountain was inaugurated in 1970, and the red letters came with the renovation of 2021.'],
   ['Muralla de Santa Eulalia', 'Muralla de Santa Eulalia', 'A preserved piece of the medieval city wall, with the remains of one of its gates. There is a visitor centre around it.'],
 ]
@@ -33,6 +35,8 @@ export const DISHES: Dish[] = [
 export interface Card extends Vec { id: string; fact: string }
 export interface Spot extends Vec { name: string; kind: 'garage' | 'food' | 'delivery' | 'race'; id?: string }
 
+/** The terrace below the castle, at the end of the steps. */
+export const VIEW = { x: 2597, z: -4057 }
 /** Finds a place to stand at each sight, on the footpath closest to it. */
 export function cards(city: City, net: Navigation): Card[] {
   const result: Card[] = []
@@ -43,7 +47,7 @@ export function cards(city: City, net: Navigation): Card[] {
       if (r) { const i = Math.floor(r.p.length / 4) * 2; at = { x: r.p[i], z: r.p[i + 1] } }
     }
     if (!at) continue
-    const s = id === 'Cathedral' ? { x: city.spawn[0] + 22, z: city.spawn[1] - 2 } : net.spot(at, false)
+    const s = id === 'Cathedral' ? { x: city.spawn[0] + 22, z: city.spawn[1] - 2 } : id === 'Cristo de Monteagudo' ? VIEW : net.spot(at, false)
     result.push({ id, fact, x: s.x, z: s.z })
   }
   return result

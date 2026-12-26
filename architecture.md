@@ -69,8 +69,8 @@ Everything up to GitHub Pages runs inside one GitHub Actions workflow. There is 
 
 | From | To | Through | When |
 |---|---|---|---|
-| Workflow | OpenStreetMap | HTTPS, Overpass query | By hand with `fetch_wide.py`, saved in the branch `map-wide` |
-| Workflow | Catastro | HTTP, WFS request in four parts | By hand with `fetch_heights.py`, saved in the branch `map-wide` |
+| Workflow | OpenStreetMap | HTTPS, Overpass query | By hand with `fetch_wide.py`, saved in the branch `map-monteagudo` |
+| Workflow | Catastro | HTTP, WFS request in four parts | By hand with `fetch_heights.py`, saved in the branch `map-monteagudo` |
 | Map builder | Game | `game/public/world/city.json` | Every publish |
 | Player | GitHub Pages | HTTPS | Opening the game |
 | Game | Browser storage | `localStorage` | Every 15 seconds and on pause |
@@ -105,6 +105,11 @@ murcia-open-world/
     │   ├── cathedral.ts          Outside of the Cathedral
     │   ├── carver.ts             Tools for carved stone
     │   ├── landmarks.ts          Bridges and Teatro Romea
+    │   ├── cab.ts                A taxi takes you to any place on the map
+    │   ├── hill.ts               The rock of Monteagudo
+    │   ├── hillPaths.ts          Its steps and handrails
+    │   ├── solid.ts              Columns and porches you cannot walk through
+    │   ├── castle.ts             Its castle and the statue of Christ
     │   ├── splash.ts             Water splash
     │   ├── textures.ts           All facades and ground, painted in code
     │   ├── sound.ts              Plays and mixes the recordings: engines, streets, people, animals
@@ -173,7 +178,7 @@ Rules of the game live in `taxi.ts`, `delivery.ts`, `races.ts`, `story.ts`, `pol
 | Camera | `main.ts` | No |
 | City | Read once from `city.json` | Browser cache |
 | Destination and route | `goal`, `route` in `main.ts` | No |
-| Map downloads | `map-wide` branch | Yes |
+| Map downloads | `map-monteagudo` branch | Yes |
 
 Saves belong to one browser. The game starts at the normal spawn point if a new map puts the saved position inside a wall.
 
@@ -222,14 +227,23 @@ This is not legal advice.
 ## The way north
 
 - The playable area is a polygon (`mapbuilder/area.json`), no longer a rectangle. `city.json` has format 7 with `area`, `cut`, `motorway`, `tram`, `groves`.
-- Map data comes from the branch `map-wide`: `osm.json.gz` (OpenStreetMap) and `heights.json.gz` (outlines and floors from the Catastro). `mapbuilder/fetch_wide.py` and `fetch_heights.py` made them, through the workflow in the branch `map-area-north`.
+- Map data comes from the branch named in `mapbuilder/map-branch.txt` (now `map-monteagudo`; the part east of the centre came through `map-area-east`): `osm.json.gz` (OpenStreetMap) and `heights.json.gz` (outlines and floors from the Catastro). `mapbuilder/fetch_wide.py` and `fetch_heights.py` made them, through the workflow in the branch `map-area-north`.
 - New things are tried first in the branch `north`, published at `/next/` by the workflow in `main`. It keeps its own saved game (`murcia-next`) and is not counted.
 - On 25 December 2026 all of it moved into the normal game. The version before is commit `75ebb84`; the branch `map-data` holds its map.
 - `plaza.ts` builds Plaza Circular. The basin (25 m wide) comes from the map; the place of the red letters, the low wall and the trees was measured in the official aerial photograph (PNOA, IGN); the shapes follow two photographs. `addPlaza` replaces the guessed trees and paving of the square, `wallOff` adds the collisions, `Plaza` draws. All streams of the fountain are one mesh: a vertex shader moves thin ribbons along the path of the drops.
 - Leaving a match: the button is far away from Cheer and Zoom and asks first. The phone's Back button pauses the game (one extra history entry), and leaves the page only from the menu. While you watch, the seat, score and minute are part of the saved game, so a closed page brings you back to your seat.
 - `bath.ts` builds the bathroom of the flat behind the wall with the wardrobe: shower (a few seconds behind the curtain, then you run faster for a while), washbasin (hair), toilet. Its mirror is a `Reflector`: it draws the room a second time, only while you are near it and not on Low graphics.
 - The stands have their official names (`STANDS` in `arena.ts`): Tribuna Preferente in the west, Fondo Norte, Tribuna Lateral in the east, Fondo Sur. They are on the tickets, on the wall between the tiers and above the outer doors. `lettered` says which seats of Tribuna Lateral are red, so that they spell REAL MURCIA; the shirts there follow the same pattern.
-- `horizon.ts` draws the land around Murcia from real heights: a ring of 900 directions and 46 distances up to 52 km (`horizon.bin`, 86 KB, made by `build_horizon.py` from Terrain Tiles, which `fetch_horizon.py` in the branch `map-area-north` downloads). Points keep their true direction, but they are drawn behind the city. Monteagudo has its own patch with castle and statue.
+- `horizon.ts` draws the land around Murcia from real heights: a ring of 900 directions and 46 distances up to 52 km (`horizon.bin`, 86 KB, made by `build_horizon.py` from Terrain Tiles, which `fetch_horizon.py` in the branch `map-area-north` downloads). Points keep their true direction, but they are drawn behind the city. It also holds a simple rock of Monteagudo, only for the case that `hill.bin` cannot be loaded.
+- `cab.ts`: the Taxi button on the map. `stop` finds where you get out: the pavement of the nearest street for cars, or a footpath a few steps from the place. `exact` is only for the test version, where a ride is free and goes exactly to the point you tapped, also on the rock. `callCab`, `travel` and `arrive` in `main.ts` do the ride: dark, the clock runs, light again when the streets are loaded. `depart` in `traffic.ts` lets the taxi drive away.
+- `solid.ts`: some fronts stand out from the outline on the map (Cathedral, Teatro Romea, Banco de España, the shopping centre). `cut` slices the drawn model at the height of a hip and makes every line outside the wall solid. These lines, benches, shelters and fountains have the level `THINGS`: they stop you and what you drive, but not the walkers, who keep to their own lines.
+- `hill.ts`: the rock of Monteagudo, the only ground that is not level. `hill.bin` (113 KB) is a grid of heights every 3 m, made by `build_hill.py` from the official heights.
+  - `lay` makes one net of triangles, finer beside the paths, and `at` looks up the height in that same net. So the ground you walk on is exactly the ground you see. The player keeps `y = 0` there like on every street; `rise` in `main.ts` adds the height only for the drawing, the camera, the shadows and the light marks. So nothing else in the game has to know about hills.
+  - Each path in `hill.bin` has its own line and heights (`HillPath`). `hillPaths.ts` draws the steps from edge to edge and puts handrails on the side of the valley and wherever the ground falls away. The same lines go to the collisions, with an opening where another path arrives.
+  - `walk` stops you where it is too steep. Wheels stop at the foot (`SLOPE` in `collision.ts`).
+  - Closer than 780 m the rock is a real thing in the city, and the camera looks 1150 m far. From further away `seenFromFar` draws it behind everything, like the mountains.
+  - `castle.ts` builds the castle, the pedestal, the statue, the steps and the handrails with the tools of `carver.ts`.
+- `sky.ts` paints the plain of the huerta below the horizon, for high places like the terrace of the castle or of your flat.
 - `shopList.ts` holds 28 kinds of shops with 12 invented names each. `assignShops` gives every shop front one of them when the game starts: the same kind is not next door, the same name is far away, and squares that are known for their bars get more of them. `shops.ts` paints the names and the displays into two pictures; the wall shader puts them on the ground floors, one piece of wall for each shop. `clutter.ts` reads the same list, so the street in front of a shop fits what it sells.
 - `clutter.ts` places about 31,000 things in the streets: terraces, plants, bins, benches, scooters, containers, posters, signs. Only the nearest are drawn, one draw call for each kind. They keep away from walking lines, roads, doors, lights and race lines. A car sends light things flying; they are back in place when you have been away.
 - Colours: `film.ts` replaces the last step of the material shaders, so it works on every setting without an extra pass. One number, the exposure of the renderer, carries the time of day into it.
