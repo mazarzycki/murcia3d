@@ -12,7 +12,7 @@
 | Building shapes and heights | From the Catastro. Church heights are estimates |
 | Walking, driving, parked cars | Built |
 | Solid trees, falling into the river, swimming, sinking cars | Built |
-| Cathedral | First hand-made model, simplified |
+| Cathedral | Outside built from photos, the land registry and the aerial photograph; inside simplified |
 | Full map with routes by car or on foot | Built. Cars follow one-way streets |
 | Shadows, sky, varied facades, balconies, four kinds of trees | Built |
 | Eight car models, moving traffic, pedestrians | Built |
@@ -102,7 +102,9 @@ murcia-open-world/
     │   ├── minimap.ts            Minimap and street names
     │   ├── bigmap.ts             Full map: pan, zoom, labels, destination
     │   ├── navigation.ts         Shortest route along the streets
-    │   ├── landmarks.ts          Cathedral model
+    │   ├── cathedral.ts          Outside of the Cathedral
+    │   ├── carver.ts             Tools for carved stone
+    │   ├── landmarks.ts          Bridges and Teatro Romea
     │   ├── splash.ts             Water splash
     │   ├── textures.ts           All facades and ground, painted in code
     │   ├── sound.ts              Plays and mixes the recordings: engines, streets, people, animals
@@ -256,6 +258,10 @@ This is not legal advice.
   - It runs in the worker, for the pieces in `chunk.ts`. What is too thin to see from far away goes into `mid` (220 m) and `fine` (close by). Rails have their own see-through material.
   - The layers `pane2` and `pane3` in `textures.ts` are windows without a wall. The shader gives each its own blind, room and light.
   - To add another street: look at the photos, write the looks, and widen the box in `lookOf`.
+- `cathedral.ts`: the outside of the Cathedral. x runs from the main front to the east end, z to the south, in metres from the middle of the front.
+  - Two meshes: `body` (about 60,000 triangles) is always there, `detail` (180,000: statues, balusters, leaves, window bars) only when you are closer than about 250 m.
+  - `carver.ts` has the tools: `run` draws a moulding along a wall, `lathe` round pieces, `arch` openings, `hood` curved cornices. `both` moves the two meshes to the same place.
+  - `chunk.ts` skips the plain block from the land registry (`isCathedral`), but its outline still stops you. `FEET` adds the columns that stand in front of it.
 - `condomina.ts`: the shopping centre and the large shops beside the stadium. `hallOf` finds them by their place, `drawHall` draws them in the worker with the tools of `granvia.ts` (`Draw`, `Row`), `buildLetters` writes the names on the page.
 - `dryland.ts`: everything north of `DRY` is dry land. `addDryland` puts bushes, reeds and palms into `city.planted` before the collisions are made, `plantLots` puts trees and tall lamps (`city.masts`) between the parking bays, `buildDryland` draws the green strips and the paving. Small plants are only drawn nearby (`REACH` in `trees.ts`).
 - `fullscreen.ts`: full screen without the bars of the browser and the phone. The choice is remembered and Play returns to it. Leaving with Back or Esc pauses the game. The page only uses the area around the front camera while full screen is on, and `env(safe-area-inset-…)` in `style.css` keeps the buttons away from it.

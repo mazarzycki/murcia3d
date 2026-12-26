@@ -9,6 +9,7 @@ import { loadCity, seeded, type City } from './city'
 import { Scenery } from './cityMesh'
 import { FullScreen } from './fullscreen'
 import { parkingBays } from './lots'
+import { FEET, isCathedral } from './cathedral'
 import { DRY } from './condomina'
 import { addDryland, plantLots } from './dryland'
 import { Motorway } from './motorway'
@@ -101,6 +102,7 @@ async function start() {
   sun.shadow.normalBias = 0.06
   sun.shadow.radius = 1.5 // soft edges
   const roads = new Navigation(city), dice = seeded(Date.now() & 0xffff), bays = parkingBays(city, roads, world)
+  if (city.buildings.some(isCathedral)) for (const [x, z, r] of FEET) world.addPost(x, z, r)
   if (isDry) plantLots(city, bays, roads, world)
   const scenery = new Scenery(city, bays, reflections), motorway = new Motorway(city, seeded(5)), tram = new Tram(city, world)
   scene.add(motorway.group, tram.group)

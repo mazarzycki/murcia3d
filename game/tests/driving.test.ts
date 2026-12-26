@@ -1,3 +1,4 @@
+import { buildCathedral, FEET, inFront, isCathedral } from '../src/cathedral'
 import { DRY, hallOf } from '../src/condomina'
 import { addDryland, plantLots } from '../src/dryland'
 import { bays, lookOf, LOOKS } from '../src/granvia'
@@ -935,4 +936,28 @@ test('a wall that a neighbour covers only partly has no hole', () => {
   expect([covered(house(), 38, 2), covered(house(), 38, 10)]).toEqual([false, true]) // the hole that Marek found
   const mended = house([2, 0, 4.8, 0])
   expect([covered(mended, 38, 2), covered(mended, 36, 3.9), covered(mended, 38, 10), covered(mended, 30, 2)]).toEqual([true, true, true, false])
+})
+test('the Cathedral has its own model instead of a plain block', () => {
+  const { c } = life(), church = c.buildings.find(isCathedral)
+  expect(!!church).toBe(!c.sample)
+  const parts = buildCathedral(c)
+  expect(parts.length).toBe(c.sample ? 0 : 2)
+  if (!church) return // the small test city has no Cathedral
+  let top = 0, count = 0
+  for (const { mesh } of parts) {
+    const g = mesh.geometry, p = g.getAttribute('position').array as Float32Array, i = g.index!.array as Uint32Array
+    expect(p.every(Number.isFinite) && (g.getAttribute('normal').array as Float32Array).every(Number.isFinite)).toBe(true)
+    expect(i.reduce((m, v) => Math.max(m, v), 0)).toBeLessThan(p.length / 3)
+    for (let k = 1; k < p.length; k += 3) top = Math.max(top, p[k])
+    count += i.length / 3
+  }
+  expect(top).toBeCloseTo(98, 0) // with the weather vane
+  expect(count).toBeLessThan(260000)
+  // The old 15 m block is not drawn any more, but you still cannot walk through the church.
+  const drawn = (buildings: Building[]) => [...partition({ ...c, buildings, surfaces: [], trees: [], groves: [] } as City, []).values()].reduce((n, q) => n + (buildChunk(q).body?.idx.length ?? 0), 0)
+  expect(drawn([church])).toBe(drawn([]))
+  const w = new Collision(c)
+  for (const [x, z, r] of FEET) w.addPost(x, z, r)
+  expect(w.isFree(...inFront(4), 0.35)).toBe(true) // before the middle door
+  expect(w.clear({ x: inFront(6)[0], z: inFront(6)[1] }, { x: inFront(-12)[0], z: inFront(-12)[1] }, 1.5)).toBeLessThan(0.7)
 })
