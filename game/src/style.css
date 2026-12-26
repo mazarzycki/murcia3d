@@ -12,7 +12,8 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 a{color:inherit;text-underline-offset:3px}
 
 /* ---- in the game */
-#hud{position:fixed;inset:0;pointer-events:none}
+/* env() keeps everything away from the front camera in full screen; it is 0 otherwise */
+#hud{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
 #hud>*{position:absolute;margin:0}
 #hud button{pointer-events:auto;background:var(--shade);border-radius:50%;width:74px;height:74px;touch-action:none}
 #hud button.on{background:var(--cobalt)}
@@ -52,10 +53,10 @@ a{color:inherit;text-underline-offset:3px}
 #bigmap{position:fixed;inset:0;background:#c9b48d;color:var(--ink)}
 #bigview{width:100%;height:100%;display:block;touch-action:none}
 #bigmap button{position:absolute;min-width:48px;height:48px;padding:0 18px;border-radius:8px;background:var(--cobalt);color:var(--glaze)}
-#picked{position:absolute;left:0;right:0;top:0;margin:0;padding:12px 120px 12px 16px;min-height:64px;display:flex;align-items:center;background:var(--glaze);line-height:1.25}
-#bigmap #closemap{right:10px;top:8px}
-#bigmap #cleargoal{left:14px;bottom:24px;background:var(--ink)}
-#zoom{position:absolute;right:14px;bottom:24px;display:grid;gap:8px;width:48px;height:104px}
+#picked{position:absolute;left:0;right:0;top:0;margin:0;padding:calc(12px + env(safe-area-inset-top)) calc(120px + env(safe-area-inset-right)) 12px calc(16px + env(safe-area-inset-left));min-height:calc(64px + env(safe-area-inset-top));display:flex;align-items:center;background:var(--glaze);line-height:1.25}
+#bigmap #closemap{right:calc(10px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top))}
+#bigmap #cleargoal{left:calc(14px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));background:var(--ink)}
+#zoom{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));display:grid;gap:8px;width:48px;height:104px}
 #bigmap #zoom button{position:static;padding:0;font-size:24px;background:var(--ink)}
 
 /* ---- main page */
@@ -72,18 +73,19 @@ h1{margin:0;font:400 1em/1 "Yeseva One",Georgia,serif;--t:clamp(46px,min(11vw,15
 .sub{display:block;margin-top:.42em;font-size:clamp(22px,calc(var(--t)*.4),40px);text-shadow:0 2px 14px rgba(8,18,40,.6)}
 #deck{max-width:520px}
 #note{margin:0 0 14px;font-size:17px;max-width:34ch;text-shadow:0 1px 8px rgba(8,18,40,.7)}
+#start{display:flex;gap:10px}#menu #full{width:60px;min-height:60px;padding:0;border-radius:8px;background:var(--shade);border:2px solid var(--glaze);display:grid;place-items:center;flex:none}#full svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}#full:not([aria-pressed=true]) .in,#full[aria-pressed=true] .out{display:none}
 #menu #play{display:block;min-width:210px;min-height:60px;padding:0 34px;border-radius:8px;background:var(--lemon);color:var(--ink);font-size:23px;font-weight:700}
 #menu #play:disabled{background:var(--grout);cursor:progress}
 #menu nav{display:flex;flex-wrap:wrap;gap:2px 22px;margin:12px 0 8px}
 #menu nav button{background:none;padding:0;min-height:46px;font-size:17px;border-bottom:2px solid transparent;text-shadow:0 1px 8px rgba(8,18,40,.8)}
 @media(hover:hover){#menu nav button:hover{border-color:var(--lemon)}#menu #play:not(:disabled):hover{background:#ffdc5c}}
 #maker{margin:0;font-weight:400;font-size:15px;text-shadow:0 1px 8px rgba(8,18,40,.8)}
-@media(orientation:portrait){#menu{background:linear-gradient(0deg,rgba(16,31,62,.9) 0,rgba(16,31,62,.62) 34%,rgba(16,31,62,0) 58%),linear-gradient(180deg,rgba(16,31,62,.7) 0,rgba(16,31,62,0) 26%)}h1{--t:min(calc((100vw - 54px)/6),104px)}#deck{max-width:none}#menu #play{width:100%}}
+@media(orientation:portrait){#menu{background:linear-gradient(0deg,rgba(16,31,62,.9) 0,rgba(16,31,62,.62) 34%,rgba(16,31,62,0) 58%),linear-gradient(180deg,rgba(16,31,62,.7) 0,rgba(16,31,62,0) 26%)}h1{--t:min(calc((100vw - 54px)/6),104px)}#deck{max-width:none}#menu #play{flex:1}}
 @media(max-height:430px){#menu{gap:8px}.sub{font-size:22px}#note{margin-bottom:10px}#menu #play{min-height:52px}#menu nav{margin:6px 0 2px}}
 
 /* ---- panels: garage, food, album, settings, help, about */
-#panel{position:fixed;inset:0;display:grid;place-items:center;background:rgba(16,31,62,.62);padding:12px}
-#panel>div{width:min(680px,100%);max-height:calc(100dvh - 24px);display:flex;flex-direction:column;background:var(--glaze);color:var(--ink);border-radius:8px;overflow:hidden}
+#panel{position:fixed;inset:0;display:grid;place-items:center;background:rgba(16,31,62,.62);padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#panel>div{width:min(680px,100%);max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)));display:flex;flex-direction:column;background:var(--glaze);color:var(--ink);border-radius:8px;overflow:hidden}
 #panel header{display:flex;align-items:center;gap:14px;padding:10px 12px 10px 20px;background:var(--cobalt);color:var(--glaze)}
 #panel h2{margin:0;font:400 24px/1.2 "Yeseva One",Georgia,serif;flex:1}#cash{font-size:19px;font-variant-numeric:tabular-nums}
 :is(#rows,#herorows),#text{margin:0;overflow:auto;touch-action:pan-y;font-weight:400;overscroll-behavior:contain}

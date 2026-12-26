@@ -62,6 +62,7 @@ python mapbuilder/build_city.py build
 | Contrast, cool shadows and warm light | `game/src/film.ts` |
 | Cracks, repairs, oil, manhole covers and drains | `game/src/wear.ts` |
 | Real people in the streets: who is who, waiting, walking | `game/src/folk.ts`, made by `folk/` |
+| Full screen button | `game/src/fullscreen.ts` |
 | Real fronts on Gran Vía | `LOOKS` in `game/src/granvia.ts` |
 | Shopping centre, large shops and their signs in the north | `game/src/condomina.ts`, `UNITS` for the shops |
 | Ravines, bushes, trees on car parks, paving around the stadium | `game/src/dryland.ts` |
