@@ -232,16 +232,34 @@ export class Traffic {
     const s = this.spot(me, hidden, NEAR, FAR - 30, p.car), c = p.car
     p.out = null
     c.out = false
-    if (s) {
-      Object.assign(c, { x: s.x, z: s.z, heading: s.heading, y: 0, vy: 0, wet: 0, spin: 0, steer: 0, damage: 0 })
-      c.vx = Math.sin(c.heading) * 5; c.vz = Math.cos(c.heading) * 5
-      Object.assign(p, { a: s.a, e: s.e, lane: s.lane, wait: 0, stuck: 0, hurry: 0, patience: 0, left: 99, round: null, aside: 0, back: 0, lost: 0, box: 0, to: -1, dist: 99, last: -1, due: 0, sway: 0, next: this.choose(s.a, s.e) })
-      p.after = p.next && this.choose(s.e.n, p.next)
-      c.insist = false; c.thin = c.tip = c.thrown = 0
-      return
-    }
+    if (s) return this.put(p, s, 5)
     p.car.x = p.car.z = 1e6
     p.car.vx = p.car.vz = 0
+  }
+  private put(p: Pilot, s: Vec & { heading: number; a: number; e: Edge; lane: number }, speed: number) {
+    const c = p.car
+    p.out = null
+    c.out = false
+    Object.assign(c, { x: s.x, z: s.z, heading: s.heading, y: 0, vy: 0, wet: 0, spin: 0, steer: 0, damage: 0 })
+    c.vx = Math.sin(c.heading) * speed; c.vz = Math.cos(c.heading) * speed
+    Object.assign(p, { a: s.a, e: s.e, lane: s.lane, wait: 0, stuck: 0, hurry: 0, patience: 0, left: 99, round: null, aside: 0, back: 0, lost: 0, box: 0, to: -1, dist: 99, last: -1, due: 0, sway: 0, next: this.choose(s.a, s.e) })
+    p.after = p.next && this.choose(s.e.n, p.next)
+    c.insist = false; c.thin = c.tip = c.thrown = 0
+  }
+  /** The car that brought you pulls away again, in the lane beside you. */
+  depart(me: Vec, kind: number, colour: number) {
+    let best: (Vec & { heading: number; a: number; e: Edge; lane: number }) | null = null, reach = 9
+    for (const s of this.nearby(me)) {
+      if (this.lane(s.a, s.e).shut) continue
+      const a = this.net.nodes[s.a], b = this.net.nodes[s.e.n], dx = (b.x - a.x) / s.e.d, dz = (b.z - a.z) / s.e.d, d = (me.x - a.x) * dx + (me.z - a.z) * dz
+      if (d < 1 || d > s.e.d - 1) continue
+      for (const lane of [0.2, 0.8]) { const v = this.at(s.a, s.e, d, lane), far = Math.hypot(v.x - me.x, v.z - me.z); if (far < reach) { reach = far; best = { ...v, heading: Math.atan2(dx, dz), a: s.a, e: s.e, lane } } }
+    }
+    const at = best, p = this.pilots.filter(q => !q.car.bike).sort((q, r) => Math.hypot(r.car.x - me.x, r.car.z - me.z) - Math.hypot(q.car.x - me.x, q.car.z - me.z))[0]
+    if (!at || !p || this.cars.some(c => c !== p.car && Math.hypot(c.x - at.x, c.z - at.z) < 5.5)) return false
+    p.car.kind = kind; p.car.colour = colour
+    this.put(p, at, 0)
+    return true
   }
 
   /** Part of the drivers who are out now. Fewer at night. */

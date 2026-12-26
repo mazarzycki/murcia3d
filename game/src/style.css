@@ -55,7 +55,8 @@ a{color:inherit;text-underline-offset:3px}
 #bigmap button{position:absolute;min-width:48px;height:48px;padding:0 18px;border-radius:8px;background:var(--cobalt);color:var(--glaze)}
 #picked{position:absolute;left:0;right:0;top:0;margin:0;padding:calc(12px + env(safe-area-inset-top)) calc(120px + env(safe-area-inset-right)) 12px calc(16px + env(safe-area-inset-left));min-height:calc(64px + env(safe-area-inset-top));display:flex;align-items:center;background:var(--glaze);line-height:1.25}
 #bigmap #closemap{right:calc(10px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top))}
-#bigmap #cleargoal{left:calc(14px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));background:var(--ink)}
+#bigmap #cab{left:calc(14px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));min-width:104px;background:var(--lemon);color:var(--ink);font-weight:600}
+#bigmap #cleargoal{left:calc(14px + env(safe-area-inset-left));bottom:calc(80px + env(safe-area-inset-bottom));background:var(--ink)}
 #zoom{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));display:grid;gap:8px;width:48px;height:104px}
 #bigmap #zoom button{position:static;padding:0;font-size:24px;background:var(--ink)}
 
@@ -98,7 +99,8 @@ h1{margin:0;font:400 1em/1 "Yeseva One",Georgia,serif;--t:clamp(46px,min(11vw,15
 :is(#panel,#hero) .swatches button[aria-current]{border:3px solid var(--cobalt);box-shadow:inset 0 0 0 3px #fff}:is(#rows,#herorows) li:has(.swatches){flex-wrap:wrap}:is(#rows,#herorows) li:has(.swatches) p{flex:1 0 100%}
 :is(#rows,#herorows) input[type=range]{display:block;width:100%;height:40px;margin:2px 0 0;accent-color:var(--cobalt);touch-action:none}
 #wait{position:fixed;inset:0;display:grid;place-items:center;background:#101f3e;color:#fff;font-size:18px;pointer-events:none}#wait[hidden]{display:none}#sleep[hidden]{display:none}
-#sleep{position:fixed;inset:0;display:grid;place-items:center;background:#0a1226;color:#fff;font:400 74px/1 "Yeseva One",Georgia,serif;font-variant-numeric:tabular-nums;opacity:0;pointer-events:none}
+#sleep[data-to]::after{content:attr(data-to);font:500 21px/1.3 "Rubik Variable",system-ui,sans-serif;text-align:center;padding:0 24px}
+#sleep{position:fixed;inset:0;display:grid;place-items:center;align-content:center;gap:14px;background:#0a1226;color:#fff;font:400 74px/1 "Yeseva One",Georgia,serif;font-variant-numeric:tabular-nums;opacity:0;pointer-events:none}
 :is(#rows,#herorows) li:has(.choices){flex-wrap:wrap}:is(#rows,#herorows) li:has(.choices) p{flex:1 0 100%}
 .choices{display:flex;gap:8px;width:100%}:is(#panel,#hero) .choices button{flex:1;padding:0 8px;background:#14264a14;color:var(--ink)}:is(#panel,#hero) .choices button[aria-current]{background:var(--cobalt);color:var(--glaze)}
 .faces{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;width:100%}:is(#panel,#hero) .faces button{min-width:0;min-height:0;width:100%;aspect-ratio:1;padding:0;border:2px solid #14264a33;background-color:#cfdbe4;background-size:1400% 200%;background-origin:border-box}:is(#panel,#hero) .faces button[aria-current]{border:3px solid var(--cobalt);box-shadow:0 0 0 2px var(--lemon)}:is(#rows,#herorows) li:has(.faces){flex-wrap:wrap}:is(#rows,#herorows) li:has(.faces) p{flex:1 0 100%}:is(#panel,#hero) .swatches button.own{position:relative}.swatches .own::after{content:"";position:absolute;inset:auto 5px 5px auto;width:9px;height:9px;border-radius:50%;background:#fff;border:2px solid var(--cobalt)}

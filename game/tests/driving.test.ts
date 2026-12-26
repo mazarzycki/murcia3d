@@ -4,6 +4,7 @@ import { addDryland, plantLots } from '../src/dryland'
 import { bays, lookOf, LOOKS } from '../src/granvia'
 import { Hill, SUMMIT } from '../src/hill'
 import { cut } from '../src/solid'
+import { Cab } from '../src/cab'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { ShapeUtils, Vector2 } from 'three'
@@ -976,6 +977,25 @@ test('you walk around benches, columns and the goals, not through them', () => {
   for (let i = 0; i < 80; i++) { q.x += (way.x - zero.x) * 0.1; q.z += (way.z - zero.z) * 0.1; w.push(q, 0.35) }
   expect(toLocal(q).x).toBeGreaterThan(PITCH.x + NET) // held by the net
   expect(INNER.x - PITCH.x - NET).toBeGreaterThan(2) // and there is room to walk around it
+})
+test('a taxi takes you anywhere: you get out at a free spot close to the place, and can afford the way', () => {
+  const { c, net } = life(), w = new Collision(c), cab = new Cab(c, net, w), [x0, z0, x1, z1] = c.bounds, r = seeded(12)
+  let tried = 0
+  for (let i = 0; i < 160; i++) {
+    const to = { x: x0 + r() * (x1 - x0), z: z0 + r() * (z1 - z0) }
+    if (w.push({ ...to }, 0.4).x || w.overWater(to.x, to.z)) continue
+    const s = net.spot(to, false)
+    if (Math.hypot(s.x - to.x, s.z - to.z) > 25) continue
+    for (const at of [cab.stop(to), cab.exact(to)]) {
+      expect(w.overWater(at.x, at.z)).toBe(false)
+      expect(Math.hypot(...Object.values(w.push({ x: at.x, z: at.z }, 0.35)))).toBeLessThan(0.5)
+      expect(Math.hypot(at.x - to.x, at.z - to.z)).toBeLessThan(95)
+    }
+    tried++
+  }
+  expect(tried).toBeGreaterThan(15)
+  expect(cab.fare(cab.way({ x: 0, z: 0 }, { x: 2600, z: -4050 }), false)).toBeLessThan(20) // from the centre to Monteagudo with the first money
+  expect(cab.fare(2000, true)).toBeGreaterThan(cab.fare(2000, false))
 })
 test('you can climb the rock of Monteagudo on its paths, and cars stay below', () => {
   const file = readFileSync('public/world/hill.bin'), hill = new Hill(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer)
