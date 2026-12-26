@@ -5,19 +5,27 @@ on:
 permissions:
   contents: write
 jobs:
-  east:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+  houses:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: 1, os: ubuntu-latest }
+          - { n: 2, os: ubuntu-24.04-arm }
+          - { n: 3, os: windows-latest }
+          - { n: 4, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: '3.13' }
       - run: pip install -r mapbuilder/requirements.txt
-      - run: python mapbuilder/fetch_east.py osm
-      - run: python mapbuilder/fetch_east.py heights
+      - run: python mapbuilder/fetch_heights.py
       - run: |
           git checkout --orphan got && git rm -rfq --cached . 
-          gzip -9 -k east/osm_east.json && rm east/osm_east.json
-          git add -f east
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Map data east of the city"
-          git push -f origin HEAD:refs/heads/map-east
+          git add -f east/heights_east.json.gz
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Houses east of the city"
+          git push -f origin HEAD:refs/heads/map-east-houses

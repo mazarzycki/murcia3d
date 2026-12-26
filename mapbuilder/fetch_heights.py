@@ -5,7 +5,7 @@ import httpx
 from shapely.geometry import Polygon, box
 import build_city as b
 
-area = Polygon(json.loads(Path(__file__).with_name("area.json").read_text())).buffer(b.MARGIN)
+area = Polygon(json.loads(Path(__file__).with_name("area.json").read_text())).difference(Polygon(json.loads(Path(__file__).with_name("area_old.json").read_text()))).buffer(b.MARGIN)
 S, tiles = 500, []
 x0, y0, x1, y1 = area.bounds
 for i in range(int(x0 // S), int(x1 // S) + 1):
@@ -29,6 +29,6 @@ with httpx.Client(headers=b.HEADERS, follow_redirects=True) as c:
         empty += not got
         found.update(got); print(n + 1, len(got), len(found), flush=True); time.sleep(0.3)
 rows = [[key, floors, [[[[round(v, 2) for v in p] for p in ring.coords] for ring in (poly.exterior, *poly.interiors)] for poly in b.polygons(shape)]] for key, (shape, floors) in found.items()]
-Path("wide").mkdir(exist_ok=True)
-with gzip.open("wide/heights.json.gz", "wt") as f: json.dump(rows, f, separators=(",", ":"))
+Path("east").mkdir(exist_ok=True)
+with gzip.open("east/heights_east.json.gz", "wt") as f: json.dump(rows, f, separators=(",", ":"))
 print("parts", len(rows), "empty tiles", empty)
