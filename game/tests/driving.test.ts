@@ -1,3 +1,5 @@
+import { DRY, hallOf } from '../src/condomina'
+import { addDryland, plantLots } from '../src/dryland'
 import { bays, lookOf, LOOKS } from '../src/granvia'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
@@ -44,7 +46,7 @@ import { Body, JOINTS, unpack } from '../src/folk'
 
 const square = (x: number, z: number, s: number) => [x, z, x + s, z, x + s, z + s, x, z + s]
 const city = (buildings: City['buildings'] = []): City => ({
-  formatVersion: 6, name: '', sample: true, bounds: [-500, -500, 500, 500], area: [-500, -500, 500, -500, 500, 500, -500, 500], cut: [], motorway: [], tram: [], spawn: [0, 0, 0], deck: [], rails: [], landmarks: [], places: [], street: { signals: [], taxis: [], stops: [], benches: [], fountains: [] }, police: [], outer: { area: [], bounds: [-800, -800, 800, 800], surfaces: [], buildings: [], river: [], trees: [], roads: [] },
+  formatVersion: 7, name: '', sample: true, bounds: [-500, -500, 500, 500], area: [-500, -500, 500, -500, 500, 500, -500, 500], cut: [], motorway: [], tram: [], spawn: [0, 0, 0], deck: [], rails: [], landmarks: [], places: [], street: { signals: [], taxis: [], stops: [], benches: [], fountains: [] }, police: [], outer: { area: [], bounds: [-800, -800, 800, 800], surfaces: [], buildings: [], river: [], trees: [], roads: [] },
   buildings, surfaces: [], river: [], roads: [], trees: [], groves: [], attribution: [],
 })
 const gas = { throttle: 1, steer: 0, handbrake: false }
@@ -892,4 +894,29 @@ test('the real fronts of Gran Vía stand on their own buildings and have no hole
   }
   expect(walls).toBeGreaterThan(100000)
   expect(walls).toBeLessThan(900000)
+})
+test('the land around Nueva Condomina has car parks instead of halls, and nothing grows on a street', () => {
+  const { c: shared } = life(), town = structuredClone(shared) as City
+  town.planted = []
+  expect(addDryland(town)).toBe(!town.sample)
+  if (town.sample) return // the small test city has no shopping centre
+  const halls = town.buildings.filter(b => hallOf(b))
+  expect(halls.map(b => hallOf(b)).sort()).toEqual(['east', 'mall', 'middle', 'north', 'thader'])
+  const w = new Collision(town), n = new Navigation(town), spots = parkingBays(town, n, w), before = town.planted.length
+  for (const [x, z] of [[-1735, -6100], [-1998, -6120], [-1960, -6420], [-1680, -6350]]) expect([x, z, w.isFree(x, z, 1.5)]).toEqual([x, z, true]) // the middle of four car parks
+  plantLots(town, spots, n, w)
+  expect(town.planted.length).toBeGreaterThan(before + 100 * 6)
+  expect(town.masts!.length).toBeGreaterThan(50 * 3)
+  for (let i = 0; i < town.planted.length; i += 6) if (town.planted[i + 1] < DRY) expect([town.planted[i], town.planted[i + 1], n.onRoad(town.planted[i], town.planted[i + 1], 0)]).toEqual([town.planted[i], town.planted[i + 1], false])
+  assignShops(town.buildings)
+  let fine = 0
+  for (const c of partition(town, []).values()) if (c.buildings.some(b => hallOf(b))) {
+    const o = buildChunk(c)
+    for (const a of [o.body!, ...o.fine.map(f => f.a)]) {
+      expect(a.pos.every(Number.isFinite) && a.nor.every(Number.isFinite) && a.sur.every(Number.isFinite)).toBe(true)
+      expect(a.idx.reduce((m, v) => Math.max(m, v), 0)).toBeLessThan(a.pos.length / 3)
+    }
+    fine += o.fine.length
+  }
+  expect(fine).toBeGreaterThan(5)
 })

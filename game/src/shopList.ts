@@ -1,4 +1,5 @@
 import { seeded, type Building } from './city'
+import { arcade, hallOf } from './condomina'
 import { lookOf } from './granvia'
 
 export type Shop = [plate: string, letters: string, names: string[]]
@@ -47,6 +48,8 @@ export const hasTables = (kind: number, front: number) => kind === CAFE || kind 
 /** Pieces of one ground floor, or 0 for a wall without shops. */
 export const unitsOf = (b: Building, i: number, open: number, len: number) => {
   if (open !== -1 || (b.s < 0 && b.s !== -3)) return 0
+  const hall = b.s === -3 && hallOf(b)
+  if (hall && hall !== 'thader') return hall === 'mall' && arcade(b, i) ? Math.round(len / 5) : 0
   if (b.s === -3) return len > 6 ? Math.max(1, Math.round(len / 5)) : 0
   if (lookOf(b)?.temple) return 0
   const front = frontOf(b, i)

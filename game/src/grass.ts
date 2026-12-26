@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { seeded, type City, type Ring } from './city'
+import { DRY } from './condomina'
 import { dark } from './textures'
 import { blow, WIND_CODE } from './wind'
 
@@ -67,6 +68,7 @@ export class Grass {
         transformed.xz += away / max(length(away), 0.05) * near_ * position.y * size_ * 0.8;
         transformed.y *= 1.0 - near_ * 0.6;
         vec3 low_ = mix(vec3(0.19, 0.3, 0.075), vec3(0.4, 0.31, 0.15), step(0.5, kind.z) * step(kind.z, 1.5)), high_ = mix(vec3(0.4, 0.55, 0.15), vec3(0.78, 0.63, 0.33), step(0.5, kind.z) * step(kind.z, 1.5));
+        if (place.y < ${DRY.toFixed(1)} && kind.z > 0.5 && kind.z < 1.5) { low_ = vec3(0.27, 0.235, 0.17); high_ = vec3(0.52, 0.475, 0.36); } // paler on the dry hills
         vTint = mix(low_, high_, position.y) * kind.x;
         if (flower > 0.5) vTint = kind.z < 2.5 ? vec3(0.95, 0.93, 0.85) : kind.z < 3.5 ? vec3(0.95, 0.68, 0.06) : vec3(0.78, 0.09, 0.07);`)
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTint;\nuniform float night;')
@@ -112,7 +114,7 @@ export class Grass {
       const r = seeded(i * 7919 + j * 104729), meadow = seeded(Math.floor(i / 3) * 31 + Math.floor(j / 3) * 17)(), n = Math.round(l.park * CELL * CELL)
       for (let k = 0; k < n; k++) {
         const x = (i + r()) * CELL, z = (j + r()) * CELL, turn = r() * 6.3, luck = r(), tall = r(), light = r(), what = this.on(x, z)
-        if (!what || (what === 2 && luck > l.field / l.park)) continue
+        if (!what || (what === 2 && luck > (l.field / l.park) * (z < DRY ? 0.5 : 1))) continue
         // Flowers stand together: a few patches have many, most have none.
         const bloom = what === 1 && meadow > 0.72 && luck < 0.2 ? 2 + Math.floor((meadow - 0.72) * 10.7) : what === 2 ? 1 : 0
         out.push(x, z, turn, what === 2 ? 0.2 + tall * 0.28 : 0.08 + tall * tall * 0.13, 0.84 + light * 0.32, bloom)

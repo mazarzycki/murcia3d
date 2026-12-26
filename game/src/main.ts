@@ -8,6 +8,8 @@ import { loadMaterials } from './materials'
 import { loadCity, seeded, type City } from './city'
 import { Scenery } from './cityMesh'
 import { parkingBays } from './lots'
+import { DRY } from './condomina'
+import { addDryland, plantLots } from './dryland'
 import { Motorway } from './motorway'
 import { Tram, type Stop } from './tram'
 import { Collision, RIVER, STREET, WATER_Y } from './collision'
@@ -74,7 +76,7 @@ async function start() {
     if (!localStorage.getItem(`${SAVE}-progress`)) for (const k of ['progress', 'quality', 'sound']) { const v = localStorage.getItem(`murcia-open-world-${k}`); if (v) localStorage.setItem(`${SAVE}-${k}`, v) }
   } catch { /* a fresh game */ }
   const [city, land] = await Promise.all([loadCity(), loadHorizon(), loadMaterials()]), horizon = city.sample ? null : land
-  const hasGround = addStadium(city), hasArena = addArena(city), hasPlaza = addPlaza(city), world = new Collision(city)
+  const hasGround = addStadium(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), world = new Collision(city)
   if (hasPlaza) wallOff(city, world)
   assignShops([...city.buildings, ...city.outer.buildings], city.places.filter(p => LIVELY.includes(p.n)))
   const view = $<HTMLCanvasElement>('view')
@@ -98,6 +100,7 @@ async function start() {
   sun.shadow.normalBias = 0.06
   sun.shadow.radius = 1.5 // soft edges
   const roads = new Navigation(city), dice = seeded(Date.now() & 0xffff), bays = parkingBays(city, roads, world)
+  if (isDry) plantLots(city, bays, roads, world)
   const scenery = new Scenery(city, bays, reflections), motorway = new Motorway(city, seeded(5)), tram = new Tram(city, world)
   scene.add(motorway.group, tram.group)
   scene.add(sun, sun.target, scenery.group, furniture(city, roads, world, isChristmas(new Date())))
@@ -1743,9 +1746,11 @@ function parkCars(city: City, world: Collision, roads: Navigation, bays: number[
   for (const s of spots) { if (cars.length >= PARKED) break; if (s[1] > NORTH) add(s) }
   const more = cars.length + 110
   for (const s of spots) { if (cars.length >= more) break; if (s[1] <= NORTH) add(s) }
-  for (let i = 0, n = 0; i < bays.length && n < 260; i += 3) { // one side of a bay is as good as the other
-    if (rnd() > 0.16 || !besideLanes(roads, bays[i], bays[i + 1])) continue
-    n++
+  for (let i = 0, n = 0, far = 0; i < bays.length; i += 3) { // one side of a bay is as good as the other
+    // At the shopping centre most cars stand close to the doors.
+    const [x, z] = [bays[i], bays[i + 1]], dry = z < DRY, busy = x > -2052 && x < -1880 && z < -6316 && z > -6512 ? 0.4 : x > -1802 && x < -1755 && z > -6215 ? 0.34 : x < -1955 && z > -6192 && z < -6050 ? 0.36 : 0.06
+    if (rnd() > (dry ? busy : 0.16) || (dry ? far >= 330 : n >= 240) || !besideLanes(roads, x, z)) continue
+    if (dry) far++; else n++
     cars.push(new Vehicle(bays[i], bays[i + 1], bays[i + 2] + (rnd() < 0.4 ? Math.PI : 0), PAINT[Math.floor(rnd() * PAINT.length)], Math.floor(rnd() * STREET_KINDS)))
   }
   if (!cars.length) cars.push(new Vehicle(city.spawn[0], city.spawn[1], 0, PAINT[0]))

@@ -122,3 +122,14 @@ def test_streets_continue_beyond_the_map(city):
     assert outer["bounds"][0] == pytest.approx(a - bc.MARGIN, abs=1) and len(outer["roads"]) > 10
     for road in outer["roads"]:  # each one starts or passes outside
         assert any(x < a + 1 or x > c - 1 or z < b + 1 or z > d - 1 for x, z in zip(road["p"][::2], road["p"][1::2]))
+
+
+def test_car_parks_listed_as_buildings_are_left_out():
+    from shapely.geometry import box
+    lot, hall = box(-1800, 6000, -1700, 6200), box(-1950, 6000, -1850, 6200)
+    known = [(hall, {"building": "retail"})]
+    assert bc.is_ground(box(-1790, 6010, -1750, 6060), [lot], known)  # a row of parking places
+    assert bc.is_ground(box(-1650, 6000, -1645, 6200), [], known)  # a long strip of paving
+    assert not bc.is_ground(hall, [lot], known)
+    assert not bc.is_ground(box(-1650, 6000, -1600, 6060), [], known)  # a hall nobody has mapped
+    assert not bc.is_ground(box(0, 100, 40, 150), [box(0, 100, 40, 150)], [])  # in the city the registry is right

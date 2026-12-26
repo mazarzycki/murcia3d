@@ -63,6 +63,8 @@ python mapbuilder/build_city.py build
 | Cracks, repairs, oil, manhole covers and drains | `game/src/wear.ts` |
 | Real people in the streets: who is who, waiting, walking | `game/src/folk.ts`, made by `folk/` |
 | Real fronts on Gran Vía | `LOOKS` in `game/src/granvia.ts` |
+| Shopping centre, large shops and their signs in the north | `game/src/condomina.ts`, `UNITS` for the shops |
+| Ravines, bushes, trees on car parks, paving around the stadium | `game/src/dryland.ts` |
 | Simple figures: footballers, and everybody if the real people cannot be loaded | `game/src/people.ts` |
 | Terraces, benches, bins and other things in the streets | `TRAITS` and `place` in `game/src/clutter.ts` |
 | How full the terraces are at each hour | `BUSY` in `game/src/terraces.ts` |

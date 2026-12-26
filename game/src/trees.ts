@@ -139,9 +139,43 @@ function bush() {
   return joined([heart([1, 0.8, 1], at, '#41602a'), geometry(p)])
 }
 
+/** Reeds, as high as a person can reach. Each blade is one narrow triangle strip that bends over. */
+function reeds() {
+  const p = part(), rnd = seeded(43), low = new THREE.Color('#7c8f5c'), high = new THREE.Color('#a9ad7e'), a = new THREE.Vector3()
+  for (let i = 0; i < 26; i++) {
+    const turn = i * 2.4 + rnd(), d = 0.15 + Math.sqrt(rnd()) * 0.95, x = Math.cos(turn) * d, z = Math.sin(turn) * d, tall = 1.9 + rnd() * 1.5, lean = 0.25 + rnd() * 0.75, dir = rnd() * 6.3, w = 0.05 + rnd() * 0.035
+    const cs = Math.cos(dir), sn = Math.sin(dir), side = [-sn * w, cs * w], at = (k: number) => [x + cs * lean * k * k, tall * (k - 0.12 * k * k), z + sn * lean * k * k]
+    for (const [k0, k1] of [[0, 0.55], [0.55, 1]]) {
+      const s = at(k0), e = at(k1), w0 = 1 - k0 * 0.3, w1 = k1 === 1 ? 0.1 : 1 - k1 * 0.3, q = [[s[0] - side[0] * w0, s[1], s[2] - side[1] * w0], [s[0] + side[0] * w0, s[1], s[2] + side[1] * w0], [e[0] + side[0] * w1, e[1], e[2] + side[1] * w1], [e[0] - side[0] * w1, e[1], e[2] - side[1] * w1]]
+      for (const j of [0, 1, 2, 0, 2, 3]) { const c = low.clone().lerp(high, (j < 2 ? k0 : k1) * 0.9 + rnd() * 0.06); a.set(q[j][0] * 0.4, 0.85, q[j][2] * 0.4).normalize(); p.pos.push(...q[j]); p.nor.push(a.x, a.y, a.z); p.uv.push(...BARK); p.col.push(c.r, c.g, c.b) }
+    }
+  }
+  return geometry(p)
+}
+/** Low grey-green shrubs of the dry hills. */
+function scrub() {
+  const p = part(), rnd = seeded(44)
+  crown(p, 15, [0, 0.26, 0], [0.5, 0.36, 0.5], 0.27, '#dfcab0', '#9c8a74', rnd)
+  return geometry(p)
+}
+/** A small tree with a round clipped crown, as on car parks. */
+function ball() {
+  const p = part(), rnd = seeded(45), at: [number, number, number] = [0, 3, 0], r: [number, number, number] = [1.15, 1.05, 1.15]
+  crown(p, 80, at, r, 0.42, '#a9bd7e', '#5a7643', rnd)
+  return joined([trunk(0.07, 0.1, 2.3, '#8a7a66', 7), heart([1.02, 0.92, 1.02], at, '#54733a'), geometry(p)])
+}
+/** A wild bush, wider than high. */
+function wild() {
+  const p = part(), rnd = seeded(46), blobs: [[number, number, number], [number, number, number], number][] = [[[0, 0.75, 0], [1.05, 0.85, 1.05], 22], [[0.75, 0.5, 0.35], [0.75, 0.6, 0.75], 11], [[-0.6, 0.55, -0.45], [0.8, 0.62, 0.8], 11]]
+  for (const [at, r, n] of blobs) crown(p, n, at, r, 0.46, '#b4ab84', '#5f5e42', rnd)
+  return joined([...blobs.slice(0, 1).map(([at, r]) => solid(new THREE.IcosahedronGeometry(1, 0).scale(r[0] * 0.75, r[1] * 0.75, r[2] * 0.75).translate(...at), '#3c4a2c')), geometry(p)])
+}
+/** Small plants are only drawn within this many metres. */
+const REACH: Record<number, number> = { 5: 230, 6: 130, 8: 260 }
+
 /** Streets keep one kind of tree, like in the real city. Returned per block, so unseen ones cost nothing. */
 export function buildTrees(city: City): THREE.InstancedMesh[] {
-  const kinds = [orange(), palm(), plane(), cypress(), bush()], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
+  const kinds = [orange(), palm(), plane(), cypress(), bush(), reeds(), scrub(), ball(), wild()], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
   const mat = new THREE.MeshLambertMaterial({ map: foliage(), vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.38, alphaToCoverage: true }), rnd = seeded(7)
   // Leaves are lit the same from both sides, and move in the wind: tall trees bend a little, every twig trembles on its own.
   mat.onBeforeCompile = s => {
@@ -178,7 +212,7 @@ export function buildTrees(city: City): THREE.InstancedMesh[] {
   }
   const own = city.planted ?? [] // trees with a known kind and size
   for (let i = 0; i < own.length; i += 6) {
-    const [x, z, kind, s, tall, y] = own.slice(i, i + 6), key = `own${kind},${Math.floor(x / 200)},${Math.floor(z / 200)}`, l = cells.get(key) ?? []
+    const [x, z, kind, s, tall, y] = own.slice(i, i + 6), piece = REACH[kind] ? 100 : 200, key = `own${kind},${Math.floor(x / piece)},${Math.floor(z / piece)}`, l = cells.get(key) ?? []
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), spin.setFromAxisAngle(up, i * 1.7), new THREE.Vector3(s, s * tall, s)), c = new THREE.Color().setScalar(0.88 + ((i * 7) % 11) / 55)
     l.push({ kind, m, c })
     cells.set(key, l)
@@ -186,8 +220,10 @@ export function buildTrees(city: City): THREE.InstancedMesh[] {
   return [...cells.values()].map(list => {
     const mesh = new THREE.InstancedMesh(kinds[list[0].kind], mat, list.length)
     list.forEach((t, i) => { mesh.setMatrixAt(i, t.m); mesh.setColorAt(i, t.c) })
-    mesh.castShadow = mesh.receiveShadow = true
+    mesh.castShadow = list[0].kind !== 6
+    mesh.receiveShadow = true
     mesh.computeBoundingSphere()
+    if (REACH[list[0].kind]) mesh.userData.reach = REACH[list[0].kind]
     return mesh
   })
 }

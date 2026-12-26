@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { DRY } from './condomina'
 import { seeded } from './city'
 import { M, PHOTO_CODE, photos } from './materials'
 import { SHOP_CODE, shopPictures } from './shops'
@@ -223,7 +224,7 @@ export function cityMaterial() {
       .replace('#include <common>', '#include <common>\nattribute vec3 surface;\nvarying vec3 vSurface;\nvarying float vHigh;\nvarying vec2 vPlan;\nvarying vec3 vWorldUp;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = surface;\nvHigh = position.y;\nvPlan = position.xz;\nvWorldUp = normal;')
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray layers, lamps;\nuniform float night, awake, relief;\nuniform vec3 skyHigh, skyLow;\nvarying vec3 vSurface;\nvarying float vHigh;\nvarying vec2 vPlan;\nvarying vec3 vWorldUp;\n' + PHOTO_CODE + SHOP_CODE + '\nfloat dice(vec3 p){ p = fract(p * vec3(0.1031, 0.1137, 0.1379)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }')
+      .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray layers, lamps;\nuniform float night, awake, relief;\nuniform vec3 skyHigh, skyLow;\nvarying vec3 vSurface;\nvarying float vHigh;\nvarying vec2 vPlan;\nvarying vec3 vWorldUp;\n' + PHOTO_CODE + SHOP_CODE + '\nfloat dice(vec3 p){ p = fract(p * vec3(0.1031, 0.1137, 0.1379)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }\nfloat blot(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(dice(vec3(i, 1.0)), dice(vec3(i + vec2(1.0, 0.0), 1.0)), f.x), mix(dice(vec3(i + vec2(0.0, 1.0), 1.0)), dice(vec3(i + 1.0, 1.0)), f.x), f.y); }')
       .replace('#include <color_fragment>', `
         float sheet = floor(vSurface.z + 0.5), glass = 0.0, reveal = 0.0, shown = 0.0, plate = 0.0, blind = 0.0;
         bool pane = sheet > 20.5; // a window of a front with real depth
@@ -320,10 +321,17 @@ export function cityMaterial() {
           look = vec4(mix(mix(vec3(0.71, 0.69, 0.64), vec3(0.58, 0.55, 0.49), step(0.62, die)), vec3(0.42, 0.35, 0.27), step(0.93, die)) * (1.0 - 0.2 * mix(step(slat, 0.22), 0.22, soft)), 0.0);
         }
         diffuseColor.rgb *= look.rgb * mix(vec3(1.0), vColor.rgb, look.a);
+        float dry_ = sheet == 15.0 && vSurface.z > 15.1 ? smoothstep(${(-DRY - 100).toFixed(1)}, ${(-DRY + 150).toFixed(1)}, -vPlan.y) : 0.0;
+        if (dry_ > 0.0) { // open land in the north: pale earth, stones and thin dry plants
+          float big_ = blot(vPlan * 0.021) * 0.65 + blot(vPlan * 0.083 + 7.0) * 0.35, small_ = blot(vPlan * 0.46 + 3.0) * 0.6 + blot(vPlan * 1.7) * 0.4;
+          vec3 earth_ = mix(vec3(0.45, 0.39, 0.31), vec3(0.3, 0.25, 0.195), smoothstep(0.3, 0.72, big_)) * (0.86 + 0.28 * small_);
+          earth_ = mix(earth_, vec3(0.215, 0.205, 0.14), smoothstep(0.5, 0.72, big_ * 0.45 + small_ * 0.55) * 0.55);
+          diffuseColor.rgb = mix(diffuseColor.rgb, earth_, dry_);
+        }
         diffuseColor.rgb *= 1.0 - reveal * 0.42;
         vec3 wn = normalize(vWorldUp);
         vec2 spot_ = onSurface(vec3(vPlan.x, vHigh, vPlan.y), wn);
-        int kind_ = pane ? -1 : sheet == 3.0 || sheet == 20.0 ? ${M.brick} : sheet == 13.0 ? ${M.asphalt} : sheet == 14.0 ? ${M.slabs} : sheet == 15.0 ? ${M.grass} : sheet == 16.0 ? ${M.terrace} : sheet == 17.0 ? ${M.stone} : sheet == 19.0 ? ${M.clay} : abs(wn.y) > 0.8 ? -1 : ${M.plaster};
+        int kind_ = pane ? -1 : sheet == 3.0 || sheet == 20.0 ? ${M.brick} : sheet == 13.0 ? ${M.asphalt} : sheet == 14.0 ? ${M.slabs} : sheet == 15.0 ? (dry_ > 0.5 ? ${M.asphalt} : ${M.grass}) : sheet == 16.0 ? ${M.terrace} : sheet == 17.0 ? ${M.stone} : sheet == 19.0 ? ${M.clay} : abs(wn.y) > 0.8 ? -1 : ${M.plaster};
         if (sheet == 19.0) spot_ = vec2(vSurface.x * 1.9, vSurface.y * 2.4);
         float worn = look.a * (1.0 - glass) * (1.0 - reveal * 0.5);
         if (kind_ >= 0) diffuseColor.rgb *= mix(vec3(1.0), photoOf(kind_, spot_), worn);

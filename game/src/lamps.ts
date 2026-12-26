@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { City } from './city'
 import type { Collision } from './collision'
+import { DRY } from './condomina'
 import type { Navigation } from './navigation'
 import { Copies, join, tinted } from './shapes'
 import type { Vehicle } from './vehicle'
@@ -22,10 +23,11 @@ export class Lights {
   private pools: THREE.MeshBasicMaterial
   private bulbs: THREE.MeshBasicMaterial
   /** The glow in the air around each lamp, always turned to the camera. */
-  private halo = new THREE.ShaderMaterial({
-    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, uniforms: { on: { value: 0 } },
-    vertexShader: 'varying vec2 at; varying float far; void main(){ at = position.xy * 2.0; vec4 p = viewMatrix * instanceMatrix * vec4(0.0, 4.56, 0.0, 1.0); far = -p.z; p.xy += position.xy * 3.4; p.z += 0.35; gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'uniform float on; varying vec2 at; varying float far; void main(){ float d = length(at); if (d > 1.0) discard; float a = pow(1.0 - d, 2.6) * 0.42 + exp(-d * d * 60.0) * 0.35; gl_FragColor = vec4(vec3(1.0, 0.76, 0.42) * a * on * (1.0 - smoothstep(180.0, 420.0, far)), 1.0); }',
+  private on = { value: 0 }
+  private halo = (at: THREE.Vector3, wide: number) => new THREE.ShaderMaterial({
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, uniforms: { on: this.on, lamp: { value: at }, wide: { value: wide } },
+    vertexShader: 'uniform vec3 lamp; uniform float wide; varying vec2 at; varying float far; void main(){ at = position.xy * 2.0; vec4 p = viewMatrix * instanceMatrix * vec4(lamp, 1.0); far = -p.z; p.xy += position.xy * wide; p.z += 0.35; gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'uniform float on; uniform vec3 lamp; uniform float wide; varying vec2 at; varying float far; void main(){ float d = length(at); if (d > 1.0) discard; float a = pow(1.0 - d, 2.6) * 0.42 + exp(-d * d * 60.0) * 0.35; gl_FragColor = vec4(vec3(1.0, 0.76, 0.42) * a * on * (1.0 - smoothstep(180.0, 420.0, far)), 1.0); }',
   })
   private pool = new THREE.Group()
   private front: Copies
@@ -78,23 +80,32 @@ export class Lights {
       g.fillStyle = f
       g.fillRect(0, 0, 128, 128)
     })
-    const iris = new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), mat = new THREE.MeshLambertMaterial({ vertexColors: true })
-    const tiles = new Map<string, typeof spots>()
-    for (const s of spots) { const k = `${Math.floor(s[0] / 200)},${Math.floor(s[1] / 200)}`, l = tiles.get(k); if (l) l.push(s); else tiles.set(k, [s]) }
-    for (const l of tiles.values()) {
-      const m = new THREE.Matrix4(), make = (geo: THREE.BufferGeometry, mt: THREE.Material, to: THREE.Object3D, ground = false) => {
-        const mesh = new THREE.InstancedMesh(geo, mt, l.length)
-        l.forEach(([x, z, a, reach], i) => mesh.setMatrixAt(i, ground ? m.makeTranslation(x + Math.sin(a) * reach, 0.05, z + Math.cos(a) * reach) : m.makeTranslation(x, 0, z)))
-        mesh.computeBoundingSphere()
-        to.add(mesh)
-        return mesh
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true })
+    const stand = (list: typeof spots, post: THREE.BufferGeometry, bulb: THREE.BufferGeometry, lamp: THREE.Vector3, wide: number, glow_: number, turned: boolean) => {
+      const iris = new THREE.PlaneGeometry(wide, wide).rotateX(-Math.PI / 2), halos = this.halo(lamp, glow_)
+      const tiles = new Map<string, typeof spots>()
+      for (const s of list) { const k = `${Math.floor(s[0] / 200)},${Math.floor(s[1] / 200)}`, l = tiles.get(k); if (l) l.push(s); else tiles.set(k, [s]) }
+      for (const l of tiles.values()) {
+        const m = new THREE.Matrix4(), make = (geo: THREE.BufferGeometry, mt: THREE.Material, to: THREE.Object3D, ground = false) => {
+          const mesh = new THREE.InstancedMesh(geo, mt, l.length)
+          l.forEach(([x, z, a, reach], i) => mesh.setMatrixAt(i, ground ? m.makeTranslation(x + Math.sin(a) * reach, 0.05, z + Math.cos(a) * reach) : turned ? m.makeRotationY(a).setPosition(x, 0, z) : m.makeTranslation(x, 0, z)))
+          mesh.computeBoundingSphere()
+          to.add(mesh)
+          return mesh
+        }
+        make(post, mat, scene).castShadow = true
+        make(bulb, this.bulbs, scene)
+        make(iris, this.pools, this.pool, true).renderOrder = 1
+        make(new THREE.PlaneGeometry(1, 1), halos, this.pool).renderOrder = 3
       }
-      make(post, mat, scene).castShadow = true
-      make(bulb, this.bulbs, scene)
-      make(iris, this.pools, this.pool, true).renderOrder = 1
-      const halo = make(new THREE.PlaneGeometry(1, 1), this.halo, this.pool)
-      halo.renderOrder = 3
     }
+    stand(spots.filter(s => s[1] >= DRY), post, bulb, new THREE.Vector3(0, 4.56, 0), 15, 3.4, false)
+    // The avenues and car parks in the north have tall grey ones, on the car parks with two arms.
+    const grey = '#9aa0a3', arm = [tinted(new THREE.CylinderGeometry(0.045, 0.06, 1.9, 6).rotateX(Math.PI / 2 - 0.16).translate(0, 8.75, 0.95), grey), tinted(new THREE.BoxGeometry(0.3, 0.12, 0.72).rotateX(-0.1).translate(0, 8.92, 2.05), grey)]
+    const mast = join([tinted(new THREE.CylinderGeometry(0.07, 0.13, 8.7, 8).translate(0, 4.35, 0), grey), tinted(new THREE.CylinderGeometry(0.16, 0.2, 0.9, 8).translate(0, 0.45, 0), grey), ...arm])
+    const tall = spots.filter(s => s[1] < DRY).map((s): typeof s => [s[0], s[1], s[2], 2.4]), more = city.masts ?? []
+    for (let i = 0; i < more.length; i += 3) for (const back of [0, Math.PI]) tall.push([more[i], more[i + 1], more[i + 2] + back, 2.6])
+    if (tall.length) stand(tall, mast, tinted(new THREE.BoxGeometry(0.24, 0.05, 0.6).rotateX(-0.1).translate(0, 8.84, 2.05)), new THREE.Vector3(0, 8.8, 2.05), 24, 4.6, true)
     scene.add(this.pool)
     for (const [x, z] of spots) world.addPost(x, z, 0.1)
 
@@ -120,7 +131,7 @@ export class Lights {
     const on = Math.max(0, Math.min(1, (night - 0.3) * 2.5))
     this.pool.visible = on > 0
     this.pools.opacity = on * 0.78
-    this.halo.uniforms.on.value = on
+    this.on.value = on
     this.beam.opacity = on * 0.5
     this.bulbs.color.set('#dfe6e2').lerp(new THREE.Color('#ffd58c'), on)
     const all = [this.front, this.back, this.beams, this.one, this.tail], m = new THREE.Matrix4(), l = new THREE.Matrix4()

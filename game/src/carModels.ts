@@ -193,13 +193,13 @@ export class CarFleet {
     const parts = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
     this.paints = DESIGNS.map(d => paintwork(d, reflections))
     this.kinds = DESIGNS.map((d, i) => ({
-      paint: new Copies(scene, join([body(d), cabin(d)]), this.paints[i], 80),
-      far: new Copies(scene, join([body(d, true), cabin(d)]), this.paints[i], 80), // simpler shape for distant cars
-      glass: new Copies(scene, cabin(d, 0.014), this.glass, 80, false),
-      parts: new Copies(scene, details(d), parts, 80, false),
+      paint: new Copies(scene, join([body(d), cabin(d)]), this.paints[i], 60),
+      far: new Copies(scene, join([body(d, true), cabin(d)]), this.paints[i], 120), // simpler shape for distant cars
+      glass: new Copies(scene, cabin(d, 0.014), this.glass, 130, false),
+      parts: new Copies(scene, details(d), parts, 130, false),
     }))
     this.flash = new Copies(scene, tinted(new THREE.SphereGeometry(0.16, 8, 6).scale(1.5, 0.75, 0.8)), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), 40, false)
-    this.wheels = new Copies(scene, wheel(), parts, 400)
+    this.wheels = new Copies(scene, wheel(), parts, 760)
     // Soft shade below the car, so it stands on the road instead of floating above it.
     const c = document.createElement('canvas')
     c.width = 64; c.height = 128
@@ -207,7 +207,7 @@ export class CarFleet {
     g.filter = 'blur(7px)'
     g.fillStyle = '#000'
     g.fillRect(13, 14, 38, 100)
-    this.ground = new Copies(scene, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.72, depthWrite: false }), 200, false)
+    this.ground = new Copies(scene, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.72, depthWrite: false }), 420, false)
     this.ground.mesh.receiveShadow = false
   }
   draw(cars: Vehicle[], eye: THREE.Vector3, dt: number, alarm: (c: Vehicle) => boolean = () => false) {
