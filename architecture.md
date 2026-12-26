@@ -278,6 +278,12 @@ This is not legal advice.
   - It runs in the worker, for the pieces in `chunk.ts`. What is too thin to see from far away goes into `mid` (220 m) and `fine` (close by). Rails have their own see-through material.
   - The layers `pane2` and `pane3` in `textures.ts` are windows without a wall. The shader gives each its own blind, room and light.
   - To add another street: look at the photos, write the looks, and widen the box in `lookOf`.
+- `oldtown.ts`: the real houses around the Cathedral. `HOUSES` gives each one its place, real height, and fronts: corners from left to right and a function that draws what is between them.
+  - `addOldTown` runs before everything else. It finds the parts of each house in the map, sets their height and marks the walls that are drawn here with -2 in `e`, so no other code puts windows or shops on them. It also gives every shop a name that is not close to the same name.
+  - `drawHouse` runs in the worker, and once more on the page for `solid.ts`.
+  - `fronts.ts` has the tools (`Front`): `storey` is a wall with real openings, `bay` a glazed bay, `parapet`, `quoins`, `shop`, `lantern`. Coordinates are metres along the front, height, and depth in front of the wall.
+- `squares.ts`: awnings with tables, the stone cross with its chains, the fountain and the pots. The cloth of the awnings opens where it would hide you.
+- The paving of these squares comes with the map: `old_town.py` cuts it into shapes that do not overlap, `m` names the stone (`STONES` in `chunk.ts`), `t` says how its pattern lies. Streets with `m` have no kerbs.
 - `cathedral.ts`: the outside of the Cathedral. x runs from the main front to the east end, z to the south, in metres from the middle of the front.
   - Two meshes: `body` (about 60,000 triangles) is always there, `detail` (180,000: statues, balusters, leaves, window bars) only when you are closer than about 250 m.
   - `carver.ts` has the tools: `run` draws a moulding along a wall, `lathe` round pieces, `arch` openings, `hood` curved cornices. `both` moves the two meshes to the same place.

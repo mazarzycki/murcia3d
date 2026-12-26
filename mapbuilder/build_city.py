@@ -29,6 +29,8 @@ from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import linemerge as line_merge, polygonize, unary_union
 
+from old_town import paving
+
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "game" / "public" / "world" / "city.json"
@@ -562,17 +564,24 @@ def build(sample: bool = False) -> dict:
                             bed.buffer(3), unary_union(lots).buffer(4), cut.buffer(3), box(-9999, -9999, 9999, OLD_TOWN)] + ([arena.buffer(9), box(-1704, 6385, -1600, 6526)] if arena is not None else []))
         field = unary_union([p for p in polygons(pave.difference(town).buffer(-2).buffer(2)) if p.area > 500]).intersection(pave)
         pave = pave.difference(field)
+    real = [] if sample else paving(bounds, solid, road, unary_union([gone, track, park]), [(r["n"], [(r["p"][i], -r["p"][i + 1]) for i in range(0, len(r["p"]), 2)]) for r in roads])
+    if real:  # the squares around the Cathedral have their own stones
+        there = unary_union([shape for _, stones, _, shape in real if stones != "under"])
+    ground = [(name, geom.difference(there) if real and name in ("road", "path", "pave") else geom) for name, geom in (
+        ("road", road), ("path", path), ("park", park), ("pave", pave), ("water", river), ("tram", track), ("lot", lot), ("field", field))]
 
     surfaces = []
     bx0, by0, bx1, by1 = bounds.bounds
     for i in range(math.floor(bx0 / TILE), math.ceil(bx1 / TILE)):
         for j in range(math.floor(by0 / TILE), math.ceil(by1 / TILE)):
             cell = box(i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE)
-            for name, geom in (("road", road), ("path", path), ("park", park),
-                               ("pave", pave), ("water", river), ("tram", track), ("lot", lot), ("field", field)):
+            for name, geom in ground:
                 for poly in simple_pieces(geom.intersection(cell)):
                     if poly.area > 0.3:
                         surfaces.append({"k": name, "r": rings(poly)})
+            for name, stones, lie, geom in real:
+                if geom.intersects(cell):
+                    surfaces += [{"k": name, "m": stones, **({"t": lie} if lie else {}), "r": rings(poly)} for poly in simple_pieces(geom.intersection(cell)) if poly.area > 0.02]
 
     # Trees: mapped ones, plus a fixed scatter in parks that have none.
     index = STRtree(solid) if solid else None

@@ -28,7 +28,9 @@ import { Copies, tinted, lens } from './shapes'
 import { Signals } from './signals'
 import { Clutter, type Item } from './clutter'
 import { Ultra } from './ultra'
+import { addOldTown, houseShops } from './oldtown'
 import { assignShops, LIVELY } from './shopList'
+import { Squares, tables } from './squares'
 import { loadHill } from './hill'
 import { loadHorizon } from './horizon'
 import { addPlaza, PLAZA, Plaza, wallOff } from './plaza'
@@ -90,10 +92,10 @@ async function start() {
   await bar.breathe()
   /** Height of the ground above the streets: only the rock of Monteagudo is not level. */
   const rise = (p: { x: number; z: number }) => rock?.at(p.x, p.z) ?? 0
-  const hasGround = addStadium(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), world = new Collision(city)
+  const hasGround = addStadium(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), isOld = addOldTown(city), world = new Collision(city)
   if (hasPlaza) wallOff(city, world)
   if (rock) { rock.join(city, world); rock.plant(city) }
-  assignShops([...city.buildings, ...city.outer.buildings], city.places.filter(p => LIVELY.includes(p.n)))
+  assignShops([...city.buildings, ...city.outer.buildings], city.places.filter(p => LIVELY.includes(p.n)), isOld ? houseShops(city) : [])
   const view = $<HTMLCanvasElement>('view')
   const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' })
   const scene = new THREE.Scene()
@@ -121,7 +123,8 @@ async function start() {
   const scenery = new Scenery(city, bays, reflections), motorway = new Motorway(city, seeded(5)), tram = new Tram(city, world)
   scene.add(motorway.group, tram.group)
   scene.add(sun, sun.target, scenery.group, furniture(city, roads, world, isChristmas(new Date())))
-  const solids = new Solids(city, world)
+  const solids = new Solids(city, world), squares = isOld ? new Squares(world) : null
+  if (squares) scene.add(squares.group)
   for (const m of scenery.standOut) cut(world, m.geometry.getAttribute('position').array, m.geometry.index?.array ?? null)
   const lights = new Lights(scene, city, world, roads)
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700)
@@ -206,7 +209,7 @@ async function start() {
     ...tram.stops.map(p => [p.x, p.z, 4] as [number, number, number]), ...(['stops', 'taxis', 'benches', 'fountains', 'signals'] as const).flatMap(k => city.street[k].map(p => [p[0], p[1], k === 'stops' ? 5 : 3] as [number, number, number])),
     ...signals.junctions.map(j => [j.x, j.z, 9] as [number, number, number]), ...MISSIONS.flatMap(q => q.steps.flatMap(s => (s.at ? [[s.at[0], s.at[1], 5] as [number, number, number]] : []))),
     [story.home.x, story.home.z, 3], [story.home.road.x, story.home.road.z, 3], [city.spawn[0], city.spawn[1], 4], [arenaDoor.x, arenaDoor.z, 9],
-  ], isChristmas(new Date()))
+  ], isChristmas(new Date()), isOld ? tables() : [])
   const terraces = new Terraces(clutter, world), dogs = new Dogs(scene, world, roads), riders = new Riders(scene, roads, world, signals, dice, e => traffic.leads(e))
   riders.taken = (n, last, h) => traffic.taken(n, last, h)
   const beacons = new Beacons(scene)
@@ -1705,6 +1708,7 @@ async function start() {
     signals.draw(scene, eye)
     tram.draw(eye, daylight.night)
     plaza?.draw(eye, now / 1000, daylight.night)
+    squares?.draw(eye, driving ?? player, now / 1000)
     if (!interiors.inside && !seat) { clutter.draw(eye, driving ?? player); dogs.draw(eye); riders.draw(eye) }
     wind.time.value = (now / 1000) % 3600
     grass.mesh.visible = !interiors.inside && !seat && grass.count > 0

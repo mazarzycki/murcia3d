@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { onSquares } from './squares'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { seeded, type City } from './city'
 import { blow, WIND_CODE } from './wind'
@@ -202,6 +203,7 @@ export function buildTrees(city: City): THREE.InstancedMesh[] {
     const x = all[i], z = all[i + 1], zone = seeded(Math.floor(x / 70) * 91 + Math.floor(z / 70) * 7)()
     let kind = zone < 0.36 ? 0 : zone < 0.62 ? 1 : 2
     if (rnd() < 0.05) kind = 3
+    if (!city.sample && onSquares(x, z)) kind = 0
     if (i >= groves) kind = i >= palms ? 1 : 0
     const s = [0.95, 0.85, 0.9, 0.85][kind] + rnd() * 0.35, key = `${kind},${Math.floor(x / 200)},${Math.floor(z / 200)}`
     spin.setFromAxisAngle(up, rnd() * 6.3)

@@ -3,6 +3,7 @@ import type { Collision, Vec } from './collision'
 import { Batch } from './chunk'
 import { drawHall, hallOf } from './condomina'
 import { drawFronts, heightOf, lookOf } from './granvia'
+import { drawHouse } from './oldtown'
 
 /** Height above the ground where a model is cut to see where it stands in your way. */
 const HIP = 0.8
@@ -36,12 +37,13 @@ export class Solids {
   constructor(city: City, private world: Collision) {
     for (const b of city.buildings) {
       const hall = hallOf(b), look = lookOf(b), r = b.r[0], n = r.length / 2
-      if (!hall && !look?.temple && !look?.pillars) continue
+      if (!hall && !look?.temple && !look?.pillars && b.f === undefined) continue
       let x = 0, z = 0
       for (let i = 0; i < r.length; i += 2) { x += r[i] / n; z += r[i + 1] / n }
       this.jobs.push({ x, z, draw: () => {
         const body = new Batch(), mid = new Batch(), rest = new Batch()
-        if (hall) drawHall(hall, b, body, () => mid, rest)
+        if (b.f !== undefined) drawHouse(b, body, mid, rest, rest)
+        else if (hall) drawHall(hall, b, body, () => mid, rest)
         else drawFronts(look!.tall ? { ...b, h: heightOf(b, look!), e: b.e.map(k => (k > 0 ? k * look!.tall! : k)) } : b, look!, body, mid, rest, rest)
         return [body, mid]
       } })
