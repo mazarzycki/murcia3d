@@ -7,6 +7,7 @@ import { HomeParts, type Thing } from './home'
 import { loadMaterials } from './materials'
 import { loadCity, seeded, type City } from './city'
 import { Scenery } from './cityMesh'
+import { FullScreen } from './fullscreen'
 import { parkingBays } from './lots'
 import { DRY } from './condomina'
 import { addDryland, plantLots } from './dryland'
@@ -201,7 +202,14 @@ async function start() {
   const map = new Minimap($<HTMLCanvasElement>('map'), city)
   const input = new Input(view, $('stick'), { gas: $('gas'), brake: $('brake'), run: $('run'), use: $('use'), horn: $('horn') })
   input.onUse = use
-  input.onPause = () => (big.open ? closeMap() : running ? pause() : play())
+  const whole: FullScreen = new FullScreen(`${SAVE}-full`, () => {
+    $('full').setAttribute('aria-pressed', String(whole.on))
+    $('full').setAttribute('aria-label', tr(whole.on ? 'Leave full screen' : 'Full screen'))
+    if (!$('panel').hidden) refresh()
+  }, () => running && pause())
+  $('full').hidden = !whole.can
+  $('full').onclick = () => whole.toggle()
+  input.onPause = () => performance.now() - whole.ended > 400 && (big.open ? closeMap() : running ? pause() : play())
   const big = new BigMap($('bigmap'), $<HTMLCanvasElement>('bigview'), city, map)
   big.onPick = g => { goal = g.name ? g : { ...g, name: streetAt(city, g.x, g.z) || tr('Chosen point') }; plan(); shareMap() }
   input.onMap = () => (big.open ? closeMap() : running && openMap())
@@ -925,6 +933,7 @@ async function start() {
   $('settings').onclick = () => page('Settings', () => [
     { title: 'Graphics', text: tr({ low: 'Low: for older phones, or to save battery', high: 'High: shadows, balconies, more traffic and people', ultra: 'Ultra: also soft shadows in corners and glowing lights. For strong phones' }[quality]) + (measured ? `. ${tr(`Last minute of play: ${measured} frames per second`)}` : ''),
       choices: ([['low', 'Low'], ['high', 'High'], ['ultra', 'Ultra']] as const).map(([q, label]) => ({ label, now: quality === q, act: () => { if (quality !== q) measured = 0; setQuality(q); remember() } })) },
+    ...(whole.can ? [{ title: 'Full screen', text: whole.on ? 'On. The Back gesture of the phone or Esc ends it and pauses the game.' : 'Without the bars of the browser and the phone', button: whole.on ? 'Turn off' : 'Turn on', act: () => whole.toggle() }] : []),
     { title: 'Time of day', text: era === 'auto' ? 'A day passes in about 20 minutes' : era === 'day' ? 'Always day' : 'Always night', button: era === 'auto' ? 'Always day' : era === 'day' ? 'Always night' : 'Let it pass', act: () => {
       era = era === 'auto' ? 'day' : era === 'day' ? 'night' : 'auto'
       try { localStorage.setItem(`${SAVE}-time`, era) } catch { /* not remembered */ }
@@ -1095,6 +1104,7 @@ async function start() {
     count('Play', true)
     running = true
     begun = true
+    whole.open()
     camera.clearViewOffset()
     hear(true)
     $('menu').hidden = true
