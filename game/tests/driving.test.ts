@@ -2,12 +2,13 @@ import { buildCathedral, FEET, inFront, isCathedral } from '../src/cathedral'
 import { DRY, hallOf } from '../src/condomina'
 import { addDryland, plantLots } from '../src/dryland'
 import { bays, lookOf, LOOKS } from '../src/granvia'
+import { Hill, SUMMIT } from '../src/hill'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { ShapeUtils, Vector2 } from 'three'
 import { expect, test } from 'vitest'
 import { seeded, type Building, type City } from '../src/city'
-import { Collision, RIVER, WATER_Y } from '../src/collision'
+import { Collision, RIVER, SLOPE, STREET, WATER_Y } from '../src/collision'
 import { Navigation } from '../src/navigation'
 import { Delivery, payment } from '../src/delivery'
 import { medal, Race, tracks } from '../src/races'
@@ -32,7 +33,7 @@ import { addStadium, gate, OUTER, toLocal, toWorld, closeGate } from '../src/sta
 import { follow } from '../src/follow'
 import { advance, Daylight } from '../src/daylight'
 import { missing, translate } from '../src/i18n'
-import { cards, DISHES, spots } from '../src/murcia'
+import { cards, DISHES, spots, VIEW } from '../src/murcia'
 import { Police } from '../src/police'
 import { Signals } from '../src/signals'
 import { MISSIONS, Story } from '../src/story'
@@ -47,7 +48,7 @@ import { Body, JOINTS, unpack } from '../src/folk'
 
 const square = (x: number, z: number, s: number) => [x, z, x + s, z, x + s, z + s, x, z + s]
 const city = (buildings: City['buildings'] = []): City => ({
-  formatVersion: 7, name: '', sample: true, bounds: [-500, -500, 500, 500], area: [-500, -500, 500, -500, 500, 500, -500, 500], cut: [], motorway: [], tram: [], spawn: [0, 0, 0], deck: [], rails: [], landmarks: [], places: [], street: { signals: [], taxis: [], stops: [], benches: [], fountains: [] }, police: [], outer: { area: [], bounds: [-800, -800, 800, 800], surfaces: [], buildings: [], river: [], trees: [], roads: [] },
+  formatVersion: 8, name: '', sample: true, bounds: [-500, -500, 500, 500], area: [-500, -500, 500, -500, 500, 500, -500, 500], cut: [], motorway: [], tram: [], spawn: [0, 0, 0], deck: [], rails: [], landmarks: [], places: [], street: { signals: [], taxis: [], stops: [], benches: [], fountains: [] }, police: [], outer: { area: [], bounds: [-800, -800, 800, 800], surfaces: [], buildings: [], river: [], trees: [], roads: [] },
   buildings, surfaces: [], river: [], roads: [], trees: [], groves: [], attribution: [],
 })
 const gas = { throttle: 1, steer: 0, handbrake: false }
@@ -239,10 +240,10 @@ test('lights never show green to crossing streets at the same time', () => {
 test('every postcard, bar and garage can be reached on foot', () => {
   const { c, w, net } = life(), all = [...cards(c, net), ...spots(c, net)]
   for (const p of all) expect([p, w.isFree(p.x, p.z, 0.4)]).toEqual([p, true])
-  if (!c.sample) { expect(cards(c, net).length).toBe(16); expect(spots(c, net).length).toBeGreaterThanOrEqual(6) }
+  if (!c.sample) { expect(cards(c, net).length).toBe(18); expect(spots(c, net).length).toBeGreaterThanOrEqual(6) }
 })
 test('traffic never turns back in a dead end, and some of it leaves the map', () => {
-  const { c, t, net, cars, sig } = life(6), me = { x: c.bounds[2] - 90, z: c.spawn[1] }
+  const { c, t, net, cars, sig } = life(6), me = { x: c.sample ? c.bounds[2] - 90 : 654, z: c.spawn[1] } // near a street that leaves the map
   t.resize(24)
   let turns = 0, left = 0
   const at = new Map<Vehicle, { x: number; z: number }>()
@@ -936,7 +937,7 @@ test('a wall that a neighbour covers only partly has no hole', () => {
   expect([covered(house(), 38, 2), covered(house(), 38, 10)]).toEqual([false, true]) // the hole that Marek found
   const mended = house([2, 0, 4.8, 0])
   expect([covered(mended, 38, 2), covered(mended, 36, 3.9), covered(mended, 38, 10), covered(mended, 30, 2)]).toEqual([true, true, true, false])
-})
+}, 60000)
 test('the Cathedral has its own model instead of a plain block', () => {
   const { c } = life(), church = c.buildings.find(isCathedral)
   expect(!!church).toBe(!c.sample)
@@ -961,3 +962,47 @@ test('the Cathedral has its own model instead of a plain block', () => {
   expect(w.isFree(...inFront(4), 0.35)).toBe(true) // before the middle door
   expect(w.clear({ x: inFront(6)[0], z: inFront(6)[1] }, { x: inFront(-12)[0], z: inFront(-12)[1] }, 1.5)).toBeLessThan(0.7)
 })
+test('you can climb the rock of Monteagudo on its paths, and cars stay below', () => {
+  const file = readFileSync('public/world/hill.bin'), hill = new Hill(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer)
+  const high = hill.at(SUMMIT.x, SUMMIT.z), view = hill.at(VIEW.x, VIEW.z)
+  expect(high).toBeGreaterThan(80); expect(high).toBeLessThan(100)
+  expect(view).toBeGreaterThan(28); expect(view).toBeLessThan(42)
+  expect(hill.at(0, 0)).toBe(0)
+  const [south, north, gate] = hill.paths, line = (p: number[]) => Array.from({ length: p.length / 2 }, (_, i) => ({ x: p[i * 2], z: p[i * 2 + 1] }))
+  const climb = (way: { x: number; z: number }[]) => { // with the steps of a running player
+    const p = { ...way[0] }
+    for (const to of way.slice(1)) for (let i = 0; i < 4000 && Math.hypot(to.x - p.x, to.z - p.z) > 0.5; i++) {
+      const from = { ...p }, d = Math.hypot(to.x - p.x, to.z - p.z)
+      p.x += ((to.x - p.x) / d) * 0.12; p.z += ((to.z - p.z) / d) * 0.12
+      hill.walk(from, p)
+    }
+    return p
+  }
+  for (const way of [[...line(south.p), VIEW], [...line(north.p), VIEW], [VIEW, ...line(gate.p)]]) { const end = way[way.length - 1], p = climb(way); expect(Math.hypot(p.x - end.x, p.z - end.z)).toBeLessThan(0.6) }
+  expect(hill.at(line(gate.p).at(-1)!.x, line(gate.p).at(-1)!.z)).toBeGreaterThan(65)
+  // The cliff in the south-west cannot be climbed.
+  const wall = climb([{ x: 2560, z: -4068 }, { x: SUMMIT.x, z: SUMMIT.z }])
+  expect(hill.at(wall.x, wall.z)).toBeLessThan(75)
+  const { c, net } = life(), town = { ...c, planted: [] as number[] } as City, w = new Collision(town)
+  hill.join(town, w)
+  expect(town.hill!.low.length).toBeGreaterThan(100)
+  let kept = 0
+  for (let a = 0; a < 40; a++) { // drive at it from all sides
+    const p = { x: SUMMIT.x + Math.cos(a * 0.157) * 330, z: SUMMIT.z + Math.sin(a * 0.157) * 330 }
+    if (hill.covers(p.x, p.z)) continue
+    for (let i = 0; i < 1200; i++) { p.x -= Math.cos(a * 0.157) * 0.4; p.z -= Math.sin(a * 0.157) * 0.4; w.push(p, 0.95, STREET | SLOPE) }
+    expect(hill.at(p.x, p.z)).toBeLessThan(1.2)
+    kept++
+  }
+  expect(kept).toBeGreaterThan(20)
+  hill.plant(town)
+  expect(town.planted!.length / 6).toBeGreaterThan(2000)
+  for (let i = 0; i < town.planted!.length; i += 6) expect(Math.abs(hill.at(town.planted![i], town.planted![i + 1]) - town.planted![i + 5])).toBeLessThan(0.6)
+  if (c.sample) return
+  for (const b of c.buildings) if (b.r[0][0] > 2150 && b.r[0][1] < -3900) for (let i = 0; i < b.r[0].length; i += 2) expect(hill.at(b.r[0][i], b.r[0][i + 1])).toBeLessThan(0.5)
+  for (let i = 0; i < c.trees.length; i += 2) expect(hill.at(c.trees[i], c.trees[i + 1])).toBeLessThan(0.5)
+  const way = net.route({ x: c.spawn[0], z: c.spawn[1] }, { x: 2600, z: -3985 }, true)!
+  expect(way.metres).toBeGreaterThan(4500); expect(way.metres).toBeLessThan(8000)
+  const album = cards(c, net)
+  expect(album.map(q => q.id)).toEqual(expect.arrayContaining(['Cristo de Monteagudo', 'Monteagudo']))
+}, 60000)

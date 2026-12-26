@@ -19,6 +19,8 @@ All facts about real places were checked on 25 December 2026. Change a text in `
 | Santa Clara la Real | Convent since 1365, on the 13th-century Alcázar Seguir | [Museum guide](https://www.museosregiondemurcia.es/documents/2624878/26965508/Guía+Didáctica+Sta+Clara.pdf/d33f2eae-22fb-4d8b-a973-f592d832378b), [Murcia Today](https://murciatoday.com/the-museum-and-cultural-centre-of-las-claras-in-the-city-of-murcia_1003762-a.html) |
 | Molinos del Río | Old watermills beside Puente Viejo, now a museum | [University of Murcia](https://revistas.um.es/imafronte/article/view/200881) |
 | Museo Ramón Gaya | Gaya was born in Murcia in 1910 | [IVAM](https://ivam.es/en/author/ramón-gaya/3c00fd1f-26eb-44b9-95c3-e833948f93b0) |
+| Cristo de Monteagudo | 14 m tall on a pedestal of 20 m; unveiled in 1951; the first statue, from 1926, was destroyed in the Civil War | [Wikipedia](https://en.wikipedia.org/wiki/Christ_of_Monteagudo), [Murcia Today](https://murciatoday.com/monteagudo-visitors-centre-and-archaeological-museum_121234-a.html) (checked 26 December 2026) |
+| Monteagudo | The rock is 149 m above the sea; the castle is from the Islamic period; Bronze Age (Argaric) houses were found beside the visitor centre | [Heritage office of the Region](https://patrimoniocultural.carm.es/documents/1806272/1815002/23-Huerta.pdf/753703e9-a21f-4c5d-aec7-fa8e2e56fcd3), [spain.info](https://www.spain.info/es/lugares-interes/castillo-monteagudo/), [Murcia Today](https://murciatoday.com/monteagudo-visitors-centre-and-archaeological-museum_121234-a.html) (checked 26 December 2026) |
 | Palacio Episcopal | 18th century, opposite the Cathedral | [Tourism of the Region](https://www.turismoregiondemurcia.es/webs/murciaturistica/documentos/1/IYADOC32392024.pdf) |
 | La Condomina | Real Murcia played here from 1924 to 2006; today UCAM Murcia does | [Real Murcia](https://www.realmurcia.es/el-estadio-la-condomina-cumple-100-anos-de-historia/), [Wikipedia, UCAM Murcia](https://es.wikipedia.org/wiki/Universidad_Cat%C3%B3lica_de_Murcia_Club_de_F%C3%BAtbol) |
 | Nueva Condomina | Opened on 11 October 2006, 32,024 seats, today Estadio Enrique Roca | [Wikipedia](https://es.wikipedia.org/wiki/Estadio_Enrique_Roca_de_Murcia), [murcia.news](https://murcia.news/real-murcia/) |
@@ -34,6 +36,15 @@ Outside of the Cathedral (`game/src/cathedral.ts`), checked on 26 December 2026:
 - Tower: 93 m to the top of the lantern, 98 m with the vane. The saints on the corner rooms, the ribbed stone dome with round windows, the lantern and the gilded ball are described in the study by Concepción de la Peña ([Sarmental](https://revistas.ubu.es/sarmental), number 46).
 - Estimated: all other heights, the south and north doors, the walls of the chapels. Free: leaves, scrolls, reliefs and faces.
 - No photo is in the game.
+
+Monteagudo (`game/src/hill.ts`, `game/src/castle.ts`), checked on 26 December 2026:
+
+- Streets, the steps from the village to the terrace, and the path from the north: OpenStreetMap. Houses: land registry (Catastro).
+- Shape of the rock: official heights MDT05 (IGN, CC BY 4.0 scne.es), 5 m between two points. They leave out the crest, because the programs of the IGN take it for a building. The crest is put back with the height of 149 m and the shape seen on photos.
+- The streets of the game are level, so the rock starts behind the last houses, about 90 m high instead of 115 m above the plain.
+- Castle: plan from the official aerial photograph (PNOA), heights and towers measured on five photos from Wikimedia Commons (SergioHC, Diego Delso, Sergei Gussev, Juan A. Aroca) against the 14 m of the statue. One of them has the place and direction of the camera, which gives the place of the pedestal.
+- Estimated: the lower castle in the east, the gate, the back of the statue. In real life the top is closed to visitors.
+- Free: shrubs, stones, handrails, and which houses of the village have shops.
 
 Gran Vía Escultor Salzillo (`game/src/granvia.ts`): 30 buildings, 16 on the east side and 14 on the west side. Outlines and floors come from the land registry (Catastro). Colours, windows, balconies and roofs were described by eye from its facade photos (`OVCFotoFachada`, one per plot) and from the series "Murcia - Gran Vía Escultor Francisco Salzillo" on Wikimedia Commons. No photo is used in the game. Most registry photos are several years old, so a front may have changed. The number of windows is close, not exact. The two classical buildings are higher than their number of floors suggests; their heights are estimated from the photos. More about the street: [Wikipedia](https://es.wikipedia.org/wiki/Gran_V%C3%ADa_Escultor_Francisco_Salzillo), [Mis Ladrillos on the former Banco Rural](https://misladrillos.wordpress.com/2014/11/09/edificio-antiguo-banco-rural/).
 

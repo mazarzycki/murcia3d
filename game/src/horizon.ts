@@ -6,15 +6,18 @@ import type { Daylight } from './daylight'
  * north-east, and the rock of Monteagudo with its castle and statue. Everything keeps its true direction and size on the screen,
  * but it is drawn behind the city, however far away it is.
  */
+/** Air between you and far things, shared with the rock of Monteagudo. `far` is 1 while the rock is drawn behind the city. */
+export const air = { haze: { value: new THREE.Color() }, low: { value: new THREE.Color() }, far: { value: 1 } }
 const TALLER = 1.25 // a little higher than real, because a phone screen makes mountains look small
 const PINE = new THREE.Color('#66714c'), ROCK = new THREE.Color('#a98f74'), DRY = new THREE.Color('#b9a985'), WALL = new THREE.Color('#b79c74'), WHITE = new THREE.Color('#e9e4d8')
 
 export class Horizon {
   readonly mesh: THREE.Mesh
   private u = {
-    sunColour: { value: new THREE.Color() }, sun: { value: new THREE.Vector3() }, sky: { value: new THREE.Color() }, haze: { value: new THREE.Color() }, low: { value: new THREE.Color() }, night: { value: 0 },
+    sunColour: { value: new THREE.Color() }, sun: { value: new THREE.Vector3() }, sky: { value: new THREE.Color() }, haze: air.haze, low: air.low, night: { value: 0 },
   }
-  constructor(data: ArrayBuffer) {
+  /** `alone`: with a simple rock of Monteagudo, because the real one (hill.ts) could not be loaded. */
+  constructor(data: ArrayBuffer, alone = false) {
     const [cx, cy, turns, rings, near, far, mx, my, half, side] = new Int32Array(data, 0, 10)
     const ring = new Int16Array(data, 40, turns * rings), rock = new Int16Array(data, 40 + turns * rings * 2, side * side)
     const pos: number[] = [], nor: number[] = [], col: number[] = [], idx: number[] = []
@@ -36,6 +39,7 @@ export class Horizon {
       if (Math.max(h(k, t), h(k, s), h(k + 1, t), h(k + 1, s)) < 18) continue
       idx.push(C, A, B, C, B, D)
     }
+    if (alone) {
     // Monteagudo. The heights are too coarse for its crest, so the top is made as high as the real one: 149 metres above the sea.
     const first = pos.length / 3, top = Math.max(...rock) / 10, X = mx, Z = -my
     const y = (i: number, j: number) => { const e = rock[Math.max(0, Math.min(side - 1, i)) * side + Math.max(0, Math.min(side - 1, j))] / 10, k = e / top; return e * (1 + (104 / top - 1) * k * k) }
@@ -56,6 +60,7 @@ export class Horizon {
     block(11, 16, 11, 0, 108, 0, WHITE)
     solid(new THREE.CylinderGeometry(1.7, 2.7, 11, 8).translate(0, 5.5, 0), 0, 124, 0, WHITE); solid(new THREE.SphereGeometry(1.25, 8, 6), 0, 136.4, 0, WHITE)
     block(12.5, 1.5, 1.6, 0, 131.6, 0, WHITE) // open arms
+    }
 
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
@@ -98,9 +103,9 @@ export class Horizon {
   }
 }
 /** The game works without it, for example in the invented test city. */
-export async function loadHorizon() {
+export async function loadHorizon(alone: boolean) {
   try {
     const res = await fetch('./world/horizon.bin')
-    return res.ok ? new Horizon(await res.arrayBuffer()) : null
+    return res.ok ? new Horizon(await res.arrayBuffer(), alone) : null
   } catch { return null }
 }

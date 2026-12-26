@@ -1,4 +1,4 @@
-import { OUTSIDE, RIVER, STREET, WATER_Y, type Collision, type Vec } from './collision'
+import { OUTSIDE, RIVER, SLOPE, STREET, WATER_Y, type Collision, type Vec } from './collision'
 
 /** Change these numbers to tune how driving feels. */
 export const HANDLING = {
@@ -129,7 +129,7 @@ export class Vehicle {
     this.heading += (-yaw + this.spin) * dt
     this.x += this.vx * dt
     this.z += this.vz * dt
-    this.hit(world, this.out ? STREET | OUTSIDE : STREET)
+    this.hit(world, this.out ? STREET | OUTSIDE | SLOPE : STREET | SLOPE)
   }
 
   private hit(world: Collision, level: number) {

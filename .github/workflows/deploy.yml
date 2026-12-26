@@ -36,11 +36,11 @@ jobs:
       - run: npm test
         working-directory: game
 
-      # The map is kept in the branch map-wide, so builds do not depend on the map servers. See the README for newer data.
+      # The map is kept in the branch named in mapbuilder/map-branch.txt, so builds do not depend on the map servers. See the README for newer data.
       - name: Get saved map data
         run: |
           mkdir -p data/raw
-          git fetch --depth 1 origin map-wide
+          git fetch --depth 1 origin "$(cat mapbuilder/map-branch.txt 2>/dev/null || echo map-wide)"
           git archive FETCH_HEAD osm.json.gz heights.json.gz | tar x -C data/raw
           gunzip data/raw/osm.json.gz
           python mapbuilder/build_city.py current
@@ -58,7 +58,7 @@ jobs:
           git fetch --depth 1 origin north || exit 0
           git worktree add /tmp/next FETCH_HEAD
           mkdir -p /tmp/next/data/raw
-          git fetch --depth 1 origin map-wide
+          git fetch --depth 1 origin "$(cat /tmp/next/mapbuilder/map-branch.txt 2>/dev/null || echo map-wide)"
           git archive FETCH_HEAD osm.json.gz heights.json.gz | tar x -C /tmp/next/data/raw
           gunzip /tmp/next/data/raw/osm.json.gz
           cd /tmp/next

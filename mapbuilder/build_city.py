@@ -79,6 +79,15 @@ OPEN_DECKS = {62492448, 62492958}  # car parks of the shopping centre, mapped as
 ONE_HALL = {62466426: 10.4, 62467901: 9.0, 62474274: 9.0, 62468150: 9.0}  # halls that the registry cuts into many pieces, with their height in metres
 NOT_BUILT = box(-1700, 5870, -1580, 5990)  # a car park beside the motorway that the registry lists as buildings
 DRY = Polygon([(-2400, 5150), (-1150, 5150), (-1150, 7000), (-2400, 7000)])  # dry hills around the stadium: nobody grows oranges here
+EASTERN = Polygon([(1340, 1720), (9999, 1720), (9999, 9999), (600, 9999), (600, 3300)])  # the way to Monteagudo: orange groves, sheds and warehouses
+# The rock of Monteagudo (build_hill.py makes its shape). The rough borders end behind the last houses.
+HILL_ZONES = [
+    [(2352, 4078), (2392, 4040), (2440, 4000), (2560, 3985), (2680, 3985), (2740, 4035), (2780, 4090), (2785, 4180), (2720, 4260), (2700, 4330), (2660, 4350), (2590, 4400), (2540, 4425), (2510, 4400), (2500, 4300), (2470, 4250), (2380, 4185), (2345, 4150)],
+    [(2160, 4350), (2215, 4310), (2300, 4300), (2390, 4290), (2465, 4290), (2490, 4350), (2475, 4470), (2400, 4560), (2300, 4580), (2160, 4580)],
+]
+CASTLE = 314392489  # Castillo de Monteagudo
+HILL_WAYS = {918756474, 543885550, 789719062, 139425223}  # they climb the rock, so they are no level streets
+HILL_PATHS = [((918746130, 543885550), 1.8, "steps"), ((918756474, 28536805), 3.6, "path"), ((789719062, 139425223), 1.5, "steps")]  # ways, width, kind
 START = (-98.0, 6.0, 83.0)  # Plaza del Cardenal Belluga: east, north, compass direction
 
 
@@ -363,6 +372,8 @@ def build(sample: bool = False) -> dict:
             pts = [to_local(p["lon"], p["lat"]) for p in el.get("geometry", []) if p]
             if len(pts) < 2:
                 continue
+            if el["id"] in HILL_WAYS and not sample:
+                continue
             passage = tags.get("tunnel") == "building_passage"
             if tags.get("tunnel") not in (None, "no", "building_passage") or tags.get(
                     "layer", "").startswith("-"):
@@ -438,11 +449,7 @@ def build(sample: bool = False) -> dict:
             river = river.union(missing.buffer(18, cap_style="flat")).intersection(bounds)
 
     # Buildings: one source only, mixing two would create overlapping walls.
-    parts: dict[str, tuple[Polygon, int]] = {}
-    if (RAW / "heights.json.gz").exists():
-        with gzip.open(RAW / "heights.json.gz", "rt") as f:
-            for key, floors, shapes in json.load(f):
-                parts[key] = (unary_union([q for r in shapes for q in clean(Polygon(r[0], r[1:]))]), floors)
+    parts = saved_parts()
     for file in sorted(RAW.glob("catastro_*.gml")):
         parts.update(parse_catastro(file.read_bytes()))
     footprints: list[tuple[Polygon, float]] = []
@@ -524,7 +531,7 @@ def build(sample: bool = False) -> dict:
                 continue
             style = hashlib.md5(owner.encode()).digest()[0]
             h = height
-            if poly.area > 700 and height < 8 and c.y > DENSE:  # shops and warehouses: few floors, but high ones
+            if poly.area > 700 and height < 8 and (c.y > DENSE or EASTERN.contains(c)):  # shops and warehouses: few floors, but high ones
                 style, h = -3, height * 1.5 + 1.5
             if any(height == own and area.buffer(4).contains(c) for area, own in halls):
                 style, h = -3, height
@@ -592,7 +599,7 @@ def build(sample: bool = False) -> dict:
 
     outer = scenery(bounds, osm, all_water, river_lines, parks, lines, solid, sample, footprints if source == "catastro" and not sample else None, owners, cut, over, urban, bed, [] if sample else lots)
     city = {
-        "formatVersion": 7, "name": "Sample city" if sample else "Murcia", "sample": sample,
+        "formatVersion": 8, "name": "Sample city" if sample else "Murcia", "sample": sample,
         "buildingSource": source,
         "bounds": [round(bx0, 1), round(-by1, 1), round(bx1, 1), round(-by0, 1)],
         "area": rings(bounds)[0],
@@ -623,6 +630,16 @@ def lines_xz(lines, area) -> list[list[float]]:
     inside = line_merge(unary_union([line.simplify(0.15) for line in lines]).intersection(area))
     return [[round(v, 1) for x, y in line.coords for v in (x, -y)] for line in getattr(inside, "geoms", [inside])
             if isinstance(line, LineString) and line.length > 5]
+
+
+def saved_parts() -> dict:
+    """Outlines and floors of the saved land registry data."""
+    parts: dict[str, tuple[Polygon, int]] = {}
+    if (RAW / "heights.json.gz").exists():
+        with gzip.open(RAW / "heights.json.gz", "rt") as f:
+            for key, floors, shapes in json.load(f):
+                parts[key] = (unary_union([q for r in shapes for q in clean(Polygon(r[0], r[1:]))]), floors)
+    return parts
 
 
 def is_ground(shape, lots, osm_buildings) -> bool:
@@ -874,6 +891,8 @@ def add_place(places: list, el: dict, tags: dict, bounds) -> None:
         return
     if tags.get("building") == "cathedral" or el["id"] == STADIUM and el["type"] == "way":
         rank = 0
+    elif el["id"] == CASTLE:
+        rank = -1  # a point on the map loses one rank below, so this makes 0
     elif tags.get("shop") == "mall":
         rank = 1
     elif tags.get("tourism") in ("attraction", "museum") or tags.get("amenity") in (

@@ -10,6 +10,8 @@ export const STREET = 1, RIVER = 2
 export const OUTSIDE = 4
 /** The border of the map, for everyone else. */
 const EDGE = 8
+/** Slopes that you can walk up, but not drive. */
+export const SLOPE = 16
 
 /** Rooms you can enter lie beyond this line, far outside the map. */
 export const INDOORS = 3000
@@ -39,6 +41,8 @@ export class Collision {
   addRoom(r: number[], h: number) { this.addLine(r, h, STREET, true) }
   /** A solid post, such as a bollard. */
   addPost(x: number, z: number, s = 0.12) { this.addLine([x - s, z - s, x + s, z - s, x + s, z + s, x - s, z + s], 1, STREET, true) }
+  /** The foot of a hill: stops wheels, not feet. */
+  addSlope(line: number[]) { this.addLine(line, 0, SLOPE, false) }
   /** At the border of the map? */
   atEdge(p: Vec, reach = 1.3) {
     for (const w of this.near(p.x, p.z, reach + 1)) {

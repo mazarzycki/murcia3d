@@ -40,7 +40,9 @@ const CAFE = 11, TAPAS = 16, RESTAURANT = 17, PIZZA = 18
 export const FRONTS = [8, 9, 10, 11, 9, 12, 8, 10]
 /** On Gran Vía there are shops all along, mostly with large windows. */
 const MAIN = [9, 9, 8, 9, 11, 9]
-export const frontOf = (b: Pick<Building, 's' | 'r'>, i: number) => (lookOf(b) ? MAIN[(b.s + i) % MAIN.length] : FRONTS[(b.s + i) % FRONTS.length])
+/** In the village below Monteagudo most ground floors are homes: front doors and garages. */
+const VILLAGE = [10, 12, 10, 9, 10, 10, 12, 10, 8, 10, 10]
+export const frontOf = (b: Pick<Building, 's' | 'r'>, i: number) => (lookOf(b) ? MAIN[(b.s + i) % MAIN.length] : b.r[0][0] > 2150 && b.r[0][1] < -3400 ? VILLAGE[(b.s + i) % VILLAGE.length] : FRONTS[(b.s + i) % FRONTS.length])
 export const kindOf = (id: number) => Math.floor(id / NAMES)
 export const nameOf = (id: number) => SHOPS[kindOf(id)][2][id % NAMES]
 /** Places with tables outside. Ice cream and cakes only where the wall is made for a café. */

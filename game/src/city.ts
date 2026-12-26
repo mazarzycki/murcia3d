@@ -4,7 +4,7 @@ export interface Place { n: string; x: number; z: number; k: number; shop?: bool
 /** s = style, -1 is plain stone. e = walls: -1 street, 0 open, else covered up to that height. shops = what assignShops found, one list per wall. */
 export interface Building { h: number; s: number; r: Ring[]; e: number[]; /** Open parts of walls that a neighbour covers only partly: wall, from, to (metres along it), lower end. */ g?: number[]; shops?: (number[] | null)[] }
 export interface City {
-  formatVersion: 7
+  formatVersion: 8
   name: string
   sample: boolean
   bounds: [number, number, number, number] // around the whole area
@@ -26,6 +26,7 @@ export interface City {
   trees: number[]
   groves: number[] // citrus trees in the fields
   palms?: number[] // in front of the stadium
+  hill?: { low: number[][]; high: number[][]; paths: { w: number; p: number[] }[] } // the rock of Monteagudo, for the maps
   planted?: number[] // x, z, kind, size, height, level: trees placed by hand
   masts?: number[] // x, z, direction: tall lamps on the car parks in the north
   /** Real surroundings, only to look at. */
@@ -43,8 +44,8 @@ export async function loadCity(): Promise<City> {
     return (await res.json()) as City
   }
   let city = await get('default')
-  if (city.formatVersion !== 7) city = await get('reload') // the browser still had the map of an older version
-  if (city.formatVersion !== 7) throw new Error('City file has an unknown format')
+  if (city.formatVersion !== 8) city = await get('reload') // the browser still had the map of an older version
+  if (city.formatVersion !== 8) throw new Error('City file has an unknown format')
   return city
 }
 

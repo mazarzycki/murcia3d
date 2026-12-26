@@ -102,6 +102,19 @@ export class Carver {
       }
     })
   }
+  /** A round shape with an oval cross-section along points: half height and half width at each of them. */
+  loft(p: P3[], r: P2[], n = 12) {
+    const s = this.pos.length / 3, d = new THREE.Vector3(), u = new THREE.Vector3(), w = new THREE.Vector3()
+    p.forEach((q, i) => {
+      const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)]
+      d.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); w.crossVectors(d, u.set(0, 1, 0)).normalize(); u.crossVectors(w, d)
+      for (let j = 0; j <= n; j++) {
+        const t = (j / n) * Math.PI * 2, c = Math.cos(t), e = Math.sin(t), [h, k] = r[i]
+        this.v(q[0] + u.x * c * h + w.x * e * k, q[1] + u.y * c * h + w.y * e * k, q[2] + u.z * c * h + w.z * e * k, u.x * c / h + w.x * e / k, u.y * c / h + w.y * e / k, u.z * c / h + w.z * e / k)
+        if (i + 1 < p.length && j < n) { const m = s + i * (n + 1) + j; this.idx.push(m, m + n + 2, m + n + 1, m, m + 1, m + n + 2) }
+      }
+    })
+  }
   /** A moulding along a wall. The path runs in x and z with the outside on its left-hand side when you look along it from above with z to the right and -x ahead. Profile: pairs of distance from the wall and height. */
   run(path: P2[], profile: P2[], closed = false) {
     const n = path.length, off = path.map((p, i): P2 => {

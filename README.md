@@ -10,9 +10,9 @@ A project by [NubeCode](https://www.nubecode.eu/), developed with [Claude](https
 2. In the repository, open **Settings > Pages** and set **Source** to **GitHub Actions**.
 3. Open **Actions**, choose **Build Murcia and publish**, then **Run workflow**.
 
-The workflow takes the real map from the branch `map-wide`, builds the city, runs the tests and publishes the game. The address appears in the finished run. If you pushed before step 2, that first run fails at the publishing step. Run it again.
+The workflow takes the real map from the branch named in `mapbuilder/map-branch.txt`, builds the city, runs the tests and publishes the game. The address appears in the finished run. If you pushed before step 2, that first run fails at the publishing step. Run it again.
 
-For newer map data, run `fetch_wide.py` and `fetch_heights.py` in `mapbuilder` (about 20 minutes). Pack `osm.json` with gzip and push it with `heights.json.gz` to the branch `map-wide`.
+For newer map data, run `fetch_wide.py` and `fetch_heights.py` in `mapbuilder` (about 20 minutes). Pack `osm.json` with gzip and push it with `heights.json.gz` to the branch in `mapbuilder/map-branch.txt`. `rock.npy` in that branch holds the heights for `build_hill.py`.
 
 The branch `north` is published as a test version at `/next/`, with its own saved game.
 
@@ -26,7 +26,7 @@ With the real map (Python 3.11 or newer):
 
 ```bash
 pip install -r mapbuilder/requirements.txt
-mkdir -p data/raw && git fetch origin map-wide
+mkdir -p data/raw && git fetch origin $(cat mapbuilder/map-branch.txt)
 git archive FETCH_HEAD osm.json.gz heights.json.gz | tar x -C data/raw && gunzip data/raw/osm.json.gz
 python mapbuilder/build_city.py build
 ```
@@ -79,6 +79,7 @@ python mapbuilder/build_city.py build
 | Car designs | `DESIGNS` in `game/src/carModels.ts` |
 | Outside of the Cathedral | `game/src/cathedral.ts` |
 | Bridges and Teatro Romea | `game/src/landmarks.ts` |
+| Rock of Monteagudo, castle, Christ | `HILL_…` in `mapbuilder/build_city.py`, `mapbuilder/build_hill.py`, `game/src/castle.ts` |
 | Start position and church heights | `START`, `TALL` in `mapbuilder/build_city.py` |
 | Parked cars, traffic, pedestrians, shadow detail | `PARKED` and `QUALITY` in `game/src/main.ts` |
 

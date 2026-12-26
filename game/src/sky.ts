@@ -44,12 +44,25 @@ export function sky(renderer: THREE.WebGLRenderer) {
   const u = { map: { value: cloudsAndStars() }, top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, earth: { value: new THREE.Color() }, sun: { value: new THREE.Color() }, dir: { value: new THREE.Vector3() }, moon: { value: new THREE.Vector3() }, night: { value: 0 } }
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u,
-    vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D map; uniform vec3 top, low, earth, sun, dir, moon; uniform float night; varying vec3 vDir;
+    vertexShader: 'varying vec3 vDir, vRay; void main(){ vDir = position; vRay = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D map; uniform vec3 top, low, earth, sun, dir, moon; uniform float night; varying vec3 vDir, vRay;
+      float hash_(vec2 p){ p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+      float noise_(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash_(i), hash_(i + vec2(1.0, 0.0)), f.x), mix(hash_(i + vec2(0.0, 1.0)), hash_(i + 1.0), f.x), f.y); }
       void main(){
         vec3 d = normalize(vDir);
         vec3 c = mix(low, top, pow(clamp(d.y * 1.55, 0.0, 1.0), 0.62));
         c = mix(earth, c, smoothstep(-0.03, 0.005, d.y));
+        // From high places: the plain of the huerta beyond the last streets, until the haze.
+        if (cameraPosition.y > 4.0 && vRay.y < 0.0) {
+          float far_ = cameraPosition.y / -vRay.y * length(vRay.xz);
+          vec2 at_ = cameraPosition.xz + vRay.xz * (cameraPosition.y / -vRay.y), row_ = mat2(0.88, 0.47, -0.47, 0.88) * at_;
+          float soft_ = 1.0 - smoothstep(1500.0, 5000.0, far_), plot_ = mix(0.5, hash_(floor(row_ / vec2(62.0, 118.0))), soft_), wide_ = noise_(at_ / 700.0);
+          vec3 plain_ = mix(vec3(0.20, 0.235, 0.13), vec3(0.43, 0.36, 0.245), smoothstep(0.35, 0.8, plot_ * 0.6 + wide_ * 0.5)) * (dot(low, vec3(0.8)) + 0.12);
+          plain_ = mix(plain_, vec3(0.62, 0.52, 0.43) * dot(low, vec3(0.6)), step(0.8, hash_(floor(row_ / 23.0) + 7.0)) * soft_ * smoothstep(0.3, 0.6, noise_(at_ / 420.0 + 5.0)) * 0.7);
+          plain_ = mix(plain_, low, 0.16 + 0.84 * (1.0 - exp(-far_ / 4200.0)));
+          float mist_ = clamp((far_ - 170.0) / 470.0, 0.0, 1.0) * (1.0 - 0.78 * smoothstep(620.0, 950.0, far_)); // the fog of the streets ends where the last ones end
+          c = mix(c, mix(plain_, earth, mist_), smoothstep(4.0, 12.0, cameraPosition.y));
+        }
         float s = max(dot(d, dir), 0.0), up = smoothstep(-0.12, 0.05, dir.y);
         c += sun * up * (pow(s, 7.0) * 0.16 + pow(s, 60.0) * 0.35 + smoothstep(0.9992, 0.9996, s) * 3.0);
         vec2 uv = vec2(atan(d.z, d.x) / 6.2831853 + 0.5, 0.5 + asin(clamp(d.y, -1.0, 1.0)) / 3.14159265);

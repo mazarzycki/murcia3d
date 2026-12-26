@@ -27,6 +27,7 @@ import { Signals } from './signals'
 import { Clutter, type Item } from './clutter'
 import { Ultra } from './ultra'
 import { assignShops, LIVELY } from './shopList'
+import { loadHill } from './hill'
 import { loadHorizon } from './horizon'
 import { addPlaza, PLAZA, Plaza, wallOff } from './plaza'
 import { Beacons, furniture } from './street'
@@ -77,9 +78,12 @@ async function start() {
   if (TEST) try { // begin with the money, medals and settings of the normal game
     if (!localStorage.getItem(`${SAVE}-progress`)) for (const k of ['progress', 'quality', 'sound']) { const v = localStorage.getItem(`murcia-open-world-${k}`); if (v) localStorage.setItem(`${SAVE}-${k}`, v) }
   } catch { /* a fresh game */ }
-  const [city, land] = await Promise.all([loadCity(), loadHorizon(), loadMaterials()]), horizon = city.sample ? null : land
+  const [city, hill] = await Promise.all([loadCity(), loadHill(), loadMaterials()]), rock = city.sample ? null : hill, horizon = city.sample ? null : await loadHorizon(!rock)
+  /** Height of the ground above the streets: only the rock of Monteagudo is not level. */
+  const rise = (p: { x: number; z: number }) => rock?.at(p.x, p.z) ?? 0
   const hasGround = addStadium(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), world = new Collision(city)
   if (hasPlaza) wallOff(city, world)
+  if (rock) { rock.join(city, world); rock.plant(city) }
   assignShops([...city.buildings, ...city.outer.buildings], city.places.filter(p => LIVELY.includes(p.n)))
   const view = $<HTMLCanvasElement>('view')
   const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' })
@@ -93,6 +97,7 @@ async function start() {
   scene.fog = fog
   scene.add(heaven.dome, fill)
   if (horizon) scene.add(horizon.mesh)
+  if (rock) { rock.build(); scene.add(rock.group) }
   const sun = new THREE.DirectionalLight('#ffecca', 2.5)
   sun.shadow.camera.left = sun.shadow.camera.bottom = -72
   sun.shadow.camera.right = sun.shadow.camera.top = 72
@@ -1305,14 +1310,16 @@ async function start() {
         const dx = fx * input.moveY - fz * input.moveX, dz = fz * input.moveY + fx * input.moveX
         player.heading = turnTo(player.heading, Math.atan2(dx, dz), 0.2)
       }
+      const from = { x: player.x, z: player.z }
       player.x += Math.sin(player.heading) * player.pace * STEP
       player.z += Math.cos(player.heading) * player.pace * STEP
       if (player.y === 0) for (const c of cars) keepOut(player, c)
       world.push(player, 0.35, player.y < -0.6 ? RIVER : STREET)
+      rock?.walk(from, player)
       const beat = Math.floor((player.stride + 1.2) / Math.PI)
       player.stride += player.pace * STEP * 2.3 + (swims ? 0.02 : 0)
       if (Math.floor((player.stride + 1.2) / Math.PI) !== beat && player.pace > 0.6 && (swims || !inRiver))
-        sound?.step(swims ? 'water' : surfaceAt(city, player.x, player.z), player.pace)
+        sound?.step(swims ? 'water' : rise(player) > 0.2 ? 'grass' : surfaceAt(city, player.x, player.z), player.pace)
     }
     const me = spotOutside()
     interiors.step(STEP, player)
@@ -1426,7 +1433,7 @@ async function start() {
     }
     const room_ = interiors.inside, want = room_ && room_.height < 5 ? 3.1 : driving ? (driving.bike ? 4.9 : 6.6) + fast * 2.2 : 4.6
     // Follows falls smoothly and stays just above the water while swimming.
-    level += ((driving ? driving.y : player.y < 0 ? player.y + 0.75 : 0) - level) * (1 - Math.exp(-9 * dt))
+    level += ((driving ? driving.y : player.y < 0 ? player.y + 0.75 : rise(player)) - level) * (1 - Math.exp(-9 * dt))
     const eye = (driving ? 1.5 : 1.55) + level, low = level < -1 ? WATER_Y + 0.4 : 0.5
     // Below the horizon the camera stays put and tilts up instead, to see towers and facades.
     const tilt = Math.max(-0.04, pitch), up = tilt - pitch
@@ -1439,6 +1446,7 @@ async function start() {
       t.x - Math.sin(yaw) * Math.cos(tilt) * dist,
       Math.max(low, eye + Math.sin(tilt) * dist + (driving ? Math.max(0, 3.4 - dist) * 0.55 : 0)),
       t.z - Math.cos(yaw) * Math.cos(tilt) * dist)
+    if (rock) for (const k of [0.5, 1]) camera.position.y = Math.max(camera.position.y, eye + (rise({ x: t.x + (camera.position.x - t.x) * k, z: t.z + (camera.position.z - t.z) * k }) + 0.65 - eye) / k) // above the slope behind you
     if (room_) camera.position.y = Math.min(camera.position.y, room_.height - 0.4)
     camera.lookAt(t.x, eye + Math.tan(up) * dist, t.z)
     camera.fov = (camera.aspect < 1 ? 74 : 60) + fast * 12
@@ -1493,6 +1501,7 @@ async function start() {
     daylight.set(h)
     heaven.set(daylight)
     horizon?.draw(daylight, !seat && !interiors.inside)
+    rock?.draw(camera, !seat && !interiors.inside, daylight.night)
     fog.color.copy(daylight.fog)
     fill.color.copy(daylight.sky); fill.groundColor.copy(daylight.earth); fill.intensity = daylight.fill
     sun.color.copy(daylight.sun); sun.intensity = daylight.power
@@ -1515,7 +1524,7 @@ async function start() {
       const wide = choosing ? 30 : begun ? 72 : 150, texel = (wide * 2) / sun.shadow.mapSize.x, ahead = begun && !seat && !choosing ? 34 : 0, box = sun.shadow.camera
       if (box.right !== wide) { box.left = box.bottom = -wide; box.right = box.top = wide; box.updateProjectionMatrix() }
       const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize(), up = new THREE.Vector3().crossVectors(SUN, right)
-      const p = new THREE.Vector3(at.x + Math.sin(yaw) * ahead, 0, at.z + Math.cos(yaw) * ahead)
+      const p = new THREE.Vector3(at.x + Math.sin(yaw) * ahead, rise(at), at.z + Math.cos(yaw) * ahead)
       const u = Math.round(p.dot(right) / texel) * texel, v = Math.round(p.dot(up) / texel) * texel
       sun.target.position.copy(right.multiplyScalar(u)).addScaledVector(up, v).addScaledVector(SUN, p.dot(SUN))
       sun.position.copy(sun.target.position).addScaledVector(SUN, 230)
@@ -1542,7 +1551,7 @@ async function start() {
     while (puffs.length && puffs[0].age > 1.8) puffs.shift()
     smoke.end()
     const marks = [
-      ...postcards.filter(c => !wallet.p.cards.includes(c.id)).map(c => ({ x: c.x, z: c.z, colour: '#39d07a', size: 1.3 })),
+      ...postcards.filter(c => !wallet.p.cards.includes(c.id)).map(c => ({ x: c.x, y: rise(c), z: c.z, colour: '#39d07a', size: 1.3 })),
 ...(race.running ? [] : places.map(p => ({ x: p.x, z: p.z, colour: { garage: '#3aa0ff', food: '#ff9d3a', delivery: '#19c9b0', race: '#ff4f8b' }[p.kind], size: p.kind === 'food' ? 1.6 : 2.6 }))),
     ]
     if (story.nextUp && !story.mission && !race.running) marks.push({ x: story.home.road.x, z: story.home.road.z, colour: '#ffffff', size: 2.2 })
@@ -1567,7 +1576,7 @@ async function start() {
     beacons.draw(begun ? marks : [], eye, now / 1000)
     const sway = player.y <= AFLOAT + 0.05 ? Math.sin(now / 500) * 0.05 : 0
     figures.length = 0
-    if (!driving && !seat) figures.push({ ...player, y: player.y + sway, me: true })
+    if (!driving && !seat) figures.push({ ...player, y: player.y + sway + (player.y === 0 ? rise(player) : 0), me: true })
     if (driving?.bike) figures.push({ ...player, me: true, ...bikes.seat(driving), y: driving.y, heading: driving.heading, pace: 0, down: 0, flat: 0, pose: bikes.pose(driving, driving.kind === KICK ? 0xf1efe8 : driving.colour) })
     if (!interiors.inside && !seat) figures.push(...bikes.riders(cars, eye))
     crowd.draw([...figures, ...(league ? league.people : queue), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...match.people, ...(penalties.on ? [penalties.keeper] : []), ...(interiors.inside?.people ?? []), ...police.units.flatMap(u => u.officer ?? []), ...(choosing ? walkers.list.filter(p => Math.hypot(p.x - eye.x, p.z - eye.z) > 6) : walkers.list), ...(seat || interiors.inside ? [] : [...terraces.people, ...riders.list])], eye)
@@ -1709,7 +1718,7 @@ async function start() {
   last = now = performance.now()
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { set now(v: number) { now = v }, crowd, terraces, dogs, riders, grass, choose, stage, get choosing() { return choosing }, clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { rise, rock, set now(v: number) { now = v }, crowd, terraces, dogs, riders, grass, choose, stage, get choosing() { return choosing }, clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, get camYaw() { return yaw }, set pitch(v: number) { pitch = v },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); paint() },

@@ -80,7 +80,7 @@ export function furniture(city: City, net: Navigation, world: Collision, christm
 export class Beacons {
   private pool: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>[] = []
   constructor(private scene: THREE.Scene) {}
-  draw(list: { x: number; z: number; colour: string; size: number }[], eye: THREE.Vector3, time: number) {
+  draw(list: { x: number; y?: number; z: number; colour: string; size: number }[], eye: THREE.Vector3, time: number) {
     const near = list.filter(b => Math.hypot(b.x - eye.x, b.z - eye.z) < 230)
     while (this.pool.length < near.length) {
       const fade = document.createElement('canvas')
@@ -97,7 +97,7 @@ export class Beacons {
       const b = near[i]
       m.visible = !!b
       if (!b) return
-      m.position.set(b.x, 0.03, b.z)
+      m.position.set(b.x, (b.y ?? 0) + 0.03, b.z)
       const s = b.size * (1 + Math.sin(time * 2.5) * 0.06)
       m.scale.set(s, 1.6 + b.size * 1.1, s)
       m.material.color.set(b.colour)
