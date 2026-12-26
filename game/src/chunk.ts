@@ -186,7 +186,14 @@ export function buildChunk(o: ChunkData): Chunk {
     }
     const code = (l: number, i: number) => l + (((seed * 7 + i * 5) % 44) + 0.5) / 100 // so neighbours do not light the same windows
     for (const r of b.r) for (let i = 0; i < r.length; i += 2) {
-      const ids = b.shops?.[e], kind = b.e[e++], j = (i + 2) % r.length, ax = r[i], az = r[i + 1], bx = r[j], bz = r[j + 1]
+      const edge = e, ids = b.shops?.[e], kind = b.e[e++], j = (i + 2) % r.length, ax = r[i], az = r[i + 1], bx = r[j], bz = r[j + 1]
+      if (b.g) for (let k = 0; k < b.g.length; k += 4) if (b.g[k] === edge) { // the neighbour leaves this piece open
+        const [, from, to, up] = b.g.slice(k, k + 4), all = Math.hypot(bx - ax, bz - az), end = kind >= b.h ? top : kind, y0 = up * (own?.tall ?? 1), w = to - from
+        const [px, pz, qx, qz] = [ax + ((bx - ax) * from) / all, az + ((bz - az) * from) / all, ax + ((bx - ax) * to) / all, az + ((bz - az) * to) / all], first = y0 ? y0 : Math.min(BASE + 0.1, end)
+        if (stone) { t.wall(px, pz, qx, qz, y0, end, wall, shed ? L.plain : L.stone, w / 4, (end - y0) / 4, 0.85); continue }
+        if (!y0) t.wall(px, pz, qx, qz, 0, first, wall, w < 2 ? L.plain : L.side, w < 2 ? w / 4 : Math.max(1, Math.round(w / 4.4)), 1, 0.8)
+        if (end - first > 0.05) t.wall(px, pz, qx, qz, first, end, wall, w < 2 ? L.plain : L.side, w < 2 ? w / 4 : Math.max(1, Math.round(w / 3.2)), (end - first) / FLOOR)
+      }
       if (kind >= b.h) continue // completely behind a neighbour
       const len = Math.hypot(bx - ax, bz - az), bays = Math.max(1, Math.round(len / 3.2)), street = kind === -1
       if (own && (street || (kind > 0 && b.h - kind > 2))) { // a real front: only the shops are drawn here

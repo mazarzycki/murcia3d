@@ -715,6 +715,47 @@ def describe_walls(buildings: list[dict], solid: list[Polygon], lines) -> None:
     for i, b in enumerate(owner):
         height = min(covered[i * 3:i * 3 + 3])
         buildings[b]["e"].append(round(height, 1) if height else -1 if i in street and i not in hidden else 0)
+    find_gaps(buildings, solid)
+
+
+def find_gaps(buildings: list[dict], solid: list[Polygon]) -> None:
+    """Adds "g" where a neighbour covers only a part of a wall: number of the wall, from and to in metres along it, and the height
+    where the open part starts. Three points per wall (see describe_walls) miss these, and then there was a hole in the house."""
+    walls, lines = [], []
+    for building in buildings:
+        edge = 0
+        for ring in building["r"]:
+            for i in range(0, len(ring), 2):
+                ax, ay, bx, by = ring[i], -ring[i + 1], ring[(i + 2) % len(ring)], -ring[(i + 3) % len(ring)]
+                size, high = math.hypot(bx - ax, by - ay), building["e"][edge]
+                if high > 0 and size > 0.3:
+                    nx, ny = (by - ay) / size * 0.08, -(bx - ax) / size * 0.08
+                    walls.append((building, edge, size, min(high, building["h"])))
+                    lines.append(LineString([(ax + nx, ay + ny), (bx + nx, by + ny)]))
+                edge += 1
+    if not lines:
+        return
+    covers: dict[int, list[tuple[float, float, float]]] = {}
+    for w, s in zip(*STRtree(solid).query(lines, predicate="intersects")):
+        for part in getattr(shared := lines[w].intersection(solid[s]), "geoms", [shared]):
+            if part.length > 0.02:
+                ends = [math.dist(p, lines[w].coords[0]) for p in (part.coords[0], part.coords[-1])]
+                covers.setdefault(w, []).append((min(ends), max(ends), buildings[s]["h"]))
+    for w, (building, edge, size, high) in enumerate(walls):
+        near = covers.get(w, [])
+        cuts = sorted({0.0, size, *(v for a, b, _ in near for v in (a, b))})
+        open_: list[list[float]] = []
+        for a, b in zip(cuts, cuts[1:]):
+            low = max((h for c, d, h in near if c <= (a + b) / 2 <= d), default=0)
+            if low > high - 0.5:
+                continue
+            if open_ and open_[-1][1] == a and open_[-1][2] == low:
+                open_[-1][1] = b
+            else:
+                open_.append([a, b, low])
+        for a, b, low in open_:
+            if b - a > 0.03:  # a little longer than the opening, or thin slits stay at the corners
+                building.setdefault("g", []).extend([edge, round(max(0, a - 0.3), 2), round(min(size, b + 0.3), 2), round(low, 1)])
 
 
 def longer(line: LineString, by: float = 5) -> LineString:

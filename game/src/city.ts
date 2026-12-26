@@ -2,7 +2,7 @@
 export type Ring = number[] // x, z, x, z...
 export interface Place { n: string; x: number; z: number; k: number; shop?: boolean }
 /** s = style, -1 is plain stone. e = walls: -1 street, 0 open, else covered up to that height. shops = what assignShops found, one list per wall. */
-export interface Building { h: number; s: number; r: Ring[]; e: number[]; shops?: (number[] | null)[] }
+export interface Building { h: number; s: number; r: Ring[]; e: number[]; /** Open parts of walls that a neighbour covers only partly: wall, from, to (metres along it), lower end. */ g?: number[]; shops?: (number[] | null)[] }
 export interface City {
   formatVersion: 7
   name: string

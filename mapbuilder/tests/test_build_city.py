@@ -108,6 +108,16 @@ def test_every_wall_is_described_and_shared_walls_are_hidden(city):
     assert sum(e > 0 for e in walls) > 500 and sum(e == -1 for e in walls) > 500
 
 
+def test_a_wall_behind_a_shorter_neighbour_has_no_hole():
+    from shapely.geometry import box
+    house, shed, low = box(0, 0, 30, 10), box(3, -4, 20, 0), box(20, -4, 30, 0)  # 3 m stay free, then two houses of different height
+    parts = [{"h": h, "s": 1, "r": bc.rings(p)} for p, h in ((house, 20), (shed, 7), (low, 4))]
+    bc.describe_walls(parts, [house, shed, low], [])
+    assert sorted(parts[0]["e"]) == [0, 0, 0, 4]
+    wall, start, end, low_end = parts[0]["g"]
+    assert parts[0]["e"][wall] == 4 and round(end - start, 1) == 3.3 and low_end == 0
+
+
 def test_one_way_values():
     assert [bc.one_way(t) for t in ({}, {"oneway": "yes"}, {"oneway": "-1"}, {"junction": "roundabout"})] == [0, 1, -1, 1]
 
