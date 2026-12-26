@@ -219,7 +219,7 @@ This is not legal advice.
 
 ## The way north
 
-- The playable area is a polygon (`mapbuilder/area.json`), no longer a rectangle. `city.json` has format 6 with `area`, `cut`, `motorway`, `tram`, `groves`.
+- The playable area is a polygon (`mapbuilder/area.json`), no longer a rectangle. `city.json` has format 7 with `area`, `cut`, `motorway`, `tram`, `groves`.
 - Map data comes from the branch `map-wide`: `osm.json.gz` (OpenStreetMap) and `heights.json.gz` (outlines and floors from the Catastro). `mapbuilder/fetch_wide.py` and `fetch_heights.py` made them, through the workflow in the branch `map-area-north`.
 - New things are tried first in the branch `north`, published at `/next/` by the workflow in `main`. It keeps its own saved game (`murcia-next`) and is not counted.
 - On 25 December 2026 all of it moved into the normal game. The version before is commit `75ebb84`; the branch `map-data` holds its map.

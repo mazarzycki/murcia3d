@@ -592,7 +592,7 @@ def build(sample: bool = False) -> dict:
 
     outer = scenery(bounds, osm, all_water, river_lines, parks, lines, solid, sample, footprints if source == "catastro" and not sample else None, owners, cut, over, urban, bed, [] if sample else lots)
     city = {
-        "formatVersion": 6, "name": "Sample city" if sample else "Murcia", "sample": sample,
+        "formatVersion": 7, "name": "Sample city" if sample else "Murcia", "sample": sample,
         "buildingSource": source,
         "bounds": [round(bx0, 1), round(-by1, 1), round(bx1, 1), round(-by0, 1)],
         "area": rings(bounds)[0],
