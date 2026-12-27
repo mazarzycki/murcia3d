@@ -3,20 +3,26 @@ import type { Vec } from './collision'
 import type { Navigation } from './navigation'
 
 /** Postcards for the album. Every fact has a source in FACTS.md; add one there before you change a text here. */
-const CARDS: [find: string, title: string, fact: string][] = [
+const CARDS: [find: string, title: string, fact: string, /** For sights that the map does not know, or where another side is nicer. */ at?: [x: number, z: number]][] = [
   ['Catedral de Murcia', 'Cathedral', 'Its bell tower is about 93 metres tall, or 98 with the weather vane. It is known as the second tallest cathedral tower in Spain, after the Giralda in Seville.'],
   ['Real Casino de Murcia', 'Real Casino', 'A social club founded in 1847. More than 20,000 sheets of gold leaf decorate its Arab patio.'],
   ['Teatro Romea', 'Teatro Romea', 'Opened in 1862 and burned twice, in 1877 and 1899. It is said that one seat is always left empty, to be on the safe side.'],
+  ['', 'Calle Trapería', 'King Jaime I of Aragon had this street opened after he took the city in 1266. It led from the main church to the market, past furriers, money changers and cloth merchants. A chronicler already called it one of the most beautiful streets anywhere.', [-72.8, -239]],
+  ['', 'Plaza de Santo Domingo', 'The market square of the Middle Ages: the first papers about trade here are from 1272. The great ficus was planted in 1893. Part of it collapsed in 2017, but it lives on.', [-58, -366]],
+  ['', 'Casa Cerdá', 'One of the best-known houses of Murcia, with a round tower and a dome on its corner. José Antonio Rodríguez designed it, and it went up between 1934 and 1936.', [-86, -405]],
   ['Puente Viejo', 'Puente Viejo', 'The oldest bridge in the city, finished in 1742. It is also called Puente de los Peligros, after the Virgin in its small shrine.'],
   ['Puente Nuevo', 'Puente Nuevo', 'An iron bridge finished in 1903, also called Puente de Hierro. In spite of its name, it is the second oldest bridge in the city.'],
   ['Mercado de Verónicas', 'Mercado de Verónicas', 'A market hall by the architect Pedro Cerdán, finished in 1916. The vegetables of the huerta and the fish of the coast meet here.'],
+  ['Muralla de Verónicas', 'Muralla de Verónicas', 'The city wall of Islamic Murcia, from the 11th to the 13th century. It was found in 1985, when the old convent of Verónicas was pulled down.'],
   ['Centro de Arte Palacio Almudí', 'Palacio Almudí', 'Once the public grain store of the city. The relief of 1575 on its front shows the Matron of Murcia with her children. Today its hall of columns holds exhibitions.'],
   ['Plaza de las Flores', 'Plaza de las Flores', 'Butchers had their stalls here from the Middle Ages, and later flower sellers. The square got its name in 1968, and the bronze flower girl came in 2011. Now it is a favourite place for tapas.'],
   ['Jardín de Floridablanca', 'Jardín de Floridablanca', 'It is thought to be one of the first public gardens in Spain. It honours José Moñino, Count of Floridablanca, a statesman from Murcia.'],
   ['Monasterio de Santa Clara la Real', 'Santa Clara la Real', 'A convent since 1365. It was built on a 13th-century Islamic palace, the Alcázar Seguir, and part of it is now a museum.'],
   ['Museo los Molinos del Río', 'Molinos del Río', 'Old watermills beside Puente Viejo that ground grain with the power of the Segura. Now a museum.'],
   ['Museo Ramón Gaya', 'Museo Ramón Gaya', 'Dedicated to the painter Ramón Gaya, who was born in Murcia in 1910.'],
-  ['Palacio Episcopal de Murcia', 'Palacio Episcopal', 'The bishop’s palace from the 18th century, facing the Cathedral across Plaza del Cardenal Belluga.'],
+  ['Palacio Episcopal de Murcia', 'Palacio Episcopal', 'The bishop’s palace from the 18th century, facing the Cathedral across Plaza del Cardenal Belluga.', [-100, 2]],
+  ['Ayuntamiento de Murcia', 'Town Hall', 'Designed by Juan José Belmonte and built from 1846 to 1848, on the ruins of the old Palacio del Príncipe. It looks out over the Segura.', [-146, 66]],
+  ['', 'Entierro de la Sardina', 'This bronze sardine by Miguel Llamas came to the river in 2007. It honours the Burial of the Sardine, a wild night of floats and fire in spring. Students started it around 1850.', [-188, 110]],
   ['La Condomina', 'La Condomina', 'Real Murcia played here from 1924 to 2006. Today the club plays at Nueva Condomina, in the north of the city, and UCAM Murcia uses the old ground.'],
   ['Plaza de Toros', 'Plaza de Toros', 'The bullring by the architect Justo Millán opened on 6 September 1887. No other in Spain had more seats at that time. Today concerts take place here too.'],
   ['Nueva Condomina', 'Nueva Condomina', 'The home of Real Murcia, opened in October 2006, with about 32,000 seats. Its name today is Estadio Enrique Roca. The matches in this game are invented.'],
@@ -24,6 +30,14 @@ const CARDS: [find: string, title: string, fact: string][] = [
   ['Centro de Visitantes de Monteagudo', 'Monteagudo', 'The rock rises to 149 metres above the sea, with an Islamic castle on top. Remains of Bronze Age houses were found at its foot, and the visitor centre shows them.'],
   ['Plaza Circular', 'Plaza Circular', 'People call this square La Redonda. The fountain was inaugurated in 1970, and the red letters came with the renovation of 2021.'],
   ['Muralla de Santa Eulalia', 'Muralla de Santa Eulalia', 'A preserved piece of the medieval city wall, with the remains of one of its gates. There is a visitor centre around it.'],
+]
+/** The tour as the About page lists it. Every postcard belongs to one walk. */
+export const WALKS: [title: string, ids: string[]][] = [
+  ['Around the Cathedral', ['Cathedral', 'Palacio Episcopal', 'Town Hall', 'Real Casino', 'Calle Trapería']],
+  ['Squares of the old town', ['Plaza de las Flores', 'Museo Ramón Gaya', 'Plaza de Santo Domingo', 'Casa Cerdá', 'Teatro Romea']],
+  ['Along the Segura', ['Puente Viejo', 'Entierro de la Sardina', 'Molinos del Río', 'Puente Nuevo', 'Jardín de Floridablanca', 'Palacio Almudí', 'Mercado de Verónicas']],
+  ['Medieval walls and Monteagudo', ['Muralla de Verónicas', 'Muralla de Santa Eulalia', 'Santa Clara la Real', 'Monteagudo', 'Cristo de Monteagudo']],
+  ['Sport and the newer city', ['Plaza de Toros', 'La Condomina', 'Plaza Circular', 'Nueva Condomina']],
 ]
 export interface Dish { id: string; name: string; price: number; about: string }
 export const DISHES: Dish[] = [
@@ -33,7 +47,7 @@ export const DISHES: Dish[] = [
   { id: 'michirones', name: 'Michirones', price: 4.5, about: 'Dried broad beans stewed with chorizo and ham.' },
   { id: 'paparajote', name: 'Paparajote', price: 2.5, about: 'A lemon leaf fried in batter with sugar and cinnamon. Do not eat the leaf!' },
 ]
-export interface Card extends Vec { id: string; fact: string }
+export interface Card extends Vec { id: string; fact: string; /** Its name in the map data. */ place: string }
 export interface Spot extends Vec { name: string; kind: 'garage' | 'food' | 'delivery' | 'race'; id?: string }
 
 /** The terrace below the castle, at the end of the steps. */
@@ -41,15 +55,16 @@ export const VIEW = { x: 2597, z: -4057 }
 /** Finds a place to stand at each sight, on the footpath closest to it. */
 export function cards(city: City, net: Navigation): Card[] {
   const result: Card[] = []
-  for (const [find, id, fact] of CARDS) {
-    let at: Vec | undefined = city.places.find(p => p.n === find)
+  for (const [find, id, fact, own] of CARDS) {
+    if (own && city.sample) continue // the test city has other streets
+    let at: Vec | undefined = own ? { x: own[0], z: own[1] } : city.places.find(p => p.n === find)
     if (!at) { // bridges are only known as streets
       const r = city.roads.find(o => o.n === find)
       if (r) { const i = Math.floor(r.p.length / 4) * 2; at = { x: r.p[i], z: r.p[i + 1] } }
     }
     if (!at) continue
     const s = id === 'Cathedral' ? { x: city.spawn[0] + 22, z: city.spawn[1] - 2 } : id === 'Cristo de Monteagudo' ? VIEW : net.spot(at, false)
-    result.push({ id, fact, x: s.x, z: s.z })
+    result.push({ id, fact, place: find, x: s.x, z: s.z })
   }
   return result
 }

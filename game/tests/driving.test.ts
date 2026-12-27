@@ -52,7 +52,7 @@ import { FLORES_FOUNTAIN, FLORES_LAMPS, floresTables, FlowerSquare, onFlores, pl
 import { follow } from '../src/follow'
 import { advance, Daylight } from '../src/daylight'
 import { missing, translate } from '../src/i18n'
-import { cards, DISHES, spots, VIEW } from '../src/murcia'
+import { cards, DISHES, spots, VIEW, WALKS } from '../src/murcia'
 import { streetAt } from '../src/minimap'
 import { Police } from '../src/police'
 import { Signals } from '../src/signals'
@@ -260,7 +260,16 @@ test('lights never show green to crossing streets at the same time', () => {
 test('every postcard, bar and garage can be reached on foot', () => {
   const { c, w, net } = life(), all = [...cards(c, net), ...spots(c, net)]
   for (const p of all) expect([p, w.isFree(p.x, p.z, 0.4)]).toEqual([p, true])
-  if (!c.sample) { expect(cards(c, net).length).toBe(18); expect(spots(c, net).length).toBeGreaterThanOrEqual(6) }
+  if (!c.sample) { expect(cards(c, net).length).toBe(24); expect(spots(c, net).length).toBeGreaterThanOrEqual(6) }
+})
+test('the tour lists every postcard once, and the signs on the map do not cover each other', () => {
+  const { c, net } = life(), all = cards(c, net), ids = WALKS.flatMap(([, l]) => l)
+  expect(new Set(ids).size).toBe(ids.length)
+  expect(ids.length).toBe(26) // two of them come with the stadiums
+  for (const p of all) expect(ids).toContain(p.id)
+  for (const t of [...WALKS.map(([n]) => n), '7 found', '19 to discover', 'You have found 7 of 26 postcards.']) translate(t)
+  expect([...missing]).toEqual(expect.not.arrayContaining(WALKS.map(([n]) => n)))
+  if (!c.sample) for (const a of all) for (const b of all) if (a !== b) expect([a.id, b.id, Math.hypot(a.x - b.x, a.z - b.z) > 25]).toEqual([a.id, b.id, true])
 })
 test('traffic never turns back in a dead end, and some of it leaves the map', () => {
   const { c, t, net, cars, sig } = life(6), me = { x: c.sample ? c.bounds[2] - 90 : 654, z: c.spawn[1] } // near a street that leaves the map
@@ -289,7 +298,7 @@ test('Spanish texts keep every changing part and never fall back for known sente
   expect(translate('“To Teatro Romea, please!”')).toBe('«¡A Teatro Romea, por favor!»')
   expect(translate('Your small classic')).toBe('Tu pequeño clásico')
   expect(translate('Fare €12, tip €6. “Great ride!”')).toBe('Carrera €12, propina €6. «¡Qué buen viaje!»')
-  expect(translate('Cathedral (3 of 14), +€15')).toBe('Catedral (3 de 14), +€15')
+  expect(translate('Postcard 3 of 26, +€15')).toBe('Postal 3 de 26, +€15')
   for (const d of DISHES) translate(d.about)
   const { c, net } = life()
   for (const k of cards(c, net)) translate(k.fact)

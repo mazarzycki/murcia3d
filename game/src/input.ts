@@ -13,6 +13,7 @@ export class Input {
   onMap = () => {}
   onHorn = () => {}
   onAct = () => {}
+  onRead = () => {}
   private keys = new Set<string>()
   private stickId = -1
   private lookId = -1
@@ -73,6 +74,7 @@ export class Input {
       if (e.repeat) return
       if (e.code === 'KeyE') this.onUse()
       if (e.code === 'KeyF') this.onAct()
+      if (e.code === 'Enter') this.onRead()
       if (e.code === 'KeyH') this.onHorn()
       if (e.code === 'KeyM') this.onMap()
       if (e.code === 'Escape') this.onPause()

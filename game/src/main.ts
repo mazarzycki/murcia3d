@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { BigMap, type Goal } from './bigmap'
+import { badge, BigMap, type Goal, type Sight } from './bigmap'
 import { count } from './count'
 import { doorSign, Interiors, type Room } from './interiors'
 import { follow } from './follow'
@@ -22,7 +22,7 @@ import { Input } from './input'
 import { Minimap, streetAt } from './minimap'
 import { bikeLamps, Bikes, isBike, KICK, MOTORCYCLE, SCOOTER } from './bikes'
 import { CarFleet, STREET_KINDS, TAXI } from './carModels'
-import { asPlaces, cards, DISHES, isChristmas, spots } from './murcia'
+import { asPlaces, cards, DISHES, isChristmas, spots, WALKS } from './murcia'
 import { POLICE, Police } from './police'
 import { Copies, tinted, lens } from './shapes'
 import { Signals } from './signals'
@@ -237,7 +237,8 @@ async function start() {
   restore()
 
   // ---- interface
-  const map = new Minimap($<HTMLCanvasElement>('map'), city)
+  const sights: Sight[] = postcards.map(c => ({ id: c.id, place: c.place, x: c.x, z: c.z, get got() { return wallet.p.cards.includes(c.id) } }))
+  const map = new Minimap($<HTMLCanvasElement>('map'), city, sights)
   const input = new Input(view, $('stick'), { gas: $('gas'), brake: $('brake'), run: $('run'), use: $('use'), horn: $('horn') })
   input.onUse = use
   const whole: FullScreen = new FullScreen(`${SAVE}-full`, () => {
@@ -248,7 +249,12 @@ async function start() {
   $('full').hidden = !whole.can
   $('full').onclick = () => whole.toggle()
   input.onPause = () => performance.now() - whole.ended > 400 && (big.open ? closeMap() : running ? pause() : play())
-  const big = new BigMap($('bigmap'), $<HTMLCanvasElement>('bigview'), city, map)
+  const big = new BigMap($('bigmap'), $<HTMLCanvasElement>('bigview'), city, map, sights)
+  for (const got of [false, true]) { // the same signs for the page
+    const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 })
+    badge(c.getContext('2d')!, 32, 31, 26, got)
+    document.documentElement.style.setProperty(got ? '--got' : '--find', `url(${c.toDataURL()})`)
+  }
   big.onPick = g => { goal = g.name ? g : { ...g, name: streetAt(city, g.x, g.z) || tr('Chosen point') }; tapped = goal; plan(); shareMap() }
   input.onMap = () => (big.open ? closeMap() : running && openMap())
   $('map').onclick = $('openmap').onclick = openMap
@@ -317,6 +323,8 @@ async function start() {
     $('picked').textContent = tr(goal
       ? `${goal.name}: ${route ? metres(route.metres) : 'no route found'}${driving ? ' by car' : ' on foot'}`
       : story.riddle ? story.now!.task : 'Tap a place to get a route')
+    const n = sights.filter(p => p.got).length
+    $('legend').replaceChildren(...[`${sights.length - n} to discover`, `${n} found`].map((t, i) => Object.assign(document.createElement('span'), { className: i ? 'got' : 'find', textContent: tr(t) })))
   }
   function plan() {
     if (!goal && story.target) goal = story.target
@@ -341,16 +349,43 @@ async function start() {
   }
 
   // ---- work, police and money
-  const waiting: [string, string, number][] = []
+  const waiting: [string, string, number][] = [], letters: { title: string; text: string; note: string }[] = []
+  let message: [string, string, number] = ['', '', 0]
+  /** A text to read in peace, such as a postcard. It has no timer: only the player closes it. */
+  function letter(title: string, text: string, note: string) { letters.push({ title, text, note }); reading() }
+  /** Shows the first letter, except where it would be in the way: then it comes back afterwards. Short messages wait until it is closed. */
+  function reading() {
+    const open = letters.length > 0 && !coach.on && !seat && !trip && !race.running && !penalties.on
+    if (open && $('letter').hidden) {
+      if (!$('toast').hidden && toastTime > 2 && message[2] > 4) waiting.unshift(message) // it was cut short
+      toastTime = 0
+      $('toast').hidden = true
+      const [h, p, f] = $('letter').children
+      h.textContent = tr(letters[0].title)
+      p.textContent = tr(letters[0].text)
+      f.firstElementChild!.textContent = tr(letters[0].note)
+    }
+    $('letter').hidden = !open
+    return open
+  }
+  function putAway() {
+    if ($('letter').hidden) return
+    letters.shift()
+    $('letter').hidden = true
+    reading()
+  }
+  $('closeletter').onpointerup = input.onRead = putAway // also while the other thumb is walking
+  $('closeletter').onclick = e => { if (!e.detail) putAway() } // by keyboard
   /** One message at a time: a new one waits until the current one has been readable. */
   function toast(title: string, text: string, time = 7) {
-    if (coach.on) { waiting.push([title, text, time]); return }
+    if (coach.on || !$('letter').hidden) { waiting.push([title, text, time]); return }
     if (!$('toast').hidden && toastTime > 0) { waiting.push([title, text, time]); toastTime = Math.min(toastTime, 4); return }
     const [b, t] = $('toast').children
     b.textContent = tr(title)
     t.textContent = tr(text)
     $('toast').hidden = false
     toastTime = time
+    message = [title, text, time]
   }
   taxi.say = say
   taxi.onTarget = t => { goal = t; route = null; planWait = 0 }
@@ -558,7 +593,8 @@ async function start() {
     }
     const first = !wallet.p.rooms.includes(q.id)
     if (first) { wallet.p.rooms.push(q.id); wallet.earn(10); sound?.arrive() }
-    toast(first ? `${q.id}, +${euro(10)}` : q.id, q.fact, first ? 9 : 4)
+    if (first) letter(q.id, q.fact, `First visit, +${euro(10)}`)
+    else toast(q.id, q.fact, 4)
   }
   // ---- at home
   function arrange() {
@@ -1034,6 +1070,20 @@ async function start() {
   $('help').onclick = () => read('How to play', 'help-text')
   $('about').onclick = () => {
     read('About', 'about-text')
+    // The tour: every sight with the sign it has on the map
+    $('found').textContent = tr(`You have found ${sights.filter(p => p.got).length} of ${sights.length} postcards.`)
+    $('walks').replaceChildren(...WALKS.flatMap(([title, ids]) => {
+      const h = document.createElement('h4'), ul = document.createElement('ul')
+      h.textContent = tr(title)
+      ul.append(...sights.filter(p => ids.includes(p.id)).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)).map(p => {
+        const li = document.createElement('li'), note = document.createElement('i')
+        li.className = p.got ? 'got' : 'find'
+        note.textContent = ` (${tr(p.got ? 'found' : 'to discover')})`
+        li.append(tr(p.id), note)
+        return li
+      }))
+      return ul.children.length ? [h, ul] : []
+    }))
     const names = new Set(city.roads.map(o => o.n).filter(Boolean)).size, ring = city.area
     let size = 0
     for (let i = 0; i < ring.length; i += 2) { const j = (i + 2) % ring.length; size += (ring[i] * ring[j + 1] - ring[j] * ring[i + 1]) / 2 }
@@ -1136,7 +1186,8 @@ async function start() {
       wallet.p.cards.push(c.id)
       wallet.earn(15)
       sound?.arrive()
-      finish() || toast(`${c.id} (${wallet.p.cards.length} of ${postcards.length}), +${euro(15)}`, c.fact, 10)
+      letter(c.id, c.fact, `Postcard ${wallet.p.cards.length} of ${postcards.length}, +${euro(15)}`)
+      finish()
     }
   }
 
@@ -1800,7 +1851,7 @@ async function start() {
     if ((edgeWait -= dt) < 0 && !interiors.inside && world.atEdge(driving ?? player, 1.6)) { edgeWait = 8; say('The map ends here') }
     noticeTime -= dt
     teach(dt)
-    if (!coach.on && (toastTime -= dt) < 0) {
+    if (!reading() && !coach.on && (toastTime -= dt) < 0) {
       $('toast').hidden = true
       const next = waiting.shift()
       if (next) toast(...next)
