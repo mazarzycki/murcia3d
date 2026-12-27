@@ -1,4 +1,4 @@
-import { ficusFoot } from './trees'
+import { ficusFoot, STEMS, TURN } from './trees'
 import * as THREE from 'three'
 import { seeded, type City } from './city'
 import type { Collision } from './collision'
@@ -63,9 +63,10 @@ export function wallOff(city: City, world: Collision) {
   const t = city.planted ?? []
   for (let i = 0; i < t.length; i += 6) {
     const [x, z, kind, s, , y] = t.slice(i, i + 6)
-    if ([4, 14, 15].includes(kind) || y) continue
+    if ([4, 14, 15].includes(kind) || kind > 18 || y) continue
     if (kind === 9) for (const f of ficusFoot(i, x, z, s)) world.addRoom(f.line, f.h)
-    else world.addPost(x, z, kind === 12 ? 0.72 * s : kind === 2 ? (s > 1 ? 0.29 * s : 0.36 * Math.min(1, s * 1.2)) : kind === 1 ? 0.24 * Math.max(1, s) : 0.24)
+    else if (kind === 10) { const a = i * TURN, c = Math.cos(a), n = Math.sin(a); for (const [u, v] of STEMS) world.addPost(x + (u * c + v * n) * 0.88 * s, z + (v * c - u * n) * 0.88 * s, 0.18 * s + 0.04) }
+    else world.addPost(x, z, kind === 18 ? 0.8 * s : kind === 16 ? 0.4 * s : kind === 12 ? 0.72 * s : kind === 2 ? (s > 1 ? 0.29 * s : 0.36 * Math.min(1, s * 1.2)) : kind === 1 ? 0.24 * Math.max(1, s) : 0.24)
   }
 }
 

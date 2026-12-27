@@ -28,6 +28,7 @@ const STONES: Record<string, [colour: string, layer: number, along?: number, acr
   setts: ['#8c8a86', L.setts, 4, 4], planks: ['#d5cab4', L.planks, 3.6, 3.6], granite: ['#9a9996', L.paving], slate: ['#918f8b', L.paving], pebble: ['#e6dcc8', L.setts, 1.5, 1.5], dark: ['#6e6d6b', L.setts, 1.5, 1.5], red: ['#9a7466', L.asphalt], scroll: ['#c6bba6', L.scroll, 4.4, 2.2], drain: ['#5a5248', L.asphalt], under: ['#77746e', L.plain],
   pavers: ['#aaa59d', L.paving, 3, 3], slabs: ['#b3b3b1', L.slabs, 4.8, 4.8], marble: ['#e2dfd7', L.paving, 3, 3], soil: ['#6b5540', L.asphalt],
   walk: ['#a7acad', L.paving, 4.2, 3], sand: ['#d3bd93', L.asphalt, 5, 5], bed: ['#76675a', L.asphalt, 2.2, 2.2], rubber: ['#d3aa98', L.plain], edging: ['#cbbfa8', L.plain],
+  light: ['#a19e97', L.paving, 4.4, 3], field: ['#87776d', L.paving, 2.6, 2.6], rose: ['#a88a80', L.paving, 5, 5],
 }
 
 export interface Arrays { pos: Float32Array; nor: Int8Array; col: Float32Array; sur: Float32Array; idx: Uint32Array }

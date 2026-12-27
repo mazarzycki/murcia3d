@@ -207,7 +207,9 @@ export function ficusFoot(i: number, x: number, z: number, s: number): { line: n
   })
   return [{ line: put(line), h: 1.1 }, { line: put(Array.from({ length: 10 }, (_, k) => [Math.cos(k * 0.6283) * 1.45, Math.sin(k * 0.6283) * 1.45])), h: 9 }]
 }
-const TURN = 1.7
+export const TURN = 1.7
+/** The four stems of a clipped tree. */
+export const STEMS = [[1.1, 0.6], [-0.9, 1.1], [0.3, -1.2], [-1.3, -0.6]]
 /** The old ficus of Plaza de Santo Domingo: roots like walls, limbs as thick as trees, and a crown higher than the houses. */
 function ficus() {
   const p = part(), rnd = seeded(71), bark = '#a39684', wood: THREE.BufferGeometry[] = [limb([0, 0, 0], [0.2, 5.2, 0], 1.3, 1.05, bark, 13)]
@@ -225,7 +227,7 @@ function clipped() {
   for (const x of [-1.9, 1.9]) for (const z of [-1.9, 1.9]) blobs.push([[x, 5.2, z], [2.5, 2.5, 2.5], 105])
   blobs.push([[0, 6.2, 0], [3.3, 1.9, 3.3], 100])
   for (const [at, r, n] of blobs) crown(p, n, at, r, 0.62, '#a5c462', '#43622b', rnd)
-  return joined([[1.1, 0.6], [-0.9, 1.1], [0.3, -1.2], [-1.3, -0.6]].map(([x, z]) => limb([x * 0.7, 0, z * 0.7], [x * 1.5, 3.6, z * 1.5], 0.22, 0.13, bark)).concat(blobs.map(([at, r]) => heart([r[0] * 1.12, r[1] * 1.12, r[2] * 1.12], at, '#38542a')), geometry(p)))
+  return joined(STEMS.map(([x, z]) => limb([x * 0.7, 0, z * 0.7], [x * 1.5, 3.6, z * 1.5], 0.22, 0.13, bark)).concat(blobs.map(([at, r]) => heart([r[0] * 1.12, r[1] * 1.12, r[2] * 1.12], at, '#38542a')), geometry(p)))
 }
 /** Yucca: bare stems, each with a ball of swords. */
 function yucca() {
@@ -260,6 +262,61 @@ function rose() {
   for (let i = 0; i < 6; i++) { const a = i * 2.4, d = 0.12 + rnd() * 0.24; flowers.push(solid(new THREE.OctahedronGeometry(0.06 + rnd() * 0.03, 0).scale(1, 0.7, 1).translate(Math.cos(a) * d, 0.68 + rnd() * 0.16, Math.sin(a) * d), ['#d42a3c', '#e8e0d4', '#e2607a'][i % 3])) }
   return joined([...flowers, geometry(p)])
 }
+/** A sago palm: a short shaggy trunk and a wide ring of stiff fronds. */
+function cycad() {
+  const p = part(), rnd = seeded(81), a = new THREE.Color('#8fae5c'), b = new THREE.Color('#47662f'), c = new THREE.Color(), wood: THREE.BufferGeometry[] = []
+  for (let i = 0; i < 4; i++) wood.push(solid(new THREE.CylinderGeometry(0.27, 0.35, 0.32, 9, 1, true).rotateY(i * 0.4).translate(0, 0.16 + i * 0.29, 0), i % 2 ? '#6b5846' : '#5c4a3a'))
+  for (let i = 0; i < 34; i++) {
+    const turn = i * 2.39996 + rnd() * 0.3, age = i / 34, len = 1.55 + rnd() * 0.35, cs = Math.cos(turn), sn = Math.sin(turn), S = 4
+    let r = 0.06, y = 1.2, angle = 1.15 - age * 1.25
+    c.copy(a).lerp(b, age * 0.7 + rnd() * 0.3)
+    const line = [[r, y]]; for (let k = 0; k < S; k++) { r += (Math.cos(angle) * len) / S; y += (Math.sin(angle) * len) / S; angle -= 0.16 + k * 0.13; line.push([r, y]) }
+    for (let k = 0; k < S; k++) for (const s of [-1, 1]) {
+      const [r0, y0] = line[k], [r1, y1] = line[k + 1], w = 0.27, up = 0.09, u0 = FROND[0] + ((FROND[2] - FROND[0]) * k) / S, u1 = FROND[0] + ((FROND[2] - FROND[0]) * (k + 1)) / S, vm = (FROND[1] + FROND[3]) / 2, ve = s > 0 ? FROND[3] : FROND[1]
+      const pts = [[r0, y0, 0, u0, vm], [r1, y1, 0, u1, vm], [r1, y1 + up, w * s, u1, ve], [r0, y0 + up, w * s, u0, ve]]
+      for (const j of [0, 1, 2, 0, 2, 3]) { const [x, h, z, u, v] = pts[j]; p.pos.push(x * cs - z * sn, h, x * sn + z * cs); p.nor.push(cs * 0.4 - sn * s * 0.3, 0.85, sn * 0.4 + cs * s * 0.3); p.uv.push(u, v); p.col.push(c.r, c.g, c.b) }
+    }
+  }
+  return joined([...wood, geometry(p)])
+}
+/** A fan palm as high as a house: a slim trunk, dry leaves hanging below the crown, and round leaves like fans. */
+function fanPalm() {
+  const p = part(), rnd = seeded(82), wood: THREE.BufferGeometry[] = [], a = new THREE.Color('#8aa85a'), b = new THREE.Color('#4d6c36'), dry = new THREE.Color('#a8946a'), c = new THREE.Color()
+  for (let i = 0; i < 11; i++) wood.push(solid(new THREE.CylinderGeometry(0.235 - i * 0.007, 0.225 - i * 0.007 + (i ? 0 : 0.1), 1.02, 9, 1, true).rotateY(i * 0.3).translate(0, 0.5 + i * 1.02, 0), i % 2 ? '#75655a' : '#806f62'))
+  for (let i = 0; i < 40; i++) {
+    const old = i > 30, turn = i * 2.39996 + rnd() * 0.4, tilt = old ? -1.05 - rnd() * 0.35 : 1.2 - (i / 30) * 1.75, stalk = old ? 0.5 : 0.85 + rnd() * 0.25, size = old ? 0.75 : 0.95 + rnd() * 0.2, cs = Math.cos(turn), sn = Math.sin(turn), y = 11.3 - (old ? 0.25 : 0)
+    c.copy(old ? dry : a); if (!old) c.lerp(b, (i / 30) * 0.8 + rnd() * 0.2)
+    const hub = [Math.cos(tilt) * stalk, Math.sin(tilt) * stalk], way = tilt - (old ? 0.1 : 0.45), put = (r: number, h: number, side: number) => { p.pos.push(r * cs - side * sn, y + h, r * sn + side * cs); p.nor.push(cs * 0.4, 0.85, sn * 0.4); p.uv.push(...BARK); p.col.push(c.r, c.g, c.b) }
+    for (const s of [-0.025, 0.025]) { put(0.05, 0, s); put(hub[0], hub[1], s); put(0.05, 0, -s) }
+    const N = 13, tip = (k: number, l: number) => { const q = -1.25 + (2.5 * k) / N; return [hub[0] + Math.cos(way) * Math.cos(q) * l, hub[1] + Math.sin(way) * Math.cos(q) * l - Math.abs(Math.sin(q)) * l * 0.14 - (l > size * 0.8 ? 0.12 : 0), Math.sin(q) * l] as const }
+    for (let k = 0; k < N; k++) { const m = tip(k, size * 0.62), n = tip(k + 1, size * 0.62), e = tip(k + 0.5, size * 1.12); put(hub[0], hub[1], 0); put(...m); put(...n); put(...m); put(...e); put(...n) }
+  }
+  return joined([...wood, geometry(p)])
+}
+/** A small ficus clipped like an egg. */
+function egg() {
+  const p = part(), rnd = seeded(83), at: [number, number, number] = [0, 1.95, 0], r: [number, number, number] = [1.05, 1.62, 1.05]
+  crown(p, 105, at, r, 0.4, '#a3bf66', '#3f5f2c', rnd)
+  return joined([trunk(0.08, 0.1, 0.9, '#7d6d58', 7), heart([1.06, 1.68, 1.06], at, '#35502a'), geometry(p)])
+}
+/** Plants for flower beds. leaves: how many, tall and wide; blossoms on top in these colours. */
+function flowers(seed: number, leaves: number, tall: number, wide: number, low: string, high: string, blossoms: string[] = [], n = 0) {
+  const p = part(), rnd = seeded(seed), a = new THREE.Color(low), b = new THREE.Color(high), c = new THREE.Color(), up: [number, number, number] = [0, 1, 0]
+  const put = (v: number[], q: THREE.Color, nor = up) => { p.pos.push(...v); p.nor.push(...nor); p.uv.push(...BARK); p.col.push(q.r, q.g, q.b) }
+  for (let i = 0; i < leaves; i++) {
+    const t = i * 2.4 + rnd() * 0.5, layer = (i % 3) / 2, d = (0.15 + rnd() * 0.45) * wide * (1 - layer * 0.5), x = Math.cos(t * 1.9) * d, z = Math.sin(t * 1.9) * d, l = wide * (0.62 - layer * 0.2), y = tall * (0.3 + layer * 0.5), w = l * (leaves > 30 ? 0.13 : 0.22), cs = Math.cos(t), sn = Math.sin(t), nor: [number, number, number] = [cs * 0.45, 0.85, sn * 0.45]
+    const root = [x, y * 0.72, z], tip = [x + cs * l, y + tall * 0.12, z + sn * l], m = (s: number) => [x + cs * l * 0.45 - sn * w * s, y + tall * (leaves > 30 ? 0.05 : 0.14), z + sn * l * 0.45 + cs * w * s]
+    c.copy(a).lerp(b, layer * 0.75 + rnd() * 0.25)
+    for (const v of [root, m(-1), tip, root, tip, m(1)]) put(v, c, nor)
+  }
+  for (let i = 0; i < n; i++) {
+    const t = i * 2.4, d = Math.sqrt((i + 0.5) / n) * wide * 0.95, x = Math.cos(t) * d, z = Math.sin(t) * d, y = tall * (0.98 - (d / wide) * 0.28) + rnd() * 0.04, q = 0.055 + rnd() * 0.022, turn = rnd() * 3
+    c.set(blossoms[Math.floor(rnd() * blossoms.length)])
+    const at = (k: number) => [x + Math.cos(turn + k * 1.571) * q, y, z + Math.sin(turn + k * 1.571) * q], top = [x, y + 0.03, z]
+    for (let k = 0; k < 4; k++) for (const v of [at(k), top, at(k + 1)]) put(v, c)
+  }
+  return geometry(p)
+}
 /** The tall dark trees beside the theatre, with drooping branches. */
 function drooping() {
   const p = part(), rnd = seeded(74), bark = '#7b6c60', blobs: Blob[] = [[[0, 15.4, 0], [1.3, 2.1, 1.3], 34], [[0.5, 12.8, 0.3], [2, 2.2, 2], 48], [[-0.6, 10.4, -0.4], [2.5, 2.2, 2.4], 56], [[0.7, 8.2, 0.6], [2.6, 2, 2.6], 54], [[-0.7, 6.2, 0.5], [2.2, 1.5, 2.1], 34]]
@@ -270,11 +327,11 @@ function drooping() {
 }
 
 /** Small plants are only drawn within this many metres. */
-const REACH: Record<number, number> = { 5: 230, 6: 130, 8: 260, 14: 75, 15: 95 }
+const REACH: Record<number, number> = { 5: 230, 6: 130, 8: 260, 14: 75, 15: 95, 16: 260, 19: 105, 20: 95, 21: 95, 22: 95 }
 
 /** Streets keep one kind of tree, like in the real city. Returned per block, so unseen ones cost nothing. */
 export function buildTrees(city: City): THREE.InstancedMesh[] {
-  const kinds = [orange(), palm(), plane(), cypress(), bush(), reeds(), scrub(), ball(), wild(), ficus(), clipped(), yucca(), drooping(), plane('#eff0b4', '#93aa5e', '#6d8445'), straps(), rose()], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
+  const kinds = [orange(), palm(), plane(), cypress(), bush(), reeds(), scrub(), ball(), wild(), ficus(), clipped(), yucca(), drooping(), plane('#eff0b4', '#93aa5e', '#6d8445'), straps(), rose(), cycad(), fanPalm(), egg(), flowers(84, 42, 0.52, 0.42, '#5b1f2c', '#b8304c'), flowers(85, 12, 0.3, 0.4, '#3f6a2f', '#7ba04c', ['#f4f1ea', '#f4f1ea', '#e88fb0', '#d9457d'], 13), flowers(86, 12, 0.3, 0.4, '#3b6530', '#769b48', ['#f6f3ee', '#f6f3ee', '#cf2038', '#c02a74', '#6a3a9a'], 13), flowers(87, 20, 0.34, 0.42, '#6d8f33', '#c3d65c', ['#ecd84a'], 5)], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
   const mat = new THREE.MeshLambertMaterial({ map: foliage(), vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.38, alphaToCoverage: true }), rnd = seeded(7)
   // Leaves are lit the same from both sides, and move in the wind: tall trees bend a little, every twig trembles on its own.
   mat.onBeforeCompile = s => {
@@ -320,7 +377,7 @@ export function buildTrees(city: City): THREE.InstancedMesh[] {
   return [...cells.values()].map(list => {
     const mesh = new THREE.InstancedMesh(kinds[list[0].kind], mat, list.length)
     list.forEach((t, i) => { mesh.setMatrixAt(i, t.m); mesh.setColorAt(i, t.c) })
-    mesh.castShadow = list[0].kind !== 6 && list[0].kind !== 14
+    mesh.castShadow = list[0].kind !== 6 && list[0].kind !== 14 && list[0].kind < 19
     mesh.receiveShadow = true
     mesh.computeBoundingSphere()
     if (REACH[list[0].kind]) mesh.userData.reach = REACH[list[0].kind]

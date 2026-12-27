@@ -24,6 +24,8 @@ const ROWS: { from: P2; to: P2; n: number; wide: number; deep: number; cloth: st
   { from: [-57.4, -365.6], to: [-57.3, -365.63], n: 1, wide: 4.8, deep: 3.8, cloth: '#ece8dd', stripe: '#6f7472' },
   { from: [-189.6, -327.4], to: [-189.6, -332.7], n: 2, wide: 5.1, deep: 5.4, cloth: '#d6c5a2', stripe: '#a98f66' },
   { from: [-179.4, -326.8], to: [-179.4, -332.1], n: 2, wide: 5.1, deep: 5.4, cloth: '#d6c5a2', stripe: '#a98f66' },
+  // Glorieta de España, between the town hall and the first long pool
+  { from: [-188, 59.5], to: [-168.6, 61.15], n: 4, wide: 5.3, deep: 4.1, cloth: '#5a4138', stripe: '#46322b' },
   { from: [-227.2, -335.7], to: [-222.3, -334.7], n: 2, wide: 4.8, deep: 3.3, cloth: '#efe9da', stripe: '#9a4b43' },
 ]
 const CROSS: P2 = [-18.9, -80.2], FOUNTAIN: P2 = [-13.6, 17]
@@ -107,7 +109,7 @@ export class Squares {
     this.group.add(stone, roof, this.jets)
   }
   draw(eye: THREE.Vector3, you: { x: number; y: number; z: number }, time: number) {
-    this.group.visible = Math.hypot(eye.x + 40, eye.z + 25) < 420 || Math.hypot(eye.x + 130, eye.z + 350) < 300
+    this.group.visible = Math.hypot(eye.x + 40, eye.z + 25) < 420 || Math.hypot(eye.x + 130, eye.z + 350) < 300 || Math.hypot(eye.x + 178, eye.z - 60) < 300
     this.you.value.set(you.x, you.y + 1.3, you.z)
     this.jets.scale.set(1, 1 + Math.sin(time * 5) * 0.03, 1); this.jets.rotation.y = time * 0.7
   }

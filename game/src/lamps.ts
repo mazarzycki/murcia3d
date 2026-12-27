@@ -4,6 +4,7 @@ import type { Collision } from './collision'
 import { DRY } from './condomina'
 import { gardenLamps, inGarden } from './floridablanca'
 import { noLamps } from './gardens'
+import { GLORIETA_LAMPS, onGlorieta } from './glorieta'
 import type { Navigation } from './navigation'
 import { Copies, join, tinted } from './shapes'
 import { noPosts } from './squares'
@@ -47,7 +48,7 @@ export class Lights {
     const add = (x: number, z: number, turn: number, reach: number) => {
       const cx = Math.floor(x / 18), cz = Math.floor(z / 18)
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (grid.get(`${cx + a},${cz + b}`)?.some(q => Math.hypot(q[0] - x, q[1] - z) < 17)) return
-      if (!world.isFree(x, z, 0.3) || world.onBridge(x, z) || (!city.sample && (noPosts(x, z) || noLamps(x, z) || inGarden(x, z)))) return
+      if (!world.isFree(x, z, 0.3) || world.onBridge(x, z) || (!city.sample && (noPosts(x, z) || noLamps(x, z) || inGarden(x, z) || onGlorieta(x, z)))) return
       const key = `${cx},${cz}`, l = grid.get(key)
       if (l) l.push([x, z])
       else grid.set(key, [[x, z]])
@@ -72,7 +73,7 @@ export class Lights {
         next -= len
       }
     }
-    if (!city.sample) for (const [x, z] of gardenLamps(city)) if (world.isFree(x, z, 0.2)) spots.push([x, z, 0, 0])
+    if (!city.sample) for (const [x, z] of [...gardenLamps(city), ...GLORIETA_LAMPS]) if (world.isFree(x, z, 0.2)) spots.push([x, z, 0, 0])
     const iron = '#23312d'
     const post = join([tinted(new THREE.CylinderGeometry(0.045, 0.07, 4.2, 7).translate(0, 2.1, 0), iron), tinted(new THREE.CylinderGeometry(0.13, 0.17, 0.6, 8).translate(0, 0.3, 0), iron),
       tinted(new THREE.CylinderGeometry(0.03, 0.2, 0.2, 6).translate(0, 4.92, 0), iron), tinted(new THREE.CylinderGeometry(0.05, 0.12, 0.12, 6).translate(0, 4.24, 0), iron)])

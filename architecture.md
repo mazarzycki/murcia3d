@@ -109,6 +109,11 @@ murcia-open-world/
     │   ├── floridablanca.ts      Jardín de Floridablanca: railings, gates, monuments, fountain, plants
     │   ├── carmen.ts             Church of El Carmen
     │   ├── casino.ts             Front of the Real Casino on Calle Trapería
+    │   ├── consistorial.ts       Town hall and the river wing of the bishop's palace
+    │   ├── glorieta.ts           Glorieta de España: beds, pools, fountain, monument, plants
+    │   ├── river.ts              Water of the Segura, the sardine, the old mills, reeds
+    │   ├── quay.ts               Landing stage in the river: stairs, floors to stand on, boats
+    │   ├── jets.ts               Streams of water and the surface of small pools
     │   ├── gardens.ts            Flower beds, pergola, kiosks, monuments and lamps there
     │   ├── loading.ts            The Play button fills up while the game loads
     │   ├── pace.ts               Lighter graphics by themselves on slow phones
@@ -293,6 +298,11 @@ This is not legal advice.
 - `floridablanca.ts`: the garden. `plantGarden` runs before the collisions and takes the place of the mapped trees there. `RING` is the line of the railings, `GATES` the openings in it; the railings are one see-through picture, so they cost two triangles for each panel. `gardenLamps` and `gardenSeats` find places for lamps and benches: beside the walks, never on them, benches turned to the walk. Plants keep away from every footpath in the map. `ficusFoot` in `trees.ts` gives the line around the roots of a big ficus, from the same numbers that draw them.
 - `carmen.ts`: the church beside it, one more entry in `HOUSES`.
 - `casino.ts`: the front of the Real Casino, also in `HOUSES`. The building is deep, so `build_city.py` puts its place (`CASINO`) at the front, and `DOORS` in `interiors.ts` says from where to look for the door.
+- `consistorial.ts`: the town hall and the wing of the bishop's palace that ends in a porch, called by `HOUSES` in `oldtown.ts`.
+- `glorieta.ts`: the square in front of it. `plantGlorieta` runs before the collisions; `onGlorieta` keeps generic lamps, benches and plants away, `GLORIETA_LAMPS` and `GLORIETA_SEATS` say where its own stand. The ground is `ground()` in `mapbuilder/glorieta.py`; both files list the same beds. The awnings of the terrace are one more row in `squares.ts`.
+- `river.ts`: `riverWater` is the material of the whole river. `River` holds the sardine (a skin over the outline `LINE`, with scales laid on it) and the `Quay`. `Collision.addIsland` keeps swimmers out of them without letting anyone climb out there. The old mills are one more entry in `HOUSES` (`RIVERSIDE`).
+- `quay.ts`: the stairs, the landing stage and the boats. `FLOORS` lists every flat place you can stand on below the street; `Quay.floor(p)` gives the height under someone, `Quay.climb(p)` where a swimmer can pull himself up, and `settle` moves someone up or down for one step (stand, fall, land, splash). Below the street the player keeps to walls of level `QUAY` while there is a floor, and of level `RIVER` in the water. The camera uses the same floors, so it looks over the stairs and the boats.
+- `jets.ts`: streams of water as ribbons along the path of the drops, and the surface of basins.
 - The paving of these squares comes with the map: `old_town.py`, `santo_domingo.py` and `floridablanca.py` cut it into shapes that do not overlap, `m` names the stone (`STONES` in `chunk.ts`), `t` says how its pattern lies. Streets with `m` have no kerbs.
 - `cathedral.ts`: the outside of the Cathedral. x runs from the main front to the east end, z to the south, in metres from the middle of the front.
   - Two meshes: `body` (about 60,000 triangles) is always there, `detail` (180,000: statues, balusters, leaves, window bars) only when you are closer than about 250 m.
