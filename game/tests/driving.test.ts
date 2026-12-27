@@ -47,6 +47,8 @@ import { addBullring, closeRing, ringCeiling, ringGate, ringMiddle } from '../sr
 import { addRingside } from '../src/ringside'
 import { addRampart, Rampart } from '../src/rampart'
 import { MARKET_GATE, PILLARS, PLANO } from '../src/veronicas'
+import { FLORES } from '../src/flores'
+import { FLORES_FOUNTAIN, FLORES_LAMPS, floresTables, FlowerSquare, onFlores, plantFlores } from '../src/flowersquare'
 import { follow } from '../src/follow'
 import { advance, Daylight } from '../src/daylight'
 import { missing, translate } from '../src/i18n'
@@ -1374,4 +1376,22 @@ test('the market of Verónicas, the Almudí and the old city wall: real houses, 
   const covered = (x: number, z: number) => c.surfaces.some(s => s.r.reduce((n, q) => { let inside = false; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if (q[i + 1] > z !== q[j + 1] > z && x < ((q[j] - q[i]) * (z - q[i + 1])) / (q[j + 1] - q[i + 1]) + q[i]) inside = !inside; return n !== inside }, false))
   for (const [x, z] of [[-465, 6], [-475, -2], [-456, 13], [-450, 10]]) expect([x, z, covered(x, z)]).toEqual([x, z, false])
   for (const [x, z] of [[-470, 13.5], [-448, 22], [-444, 5], [-462, -2.5], [-440, 46], [-452, 36]]) expect([x, z, covered(x, z)]).toEqual([x, z, true])
+}, 60000)
+
+test('Plaza de las Flores: real houses, a fountain and stalls you walk around, free paths, and a closed plot', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  if (c.sample) return
+  expect(addOldTown(c)).toBe(true)
+  const first = HOUSES.indexOf(FLORES[0]), before = c.street.fountains.length
+  FLORES.forEach((o, i) => { const mine = c.buildings.filter(b => b.own === first + i); expect([o.name, mine.length > 0, mine.filter(b => b.f !== undefined).length]).toEqual([o.name, true, 1]) })
+  plantFlores(c); expect(c.street.fountains.length).toBe(before - 1) // the plain one made room for the real one
+  const w = new Collision(c); new FlowerSquare(w)
+  const free = (line: number[][], r = 0.35) => { for (let i = 0; i + 1 < line.length; i++) for (let k = 0; k <= 40; k++) { const x = line[i][0] + ((line[i + 1][0] - line[i][0]) * k) / 40, z = line[i][1] + ((line[i + 1][1] - line[i][1]) * k) / 40; expect([x, z, w.isFree(x, z, r)]).toEqual([x, z, true]) } }
+  free([[-396.6, -97.1], [-390.3, -77.2]]); free([[-415.4, -67.6], [-421, -78.3], [-429, -96.3], [-426.4, -104.4]]); free([[-393.3, -70.6], [-412.6, -62.5]], 0.25); free([[-404.6, -108.9], [-415.4, -107.2]]) // around the square
+  free([[-407.3, -91.3], [-408.6, -94.6], [-411.8, -95.9], [-415.1, -94.6]].slice(0, 3)) // past the fountain
+  // You cannot walk into the water, through the stalls or into the empty plot.
+  const walk = (a: number[], b: number[]) => { const p = { x: a[0], z: a[1] }, d = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let i = 0; i < d / 0.05 + 40; i++) { const l = Math.hypot(b[0] - p.x, b[1] - p.z) || 1; p.x += ((b[0] - p.x) / l) * 0.05; p.z += ((b[1] - p.z) / l) * 0.05; w.push(p, 0.35) } return Math.hypot(p.x - b[0], p.z - b[1]) }
+  expect(walk([-405, -96], [...FLORES_FOUNTAIN])).toBeGreaterThan(3); expect(walk([-406, -75], [-408.5, -69.4])).toBeGreaterThan(1); expect(walk([-414, -71], [-424, -70])).toBeGreaterThan(4); expect(walk([-419, -62.8], [-423, -70])).toBeGreaterThan(3)
+  for (const t of floresTables()) expect([t.x, t.z, w.isFree(t.x, t.z, 0.45), onFlores(t.x, t.z)]).toEqual([t.x, t.z, true, true])
+  for (const [x, z] of FLORES_LAMPS) expect([x, z, w.isFree(x, z, 0.2)]).toEqual([x, z, true])
 }, 60000)

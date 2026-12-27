@@ -346,7 +346,7 @@ export function buildTrees(city: City): THREE.InstancedMesh[] {
       #endif`).replace('#include <project_vertex>', `#include <project_vertex>
       if (uv.x > 0.55 && uv.y > 0.53) { // an orange
         #ifdef USE_INSTANCING
-        mvPosition.xy += (uv - 0.75) * 0.51 * length(instanceMatrix[0].xyz);
+        mvPosition.xy += (uv - 0.75) * 0.51 * min(0.9, length(instanceMatrix[0].xyz)); // old trees are bigger, their oranges are not
         #endif
         gl_Position = projectionMatrix * mvPosition;
       }`)

@@ -76,6 +76,7 @@ python mapbuilder/build_city.py build
 | Bullring | `game/src/bullring.ts` |
 | Fence, car park entrance and trees around them | `game/src/ringside.ts`, paving in `mapbuilder/condomina.py` |
 | Market of Verónicas, Almudí, church and houses beside them | `game/src/veronicas.ts`, reliefs in `game/src/carvings.ts`, paving in `mapbuilder/plano.py` |
+| Plaza de las Flores and the church of San Pedro | houses in `game/src/flores.ts`, church in `game/src/sanpedro.ts`, fountain, terraces and stalls in `game/src/flowersquare.ts`, paving in `mapbuilder/flores.py` |
 | Old city wall in its pit | `game/src/rampart.ts` |
 | Church of El Carmen and the museum beside it | `game/src/carmen.ts` |
 | Flower beds, pergola, kiosks, monuments and lamps on those two squares | `game/src/gardens.ts`, paving in `mapbuilder/santo_domingo.py` |
