@@ -210,7 +210,7 @@ const PLANS: Plan[] = [
 const DOORS: Record<string, { place: string; at?: [number, number]; to?: [number, number]; out?: number }> = {
   Cathedral: { place: 'Catedral de Murcia', at: inFront(26), to: inFront(-20), out: 5 },
   'Mercado de Verónicas': { place: 'Mercado de Verónicas' },
-  'Real Casino': { place: 'Real Casino de Murcia' },
+  'Real Casino': { place: 'Real Casino de Murcia', at: [-59.2, -178], to: [-50, -180.3] },
   Home: { place: 'Catedral de Murcia', at: [-143.5, -14.8], to: [-155, -17] },
 }
 

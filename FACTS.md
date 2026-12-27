@@ -78,6 +78,12 @@ Jardín de Floridablanca and the church of El Carmen (`mapbuilder/floridablanca.
 - Guessed: long sides, back and dome of the church, the middle of the pond, most of the shrubs and flowers.
 - The houses around the garden are ordinary houses of the game with their real outline and height. No photo is in the game.
 
+Real Casino (`game/src/casino.ts`), checked on 27 December 2026.
+
+- Main front and entrance on Calle Trapería, by Pedro Cerdán, 1902: [spain.info](https://www.spain.info/es/actividades/visita-real-casino-murcia/), [Guías Viajar](https://guias-viajar.com/turismo-espana/visitar-murcia/casino-murcia-horarios/), [Murcia Today](https://murciatoday.com/real-casino-de-murcia_7848-a.html?region=8) (number 18). Steps between the two big windows ("peceras") lead inside.
+- Width of the front, about 18.5 m: land registry (Catastro). Heights and details: measured on photos on Wikimedia Commons, among others by Murcianboy, so they can be wrong by a few decimetres.
+- Simplified: all carvings, the two women beside the middle window, the lions below the balcony and the bust over the door. The side on Calle Arquitecto Cerdán Martínez and the back are plain. No photo is in the game.
+
 Around Nueva Condomina (`game/src/condomina.ts`, `game/src/dryland.ts`): outlines of the halls come from the land registry, car parks and streets from OpenStreetMap. Seen on the official aerial photograph (PNOA, [IGN](https://pnoa.ign.es/), CC BY 4.0 scne.es) and drawn by hand: the long white roof like a boat with its two openings and solar panels, the shorter roof across its northern end, the pointed roof in the west, the dark hall in the north-west, the mast with a ring in the south-east, the ravines, the planted slopes, the palm trees of the boulevard, the trees between the parked cars, the round garden and the diamond paving in front of the stadium. Described from facade photos of the land registry (2014): the long ribbed front in the south with the name, and the large shops with coloured gates. No photo is used in the game. Not confirmed: heights of the roofs and the mast (estimated from shadows), and the fronts in the north, east and west, which only follow the style. The signs say what a shop sells, not its real name. The ravines are deeper in reality; the land in the game is flat.
 
 Removed: "the red letters are three metres tall". The town hall announced three metres [before they were built](https://web.murcia.es/noticia/la-plaza-circular-se-convertira-en-uno-de-los-hitos-de-entrada-murcia), but no source confirms the real size.

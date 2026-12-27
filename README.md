@@ -67,6 +67,7 @@ python mapbuilder/build_city.py build
 | Real houses around the Cathedral | `HOUSES` in `game/src/oldtown.ts`, tools in `game/src/fronts.ts` and `game/src/parts.ts` |
 | Real houses on Plaza de Santo Domingo and Plaza de Julián Romea, Teatro Romea | `NORTH` in `game/src/domingo.ts` |
 | Jardín de Floridablanca: railings, monuments, fountain, trees | `game/src/floridablanca.ts`, paths and beds in `mapbuilder/floridablanca.py` |
+| Front of the Real Casino on Calle Trapería | `CENTRE` in `game/src/casino.ts`, its door in `DOORS` in `game/src/interiors.ts` |
 | Church of El Carmen and the museum beside it | `game/src/carmen.ts` |
 | Flower beds, pergola, kiosks, monuments and lamps on those two squares | `game/src/gardens.ts`, paving in `mapbuilder/santo_domingo.py` |
 | Paving, awnings and the cross on those squares | `mapbuilder/old_town.py`, `STONES` in `game/src/chunk.ts`, `game/src/squares.ts` |

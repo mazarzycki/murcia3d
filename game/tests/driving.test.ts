@@ -44,6 +44,7 @@ import { follow } from '../src/follow'
 import { advance, Daylight } from '../src/daylight'
 import { missing, translate } from '../src/i18n'
 import { cards, DISHES, spots, VIEW } from '../src/murcia'
+import { streetAt } from '../src/minimap'
 import { Police } from '../src/police'
 import { Signals } from '../src/signals'
 import { MISSIONS, Story } from '../src/story'
@@ -609,6 +610,20 @@ test('people keep to pavements and cross only where streets meet', () => {
   }
   expect(all).toBeGreaterThan(3000)
   expect(road / all).toBeLessThan(c.sample ? 0.08 : 0.05)
+}, 60000)
+test('the Real Casino opens on Calle Trapería, in the middle of its front', () => {
+  const { c, w, cars, net } = life()
+  if (c.sample) return
+  const g = new Proxy({}, { get: (_, k) => (String(k).endsWith('Gradient') ? () => ({ addColorStop() {} }) : () => {}), set: () => true })
+  ;(globalThis as { document?: unknown }).document ??= { createElement: () => ({ getContext: () => g }) }
+  const story = new Story(net, w, cars, new Wallet('test8')), door = new Interiors(null, c, w, net, story.home).rooms.find(q => q.id === 'Real Casino')!.door
+  const card = cards(c, net).find(q => q.id === 'Real Casino')!
+  for (const p of [door, card]) expect(streetAt(c, p.x, p.z)).toBe('Calle Trapería')
+  expect(Math.hypot(door.x + 55.65, door.z + 178.9)).toBeLessThan(1.6)
+  expect(Math.hypot(door.x - card.x, door.z - card.z)).toBeGreaterThan(5)
+  // Nothing stands between the street and the door.
+  const things = new Clutter(null, c, w, net, new Sidewalks(net, w), [], []), all = [...things.cells.values()].flat()
+  expect(all.filter(q => Math.hypot(q.x - door.x, q.z - door.z) < 2.2).map(q => q.kind)).toEqual([])
 }, 60000)
 test('every open building has a door on the street, room to walk and a way out', () => {
   // Pictures need a browser, so here the drawing is a stand-in.
