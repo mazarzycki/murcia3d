@@ -45,19 +45,19 @@ export function plantSquares(city: City) {
   for (const b of BEDS) for (let i = 0, n = b === FICUS ? 16 : 7; i < n; i++) { const k = Math.floor(r() * b.length), m = middle(b), t = b === FICUS ? 0.72 + r() * 0.16 : 0.45 + r() * 0.3, f = r(), p = b[k], q = b[(k + 1) % b.length]; own.push(m[0] + (p[0] + (q[0] - p[0]) * f - m[0]) * t, m[1] + (p[1] + (q[1] - p[1]) * f - m[1]) * t, 4, 0.7 + r() * 0.7, 1 + r() * 0.5, 0.42) }
   for (const s of city.surfaces) if (s.k === 'park') { const [x, z] = middle(Array.from({ length: s.r[0].length / 2 }, (_, i) => [s.r[0][i * 2], s.r[0][i * 2 + 1]])); if (x > -96 && x < -27 && z > -401.5 && z < -370) { s.k = 'pave'; s.m = 'soil' } }
 }
-const middle = (p: P2[]): P2 => [p.reduce((n, q) => n + q[0], 0) / p.length, p.reduce((n, q) => n + q[1], 0) / p.length]
+export const middle = (p: P2[]): P2 => [p.reduce((n, q) => n + q[0], 0) / p.length, p.reduce((n, q) => n + q[1], 0) / p.length]
 /** Generic lamp posts keep away from here. */
 export const noLamps = (x: number, z: number) => (x > -237 && x < -158 && z > -358 && z < -322) || [...KIOSKS, RIGHTS].some(([a, b]) => Math.hypot(a - x, b - z) < 5) || (x > -80 && x < -52 && z > -368 && z < -356)
 
-const cyl = (r1: number, r0: number, h: number, x: number, y: number, z: number, c: string, n = 10) => tinted(new THREE.CylinderGeometry(r1, r0, h, n).translate(x, y + h / 2, z), c)
+export const cyl = (r1: number, r0: number, h: number, x: number, y: number, z: number, c: string, n = 10) => tinted(new THREE.CylinderGeometry(r1, r0, h, n).translate(x, y + h / 2, z), c)
 /** A round bar between two points. */
-function bar(a: number[], b: number[], r: number, c: string, n = 6) {
+export function bar(a: number[], b: number[], r: number, c: string, n = 6) {
   const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), g = new THREE.CylinderGeometry(r, r, d.length(), n, 1, true)
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
   return tinted(g, c)
 }
 /** A person of stone or bronze, h high. square: with a block for a head, as some of the figures have. */
-function person(x: number, z: number, y: number, h: number, a: number, c: string, square = false, robe = false, arm = 0) {
+export function person(x: number, z: number, y: number, h: number, a: number, c: string, square = false, robe = false, arm = 0) {
   const s = h / 1.75, g: THREE.BufferGeometry[] = robe ? [cyl(0.2, 0.34, 1, 0, 0, 0, c, 9)] : [box(0.15, 0.86, 0.2, -0.1, 0.43, 0, c), box(0.15, 0.86, 0.2, 0.1, 0.43, 0.03, c)]
   g.push(tinted(new THREE.CylinderGeometry(0.25, 0.18, 0.62, square ? 4 : 9, 1).rotateY(square ? Math.PI / 4 : 0).scale(1, 1, 0.68).translate(0, 1.14, 0), c), cyl(0.06, 0.07, 0.1, 0, 1.43, 0, c, 6), square ? box(0.17, 0.25, 0.19, 0, 1.63, 0, c) : tinted(new THREE.SphereGeometry(0.115, 9, 7).scale(0.92, 1.15, 1).translate(0, 1.62, 0), c))
   for (const k of [-1, 1]) g.push(k === arm ? bar([k * 0.22, 1.38, 0], [k * 0.34, 2.05, 0], 0.05, c) : bar([k * 0.25, 1.38, 0], [k * 0.2, 0.86, 0.12], 0.055, c))

@@ -1,7 +1,7 @@
 import type { Batch } from './chunk'
 import { brick, plain, stone, tileRing, type Front, type Win } from './fronts'
 import { colour as tone, type P2 } from './granvia'
-import { at, bowl, flats, gable, IRON, pyramid, shopOf, shops, tiled, turned, type House } from './parts'
+import { at, bowl, figure, flats, gable, IRON, pyramid, shopOf, shops, tiled, turned, type House } from './parts'
 import { L } from './textures'
 
 /**
@@ -54,13 +54,6 @@ function chapel(g: Front) { // between the towers
   g.box(m - 1.6, m + 1.6, top + 3.3, top + 3.55, -0.5, 0.32, CARVED); g.ring(m, 2.5, top + 3.6, 0.85, 0.2, 0.25, CARVED, 0.6, g.body)
   g.box(m - 0.62, m + 0.62, top + 0.5, top + 2.2, 0.05, 0.08, '#5b4a3c', g.body); g.oval(m, top + 2.2, 0.62, 0.6, 0.08, '#5b4a3c', g.body, 16); g.ring(m, 1.24, top + 2.2, 0.6, 0.16, 0.2, CARVED, 0.12, g.body)
   figure(g, m, top + 0.55, 1.95, 0.16, '#d5c6aa')
-}
-/** A standing figure of stone: robe, chest, head and one raised arm. */
-function figure(g: Front, m: number, y: number, h: number, d: number, c: string, arm: 0 | 1 | -1 = 0) {
-  const w = h * 0.15
-  g.column(m, d, y, y + h * 0.5, w * 1.05, c, 0.85); g.column(m, d, y + h * 0.5, y + h * 0.8, w * 0.9, c, 1.12); g.column(m, d, y + h * 0.8, y + h * 0.85, w * 0.42, c); g.column(m, d, y + h * 0.84, y + h * 0.93, w * 0.42, c, 1.2); g.column(m, d, y + h * 0.93, y + h, w * 0.5, c, 0.45)
-  for (const k of [-1, 1]) if (k !== arm) g.box(m + k * w * 1.15 - w * 0.25, m + k * w * 1.15 + w * 0.25, y + h * 0.42, y + h * 0.78, d - w * 0.2, d + w * 0.45, c)
-  if (arm) { g.box(m + arm * w * 1.3 - w * 0.25, m + arm * w * 1.3 + w * 0.25, y + h * 0.7, y + h * 0.95, d - w * 0.2, d + w * 0.4, c); g.plate([[m + arm * w * 1.7, y + h * 0.98], [m + arm * w * 1.7, y + h * 1.06], [m - arm * w * 0.9, y + h * 1.24], [m - arm * w * 0.9, y + h * 1.12]], d - w * 0.6, '#a08a6c', g.body, w * 0.45) }
 }
 const WINE = plain('#7b4a52'), OCHRE = '#d3ab63', CLAY = plain('#c08a6c')
 function redHouse(g: Front) {

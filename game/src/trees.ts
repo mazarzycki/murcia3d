@@ -179,13 +179,18 @@ function limb(a: [number, number, number], b: [number, number, number], r0: numb
 }
 /** The old ficus of Plaza de Santo Domingo: roots like walls, limbs as thick as trees, and a crown higher than the houses. */
 function ficus() {
-  const p = part(), rnd = seeded(71), bark = '#8d7f6c', wood: THREE.BufferGeometry[] = [limb([0, 0, 0], [0.2, 5.2, 0], 1.75, 1.05, bark, 13)]
+  const p = part(), rnd = seeded(71), bark = '#a39684', wood: THREE.BufferGeometry[] = [limb([0, 0, 0], [0.2, 5.2, 0], 1.75, 1.05, bark, 13)]
   for (let i = 0; i < 11; i++) { const a = (i / 11) * 6.28 + rnd() * 0.3, d = 2.7 + rnd() * 1.6; wood.push(limb([Math.cos(a) * d, 0, Math.sin(a) * d], [Math.cos(a) * 0.75, 2 + rnd() * 1.4, Math.sin(a) * 0.75], 0.16, 0.62, bark, 6)) }
+  for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.5; wood.push(limb([Math.cos(a) * 1.15, 0, Math.sin(a) * 1.15], [Math.cos(a) * 1.05, 6.4, Math.sin(a) * 1.05], 0.72, 0.44, i % 2 ? bark : '#978a79', 8)) } // several trunks grown together
+  for (let i = 0; i < 12; i++) { // roots that crawl over the ground
+    let a = i * 0.5236 + rnd() * 0.35, d = 1.45, y = 0.62 + rnd() * 0.3, r = 0.3
+    for (let k = 0; k < 5; k++) { const b = a + (rnd() - 0.5) * 0.55, e = d + 0.42 + rnd() * 0.26, h = [0.34, 0.18, 0.1, 0.04, -0.05][k], q = r * 0.76, m = [Math.cos(a) * d, y, Math.sin(a) * d], n = [Math.cos(b) * e, h, Math.sin(b) * e], o = 0.12; wood.push(limb([m[0] - (n[0] - m[0]) * o, m[1] - (n[1] - m[1]) * o, m[2] - (n[2] - m[2]) * o], n as [number, number, number], r, q, k % 2 ? '#a0927f' : '#94866f', 6)); a = b; d = e; y = h; r = q }
+  }
   const ends: [number, number, number][] = [[4.6, 11, 1.5], [1.2, 13.5, -4.2], [-4.4, 12, -1.6], [-2.6, 11, 4], [2.2, 12.5, 4.2], [0, 15, 0]]
   for (const e of ends) wood.push(limb([e[0] * 0.08, 4.4, e[2] * 0.08], [e[0] * 0.55, 8, e[2] * 0.55], 0.62, 0.42, bark, 8), limb([e[0] * 0.55, 8, e[2] * 0.55], e, 0.42, 0.2, bark, 7))
   const blobs: Blob[] = [[[0, 16.8, 0], [6, 4.8, 6], 190], [[5.6, 12.4, 1.8], [5, 4.6, 5], 120], [[1.6, 13, -5.6], [5, 4.8, 5], 120], [[-5.4, 13, -2.2], [5, 4.8, 5], 120], [[-3.4, 11.8, 5], [4.8, 4.5, 4.8], 110], [[3, 14, 5], [4.8, 4.4, 4.8], 110], [[7.4, 8.6, -2.8], [3.2, 2.9, 3.2], 50], [[-7.6, 8.8, 1.4], [3.2, 2.9, 3.2], 50], [[-0.6, 8.4, 8], [3.2, 2.7, 3], 46], [[-3.4, 8.8, -7.4], [3.2, 2.8, 3], 46]]
-  for (const [at, r, n] of blobs) crown(p, n, at, r, 1.28, '#8fa266', '#33482a', rnd)
-  return joined([...wood, ...blobs.map(([at, r]) => heart([r[0] * 1.06, r[1] * 1.06, r[2] * 1.06], at, '#26381f')), geometry(p)])
+  for (const [at, r, n] of blobs) crown(p, Math.round(n * 0.74), at, r, 1.3, '#8fa266', '#33482a', rnd)
+  return joined([...wood, ...blobs.map(([at, r]) => heart([r[0] * 1.12, r[1] * 1.12, r[2] * 1.12], at, '#2a3d22')), geometry(p)])
 }
 /** Several trunks under one clipped crown with a flat top. */
 function clipped() {
@@ -210,6 +215,24 @@ function yucca() {
   }
   return joined([...wood, geometry(p)])
 }
+/** Low plants with long leaves that hang over, such as clivia and aspidistra. */
+function straps() {
+  const p = part(), rnd = seeded(75), low = new THREE.Color('#3f5f2c'), high = new THREE.Color('#8fb45a'), c = new THREE.Color()
+  for (let i = 0; i < 20; i++) {
+    const a = i * 2.4 + rnd() * 0.5, d = 0.08 + rnd() * 0.3, x = Math.cos(a * 1.7) * d, z = Math.sin(a * 1.7) * d, l = 0.42 + rnd() * 0.26, h = 0.34 + rnd() * 0.2, sx = -Math.sin(a) * 0.045, sz = Math.cos(a) * 0.045
+    c.copy(low).lerp(high, rnd())
+    const line = [[x, 0, z, 0.7], [x + Math.cos(a) * l * 0.45, h, z + Math.sin(a) * l * 0.45, 1], [x + Math.cos(a) * l, h * 0.55, z + Math.sin(a) * l, 0]], q = (k: number, s: number) => [line[k][0] + sx * s * line[k][3], line[k][1], line[k][2] + sz * s * line[k][3]]
+    for (const v of [q(0, -1), q(0, 1), q(1, 1), q(0, -1), q(1, 1), q(1, -1), q(1, -1), q(1, 1), q(2, 0)]) { p.pos.push(...v); p.nor.push(Math.cos(a) * 0.4, 0.9, Math.sin(a) * 0.4); p.uv.push(...BARK); p.col.push(c.r, c.g, c.b) }
+  }
+  return geometry(p)
+}
+/** A rose bush. */
+function rose() {
+  const p = part(), rnd = seeded(76), flowers: THREE.BufferGeometry[] = []
+  crown(p, 22, [0, 0.42, 0], [0.38, 0.36, 0.38], 0.22, '#9fbf63', '#3f5f2c', rnd)
+  for (let i = 0; i < 6; i++) { const a = i * 2.4, d = 0.12 + rnd() * 0.24; flowers.push(solid(new THREE.OctahedronGeometry(0.06 + rnd() * 0.03, 0).scale(1, 0.7, 1).translate(Math.cos(a) * d, 0.68 + rnd() * 0.16, Math.sin(a) * d), ['#d42a3c', '#e8e0d4', '#e2607a'][i % 3])) }
+  return joined([...flowers, geometry(p)])
+}
 /** The tall dark trees beside the theatre, with drooping branches. */
 function drooping() {
   const p = part(), rnd = seeded(74), bark = '#7b6c60', blobs: Blob[] = [[[0, 15.4, 0], [1.3, 2.1, 1.3], 34], [[0.5, 12.8, 0.3], [2, 2.2, 2], 48], [[-0.6, 10.4, -0.4], [2.5, 2.2, 2.4], 56], [[0.7, 8.2, 0.6], [2.6, 2, 2.6], 54], [[-0.7, 6.2, 0.5], [2.2, 1.5, 2.1], 34]]
@@ -220,11 +243,11 @@ function drooping() {
 }
 
 /** Small plants are only drawn within this many metres. */
-const REACH: Record<number, number> = { 5: 230, 6: 130, 8: 260 }
+const REACH: Record<number, number> = { 5: 230, 6: 130, 8: 260, 14: 75, 15: 95 }
 
 /** Streets keep one kind of tree, like in the real city. Returned per block, so unseen ones cost nothing. */
 export function buildTrees(city: City): THREE.InstancedMesh[] {
-  const kinds = [orange(), palm(), plane(), cypress(), bush(), reeds(), scrub(), ball(), wild(), ficus(), clipped(), yucca(), drooping(), plane('#eff0b4', '#93aa5e', '#6d8445')], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
+  const kinds = [orange(), palm(), plane(), cypress(), bush(), reeds(), scrub(), ball(), wild(), ficus(), clipped(), yucca(), drooping(), plane('#eff0b4', '#93aa5e', '#6d8445'), straps(), rose()], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
   const mat = new THREE.MeshLambertMaterial({ map: foliage(), vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.38, alphaToCoverage: true }), rnd = seeded(7)
   // Leaves are lit the same from both sides, and move in the wind: tall trees bend a little, every twig trembles on its own.
   mat.onBeforeCompile = s => {
@@ -270,7 +293,7 @@ export function buildTrees(city: City): THREE.InstancedMesh[] {
   return [...cells.values()].map(list => {
     const mesh = new THREE.InstancedMesh(kinds[list[0].kind], mat, list.length)
     list.forEach((t, i) => { mesh.setMatrixAt(i, t.m); mesh.setColorAt(i, t.c) })
-    mesh.castShadow = list[0].kind !== 6
+    mesh.castShadow = list[0].kind !== 6 && list[0].kind !== 14
     mesh.receiveShadow = true
     mesh.computeBoundingSphere()
     if (REACH[list[0].kind]) mesh.userData.reach = REACH[list[0].kind]

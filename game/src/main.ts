@@ -31,6 +31,7 @@ import { Ultra } from './ultra'
 import { addOldTown, houseShops } from './oldtown'
 import { assignShops, LIVELY } from './shopList'
 import { Squares, tables } from './squares'
+import { Florida, plantGarden } from './floridablanca'
 import { Gardens, plantSquares } from './gardens'
 import { loadHill } from './hill'
 import { loadHorizon } from './horizon'
@@ -94,7 +95,7 @@ async function start() {
   /** Height of the ground above the streets: only the rock of Monteagudo is not level. */
   const rise = (p: { x: number; z: number }) => rock?.at(p.x, p.z) ?? 0
   const hasGround = addStadium(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), isOld = addOldTown(city)
-  if (isOld) plantSquares(city)
+  if (isOld) { plantSquares(city); plantGarden(city) }
   const world = new Collision(city)
   if (hasPlaza) wallOff(city, world)
   if (rock) { rock.join(city, world); rock.plant(city) }
@@ -126,8 +127,8 @@ async function start() {
   const scenery = new Scenery(city, bays, reflections), motorway = new Motorway(city, seeded(5)), tram = new Tram(city, world)
   scene.add(motorway.group, tram.group)
   scene.add(sun, sun.target, scenery.group, furniture(city, roads, world, isChristmas(new Date())))
-  const solids = new Solids(city, world), squares = isOld ? new Squares(world) : null, gardens = isOld ? new Gardens(world) : null
-  if (squares && gardens) scene.add(squares.group, gardens.group)
+  const solids = new Solids(city, world), squares = isOld ? new Squares(world) : null, gardens = isOld ? new Gardens(world) : null, florida = isOld ? new Florida(world) : null
+  if (squares && gardens && florida) scene.add(squares.group, gardens.group, florida.group)
   for (const m of scenery.standOut) cut(world, m.geometry.getAttribute('position').array, m.geometry.index?.array ?? null)
   const lights = new Lights(scene, city, world, roads)
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700)
@@ -1713,6 +1714,7 @@ async function start() {
     plaza?.draw(eye, now / 1000, daylight.night)
     squares?.draw(eye, driving ?? player, now / 1000)
     gardens?.draw(eye)
+    florida?.draw(eye, now / 1000)
     if (!interiors.inside && !seat) { clutter.draw(eye, driving ?? player); dogs.draw(eye); riders.draw(eye) }
     wind.time.value = (now / 1000) % 3600
     grass.mesh.visible = !interiors.inside && !seat && grass.count > 0
