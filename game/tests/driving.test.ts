@@ -6,6 +6,8 @@ import { addOldTown, HOUSES, houseShops } from '../src/oldtown'
 import { Squares, tables } from '../src/squares'
 import { Gardens, plantSquares, noLamps } from '../src/gardens'
 import { Florida, gardenLamps, gardenSeats, inGarden, plantGarden } from '../src/floridablanca'
+import { BEDS, Glorieta, GLORIETA_LAMPS, GLORIETA_SEATS, plantGlorieta } from '../src/glorieta'
+import { plantBanks, River as Segura } from '../src/river'
 import { wallOff } from '../src/plaza'
 import { Hill, SUMMIT } from '../src/hill'
 import { cut, Solids } from '../src/solid'
@@ -1241,3 +1243,43 @@ test('Jardín de Floridablanca: every path is free, every gate is open, and nobo
   for (const [x, z] of [[-184, 275], [-168, 347], [-118.5, 326], [-60, 408], [-56.5, 448.5], [-135.5, 444], [-109.6, 370.6], [-90, 428], [-88, 388], [-150, 366], [-140, 410], [-157, 306], [-104, 436], [-75, 416]]) expect([x, z, all(x, z)]).toEqual([x, z, true])
   for (const [x, z] of [[-184, 275], [-168.5, 348], [-117.5, 325], [-59.5, 406.5], [-56, 450], [-140, 446]]) expect([x, z, closed(x, z)]).toEqual([x, z, false])
 }, 120000)
+test('Glorieta de España: the paths are free, benches and lamps stand beside the flower beds, and the town hall is as wide as in real life', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  if (!addOldTown(c)) return
+  const hall = c.buildings.find(b => b.f !== undefined && HOUSES[b.f].name === 'town hall')!.line![0]
+  expect(Math.abs(Math.hypot(hall[hall.length - 1][0] - hall[0][0], hall[hall.length - 1][1] - hall[0][1]) - 46.7)).toBeLessThan(0.4)
+  plantSquares(c); plantGarden(c); plantGlorieta(c); plantBanks(c)
+  expect(c.planted!.every(Number.isFinite)).toBe(true)
+  const w = new Collision(c); wallOff(c, w); new Squares(w)
+  for (const g of [new Glorieta(w), new Segura(w)]) g.group.traverse(o => { const m = o as Mesh; if (m.geometry) expect([...m.geometry.getAttribute('position').array].every(Number.isFinite)).toBe(true) })
+  const blocked: number[][] = []
+  let checked = 0
+  for (const { p: l } of c.roads) for (let i = 0; i + 3 < l.length; i += 2) {
+    const n = Math.ceil(Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]) / 0.5)
+    for (let k = 0; k <= n; k++) { const x = l[i] + ((l[i + 2] - l[i]) * k) / n, z = l[i + 1] + ((l[i + 3] - l[i + 1]) * k) / n; if (x < -245 || x > -62 || z < 40 || z > 190 || w.overWater(x, z)) continue; checked++; for (const q of GLORIETA_LAMPS) if (Math.hypot(q[0] - x, q[1] - z) < 0.75) blocked.push([x, z]); if (!w.isFree(x, z, 0.4)) blocked.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10]) }
+  }
+  expect(blocked.map(q => q.join(' ')).join(' | ')).toBe(''); expect(checked).toBeGreaterThan(1500)
+  const bed = (x: number, z: number) => BEDS.some(b => inRing(b.flat(), x, z))
+  for (const [i, [x, z]] of GLORIETA_LAMPS.entries()) { expect([x, z, bed(x, z), w.isFree(x, z, 0.2)]).toEqual([x, z, false, true]); for (const o of GLORIETA_LAMPS.slice(i + 1)) expect(Math.hypot(o[0] - x, o[1] - z)).toBeGreaterThan(5) }
+  for (const [x, z, a] of GLORIETA_SEATS) { // in front of each bench there is room to walk, and no lamp stands in it
+    expect([x, z, w.isFree(x + Math.sin(a) * 1.1, z + Math.cos(a) * 1.1, 0.4)]).toEqual([x, z, true])
+    for (const [u, v] of GLORIETA_LAMPS) expect(Math.hypot(u - x, v - z)).toBeGreaterThan(1.4)
+  }
+  for (let i = 0; i < c.planted!.length; i += 6) { const [x, z, kind] = c.planted!.slice(i, i + 3); if (kind > 18) expect([x, z, bed(x, z)]).toEqual([x, z, true]) }
+  // You can walk along the whole square, between the beds and the town hall and between the beds and the hedge.
+  for (const [a, b] of [[[-160, 58], [-121.5, 61.5]], [[-209, 71.5], [-128, 79]], [[-162.2, 60], [-163.6, 78]], [[-146.5, 61], [-148, 80]], [[-196, 58], [-197, 73]]]) { const n = 80; for (let k = 0; k <= n; k++) { const x = a[0] + ((b[0] - a[0]) * k) / n, z = a[1] + ((b[1] - a[1]) * k) / n; expect([x, z, w.isFree(x, z, 0.35)]).toEqual([x, z, true]) } }
+}, 60000)
+test('the sardine in the Segura: swimmers go around it, and nobody climbs out on it', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  if (c.sample) return
+  const w = new Collision(c); new Segura(w)
+  for (const [x, z] of [[-189, 136.1], [-173, 139.8], [-157.6, 121.7]]) for (let k = 0; k < 24; k++) {
+    const a = k * 0.2618, p = { x: x + Math.cos(a) * 9, z: z + Math.sin(a) * 9 }
+    if (!w.overWater(p.x, p.z)) continue
+    let near = 99
+    for (let i = 0; i < 400; i++) { p.x -= Math.cos(a) * 0.05; p.z -= Math.sin(a) * 0.05; w.push(p, 0.35, RIVER); near = Math.min(near, Math.hypot(p.x - x, p.z - z)); const up = w.climbSpot(p); if (up) expect(w.overWater(up.x, up.z)).toBe(false) }
+    expect(near).toBeGreaterThan(0.5)
+  }
+  // From the railing of the old mills nobody falls into the water.
+  for (let k = 1; k < 60; k++) { const x = -213 + (92 * k) / 60, z = 151.73 + ((x + 214.85) / 96.21) * 24.89; expect(w.clear({ x: x - 0.4, z: z + 1.6 }, { x: x + 0.4, z: z - 1.6 }, 0.5)).toBeLessThan(1) }
+}, 60000)

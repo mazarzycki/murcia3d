@@ -48,6 +48,8 @@ export class Collision {
   addRail(line: number[], h = 1) { this.addLine(line, h, STREET, false) }
   /** Something in the street that you have to walk around, as a line or a closed shape. */
   addThing(line: number[], closed = false) { this.addLine(line, 0.9, THINGS, closed) }
+  /** Something that lies in the river: swimmers go around it, and nobody climbs out there. */
+  addIsland(line: number[]) { this.addLine(line, 0, RIVER, true) }
   /** The foot of a hill: stops wheels, not feet. */
   addSlope(line: number[]) { this.addLine(line, 0, SLOPE, false) }
   /** At the border of the map? */

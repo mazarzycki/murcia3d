@@ -2,10 +2,12 @@ import type { Batch } from './chunk'
 import type { Building, City } from './city'
 import { SOUTH } from './carmen'
 import { CENTRE } from './casino'
+import { hammer, palaceWing, porchEnd, porchInside, porchSide, townhall, townhallSide } from './consistorial'
 import { NORTH } from './domingo'
+import { RIVERSIDE } from './river'
 import { brick, Front, plain, stone, tileRing, type Lit, type Shops, type Win } from './fronts'
 import { colour as tone, type P2 } from './granvia'
-import { at, BROWN, flats, GREEN, IRON, shopOf, shops, WHITE, WOOD, type House } from './parts'
+import { at, BROWN, flats, gable, GREEN, IRON, shopOf, shops, WHITE, WOOD, type House } from './parts'
 
 /**
  * The real houses around the Cathedral: Plaza del Cardenal Belluga, Plaza de la Cruz, Plaza Hernández Amores, Plaza and Calle de los Apóstoles.
@@ -79,29 +81,6 @@ function gaps(ms: number[], a: number, b: number, room: number): [number, number
   const p = [a + 0.95 - room, ...ms, b - 0.95 + room], out: [number, number][] = []
   for (let i = 0; i + 1 < p.length; i++) { const x = p[i] + room, y = p[i + 1] - room; if (y - x > 0.5) out.push([x, y]) }
   return out
-}
-
-// ---------------------------------------------------------------- Town hall
-
-const HALL = plain('#cf7d6c'), CREAM = '#ece0bd'
-function townhall(g: Front, n: number, porch: boolean) {
-  const E = g.long, H = 14.6, c = E / 2, list = at(n, 0.8, E - 0.8), mid = (m: number) => porch && Math.abs(m - c) < 5.4, B = '#1f3a40'
-  g.box(0, E, 0, 0.9, -0.02, 0.12, '#a9b0b3', g.body, 17)
-  g.storey(0, E, 0.9, 4.55, HALL, list.map(m => ({ m, w: 1.3, y: 1.1, h: 2.75, arch: 0.5, trim: CREAM, wide: 0.26, frame: B, grille: !mid(m), door: porch && Math.abs(m - c) < 0.9 ? '#2b1f1a' : undefined })))
-  g.box(0, E, 4.55, 5.05, -0.02, 0.32, CREAM)
-  g.storey(0, E, 5.05, 9.85, HALL, list.map(m => ({ m, w: 1.35, y: 5.2, h: 3, trim: CREAM, wide: 0.24, frame: B, hood: 'flat', rail: 0.5, long: 2.2, bars: '#1f3436', slab: CREAM })))
-  g.box(0, E, 9.85, 10.15, -0.02, 0.16, CREAM)
-  g.storey(0, E, 10.15, 13.2, HALL, list.map(m => ({ m, w: 1.2, y: 10.35, h: 1.95, trim: CREAM, wide: 0.2, frame: B, rail: 0.05, bars: '#1f3436' })))
-  g.box(0, E, 13.2, 13.55, -0.02, 0.1, CREAM); g.cornice(0, E, 14.1, 0.75, CREAM, 0.6); g.panel(0, E, 13.55, 14.1, 0.02, HALL.c)
-  g.parapet(0, E, H, 1.25, CREAM, 'columns', 4.4)
-  if (porch) { // four columns two floors high and a gable with the clock
-    for (const q of [c - 5.1, c - 2.2, c + 2.2, c + 5.1]) { g.box(q - 0.62, q + 0.62, 0, 4.55, 0, 0.95, CREAM); g.box(q - 0.5, q + 0.5, 5.05, 5.4, 0, 1, CREAM); g.column(q, 0.55, 5.4, 12.2, 0.4, CREAM); g.column(q, 0.55, 12.2, 12.8, 0.36, CREAM, 1.45); g.box(q - 0.52, q + 0.52, 12.8, 13.05, 0, 1.05, CREAM) }
-    g.box(c - 5.9, c + 5.9, 4.55, 5.05, 0, 1.15, CREAM); g.rail(c - 5.8, c + 5.8, 5.05, 6.05, 1.1, { k: 0, c: '#1f3436' }, 0.1)
-    g.box(c - 5.9, c + 5.9, 13.05, 13.95, 0, 1.05, CREAM); g.panel(c - 5.6, c + 5.6, 13.25, 13.72, 1.065, HALL.c, 0, g.mid); g.box(c - 6.3, c + 6.3, 13.95, 14.3, 0, 1.5, CREAM)
-    g.plate([[c - 6.3, 14.3], [c + 6.3, 14.3], [c, 16.9]], 1.45, CREAM, g.body, 1.6); g.plate([[c - 4.9, 14.6], [c + 4.9, 14.6], [c, 16.45]], 1.47, HALL.c, g.mid)
-    g.oval(c, 15.35, 0.62, 0.62, 1.49, '#20242a', g.mid, 20); g.oval(c, 15.35, 0.53, 0.53, 1.5, '#f2efe6', g.mid, 20); g.panel(c - 0.02, c + 0.02, 15.35, 15.78, 1.51, '#20242a', 0, g.fine); g.panel(c - 0.02, c + 0.3, 15.33, 15.37, 1.51, '#20242a', 0, g.fine)
-    g.ring(c, 2.2, 10.4, 1.1, 0.55, 0.12, CREAM, 0.1, g.body)
-  }
 }
 
 // ---------------------------------------------------------------- Rafael Moneo's building
@@ -464,10 +443,14 @@ const evenly = (n: number, e: number, gate = -1): [number, 'w' | 'p' | 'd'][] =>
 
 export const HOUSES: House[] = [
   { name: 'wing of the palace', s: 237, at: [-60, 17], far: 12, h: h => (h < 9 ? 7.4 : h), side: '#b05a4c', bare: true, fronts: [[[[-53, 19], [-68, 11]], gateWing]] },
-  { name: 'Palacio Episcopal', s: 237, at: [-90, 40], far: 45, h: h => (h > 12 ? 18 : h), side: '#cfa08c', bare: true,
-    fronts: [[[[-68, 11], [-117, 5]], g => palace(g, sevenAxes, true)], [[[-117, 5], [-123, 54]], g => palace(g, evenly(9, g.long), false)], [[[-123, 54], [-74, 60]], g => palace(g, evenly(9, g.long, 4), false)], [[[-73, 53], [-68, 11]], palaceEast]],
-    roof: (t, c) => tileRing(t, [c(-68, 11), c(-117, 5), c(-123, 54), c(-73, 58)], 18, 0.75, 5.2, 1.9, '#b98a68') },
-  { name: 'town hall', s: 20, at: [-145, 30], far: 45, h: h => (h > 12 && h < 15 ? 14.6 : h > 9 && h < 12 ? 14.6 : h), side: '#d2a08c', bare: true, fronts: [[[[-156, 52], [-129, 54]], g => townhall(g, 9, true)], [[[-129, 54], [-125, 18]], g => townhall(g, 10, false)], [[[-125, 18], [-124, 13], [-125, 11], [-126, 10], [-127, 10], [-128, 9]], g => townhall(g, 3, false)], [[[-128, 9], [-132, 11], [-173, 23]], g => townhall(g, 12, false)]] },
+  { name: 'Palacio Episcopal', s: 237, at: [-90, 40], far: 62, h: (h, _, z) => (h > 12 || z > 60 ? 18 : h), side: '#cfa08c', bare: true, fit: true,
+    fronts: [[[[-68, 11], [-117, 5]], g => palace(g, sevenAxes, true)], [[[-117, 5], [-123, 54]], g => palace(g, evenly(9, g.long), false)], [[[-123, 54], [-74, 60]], g => palace(g, evenly(9, g.long, 4), false)], [[[-73, 53], [-68, 11]], palaceEast],
+      [[[-73.58, 59.81], [-77.75, 92.57]], palaceWing], [[[-77.75, 92.57], [-64.05, 94.09]], porchInside], [[[-64.31, 97.28], [-78.16, 95.75]], porchInside], [[[-78.3, 97], [-64.4, 98.6]], hammer], [[[-78.2, 95.7], [-78.3, 97]], porchEnd], [[[-64.4, 98.6], [-64.3, 97.3]], porchEnd]],
+    loose: (f, t) => { for (const p of [[[-77.75, 92.57], [-78.16, 95.75]], [[-64.31, 97.28], [-64.05, 94.09]]] as P2[][]) porchSide(f(p, 18)); t.quad([[-77.75, 5.9, 92.57], [-64.05, 5.9, 94.09], [-64.31, 5.9, 97.28], [-78.16, 5.9, 95.75]], [0, -1, 0], tone('#b99a7c'), 0, true) },
+    roof: (t, c) => { tileRing(t, [c(-68, 11), c(-117, 5), c(-123, 54), c(-73, 58)], 18, 0.75, 5.2, 1.9, '#b98a68'); gable(t, [[-74.2, 58.4], [-79.3, 98], [-63.3, 99.8], [-60, 62.4]], 18, 2.6, '#b98a68', 5) } },
+  { name: 'town hall', s: 20, at: [-145, 30], far: 45, h: h => (h > 9 && h < 15 ? 15.3 : h), side: '#dba592', bare: true, fit: true, fronts: [[[[-175, 50], [-156, 52], [-129, 54]], townhall], [[[-129, 54], [-125, 18]], g => townhallSide(g, 10)], [[[-125, 18], [-124, 13], [-125, 11], [-126, 10], [-127, 10], [-128, 9]], g => townhallSide(g, 3)], [[[-128, 9], [-132, 11], [-173, 23]], g => townhallSide(g, 12)]] },
+  { name: 'brown house beside the town hall', s: 93, at: [-181, 44], far: 9, h: h => (h > 15 ? 19.6 : h), side: '#a9745f', fit: true, fronts: [[[[-189.4, 48.7], [-175.2, 49.9]], brickFlats(() => 'bbbb', '#9d6350', 5, { trim: '#e8dabd', slab: '#e8dabd', frame: '#3b2a24', band: '#e8dabd' }, [shopOf(17, 9), shopOf(16, 2)], 11)]] },
+  { name: 'corner house on the square', s: 7, at: [-196, 40], far: 9, side: '#a9745f', fronts: [[[[-204.6, 33.1], [-204.7, 47.4]], brickFlats(() => 'wbbw', '#9d6350', 5, { trim: '#e8dabd', slab: '#e8dabd', frame: '#3b2a24', band: '#e8dabd' }, [shopOf(12, 4), shopOf(5, 6)])], [[[-204.7, 47.4], [-189.4, 48.7]], brickFlats(() => 'bwwb', '#9d6350', 5, { trim: '#e8dabd', slab: '#e8dabd', frame: '#3b2a24', band: '#e8dabd' }, [shopOf(18, 3), shopOf(11, 5)], 11)]] },
   { name: "Moneo's building", s: 50, at: [-152, 1], far: 26, h: h => (h > 18 ? 23.3 : h), side: '#dcc29a', bare: true,
     fronts: [[[[-135, 3], [-138, -12]], moneo], [[[-138, -12], [-146, -10], [-149, -9], [-154, -7]], moneoSide([{ m: 5, w: 1, y: 13, h: 1.2, frame: '#6e6a62' }, { m: 9.5, w: 1.4, y: 5, h: 1.4, frame: '#6e6a62' }, { m: 13, w: 1, y: 16.4, h: 1.2, frame: '#6e6a62' }])], [[[-148, 9], [-139, 6]], moneoSide([{ m: 3, w: 1.2, y: 5, h: 1.6, frame: '#6e6a62' }, { m: 7, w: 1.2, y: 12.6, h: 1.6, frame: '#6e6a62' }])], [[[-139, 4], [-135, 3]], moneoSide([])]] },
   { name: 'white glass bay', s: 44, at: [-133, -27], far: 16, h: h => (h > 10 && h < 15 ? 14.6 : h > 15 ? 17 : h), side: '#ebe2c6', fronts: [[[[-138, -18], [-123, -22]], glassTowerHouse], [[[-143, -34], [-141, -29], [-138, -18]], glassTowerSide]] },
@@ -503,7 +486,7 @@ export const HOUSES: House[] = [
   { name: 'seminary', s: 95, at: [-20, 50], far: 60, h: h => (h > 12 ? 15.2 : h), side: '#cf9a66', bare: true, fronts: [[[[-5, 37], [-53, 19]], seminary(30)], [[[9, 52], [-5, 37]], seminary(null)]], roof: (t, c) => { tileRing(t, [c(9, 52), c(-5, 37), c(-53, 19), c(-60, 66)], 15.2, 0.8, 4.6, 1.7, '#c4794f') } },
   { name: 'seminary, east part', s: 232, at: [8, 60], far: 22, h: h => (h > 12 ? 15.2 : h), side: '#cf9a66', fronts: [[[[19, 63], [9, 52]], seminary(null)]] },
   { name: 'white balconies', s: 93, at: [-157, -18], far: 22, h: h => (h < 24 ? 23 : h), side: '#dedcd4', fronts: [[[[-168, -9], [-146, -17]], roundWhite], [[[-146, -17], [-145, -20], [-147, -26], [-149, -28]], roundWhite]] },
-  ...NORTH, ...SOUTH, ...CENTRE,
+  ...NORTH, ...SOUTH, ...CENTRE, ...RIVERSIDE,
 ]
 /** The round tower with its dome at the corner of Calle Barrionuevo. */
 function domeOn(t: Batch, corner: (x: number, z: number) => P2) {

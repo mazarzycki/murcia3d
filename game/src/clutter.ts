@@ -1,5 +1,6 @@
 import { inGarden } from './floridablanca'
 import { ownBenches } from './gardens'
+import { onGlorieta } from './glorieta'
 import { KICK, MOTORCYCLE, parked, SCOOTER } from './bikes'
 import * as THREE from 'three'
 import { seeded, type City } from './city'
@@ -152,11 +153,12 @@ export class Clutter {
       for (const q of rings) for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if (q[i + 1] > z !== q[j + 1] > z && x < ((q[j] - q[i]) * (z - q[i + 1])) / (q[j + 1] - q[i + 1]) + q[i]) inside = !inside
       return inside
     })
+    let below = true // first the tables below the awnings, then everything else
     /** gap: distance to the line where people walk. */
     const fits = (x: number, z: number, size: number, gap: number) => world.isFree(x, z, size) && !net.onRoad(x, z, size * 0.8) && !walked(x, z, gap) && !kept(x, z, size) && !world.onBridge(x, z) && !isBare(x, z) && !isBare(x + size, z) && !isBare(x - size, z) && !isBare(x, z + size) && !isBare(x, z - size)
     const put = (kind: Kind, x: number, z: number, a: number, c: string | null = null, own = true) => {
       const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`, item: Item = { kind, x, z, a, c: c ? new THREE.Color(c) : null, fly: null }, l = this.cells.get(key)
-      if (inGarden(x, z) || ((kind === 'bench' || kind === 'planter') && ownBenches(x, z))) return item // these places have their own furniture
+      if (inGarden(x, z) || (!below && onGlorieta(x, z)) || ((kind === 'bench' || kind === 'planter') && ownBenches(x, z))) return item // these places have their own furniture
       if (l) l.push(item); else this.cells.set(key, [item])
       this.count++
       if (own) mark(x, z, TRAITS[kind].size)
@@ -171,6 +173,7 @@ export class Clutter {
       const table = put('table', t.x, t.z, t.a), seat = CHAIRS[Math.floor(Math.abs(t.x) / 9) % 3], n = more() < 0.4 ? 4 : 3, turn = t.a + more() * 0.4
       for (let m = 0; m < n; m++) { const a = turn + (m * 6.2832) / n; put('chair', t.x + Math.sin(a) * 0.72, t.z + Math.cos(a) * 0.72, a + Math.PI + (more() - 0.5) * 0.4, seat, false).table = table }
     }
+    below = false
     // In front of the shops: terraces, goods, menus and plants
     for (const b of city.buildings) {
       if (b.s < 0) continue

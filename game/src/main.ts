@@ -33,6 +33,8 @@ import { assignShops, LIVELY } from './shopList'
 import { Squares, tables } from './squares'
 import { Florida, plantGarden } from './floridablanca'
 import { Gardens, plantSquares } from './gardens'
+import { Glorieta, plantGlorieta } from './glorieta'
+import { plantBanks, River } from './river'
 import { loadHill } from './hill'
 import { loadHorizon } from './horizon'
 import { addPlaza, PLAZA, Plaza, wallOff } from './plaza'
@@ -95,7 +97,7 @@ async function start() {
   /** Height of the ground above the streets: only the rock of Monteagudo is not level. */
   const rise = (p: { x: number; z: number }) => rock?.at(p.x, p.z) ?? 0
   const hasGround = addStadium(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), isOld = addOldTown(city)
-  if (isOld) { plantSquares(city); plantGarden(city) }
+  if (isOld) { plantSquares(city); plantGarden(city); plantGlorieta(city); plantBanks(city) }
   const world = new Collision(city)
   if (hasPlaza) wallOff(city, world)
   if (rock) { rock.join(city, world); rock.plant(city) }
@@ -127,8 +129,8 @@ async function start() {
   const scenery = new Scenery(city, bays, reflections), motorway = new Motorway(city, seeded(5)), tram = new Tram(city, world)
   scene.add(motorway.group, tram.group)
   scene.add(sun, sun.target, scenery.group, furniture(city, roads, world, isChristmas(new Date())))
-  const solids = new Solids(city, world), squares = isOld ? new Squares(world) : null, gardens = isOld ? new Gardens(world) : null, florida = isOld ? new Florida(world, city) : null
-  if (squares && gardens && florida) scene.add(squares.group, gardens.group, florida.group)
+  const solids = new Solids(city, world), squares = isOld ? new Squares(world) : null, gardens = isOld ? new Gardens(world) : null, florida = isOld ? new Florida(world, city) : null, glorieta = isOld ? new Glorieta(world) : null, segura = isOld ? new River(world) : null
+  if (squares && gardens && florida && glorieta && segura) scene.add(squares.group, gardens.group, florida.group, glorieta.group, segura.group)
   for (const m of scenery.standOut) cut(world, m.geometry.getAttribute('position').array, m.geometry.index?.array ?? null)
   const lights = new Lights(scene, city, world, roads)
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700)
@@ -1715,6 +1717,8 @@ async function start() {
     squares?.draw(eye, driving ?? player, now / 1000)
     gardens?.draw(eye)
     florida?.draw(eye, now / 1000)
+    glorieta?.draw(eye, now / 1000)
+    segura?.draw(eye, now / 1000)
     if (!interiors.inside && !seat) { clutter.draw(eye, driving ?? player); dogs.draw(eye); riders.draw(eye) }
     wind.time.value = (now / 1000) % 3600
     grass.mesh.visible = !interiors.inside && !seat && grass.count > 0
