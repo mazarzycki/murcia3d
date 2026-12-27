@@ -1,5 +1,6 @@
 import { inFront } from './cathedral'
 import * as THREE from 'three'
+import { MARKET_GATE } from './veronicas'
 import type { City } from './city'
 import type { Collision, Vec } from './collision'
 import type { Navigation } from './navigation'
@@ -209,7 +210,7 @@ const PLANS: Plan[] = [
 /** out: metres the light stands in front of the wall, for houses with columns or a deep front. */
 const DOORS: Record<string, { place: string; at?: [number, number]; to?: [number, number]; out?: number }> = {
   Cathedral: { place: 'Catedral de Murcia', at: inFront(26), to: inFront(-20), out: 5 },
-  'Mercado de Verónicas': { place: 'Mercado de Verónicas' },
+  'Mercado de Verónicas': { place: 'Mercado de Verónicas', ...MARKET_GATE },
   'Real Casino': { place: 'Real Casino de Murcia', at: [-59.2, -178], to: [-50, -180.3] },
   Home: { place: 'Catedral de Murcia', at: [-143.5, -14.8], to: [-155, -17] },
 }

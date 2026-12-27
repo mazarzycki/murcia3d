@@ -294,7 +294,7 @@ export function cityMaterial() {
           }
           glass = smoothstep(0.4, 0.6, textureGrad(lamps, vec3(uv, sheet), ux, uy).g) * (1.0 - reveal);
           if (pane) { // every window has its blind at another height
-            float die = dice(vec3(floor(uv) + 5.0, 3.0)), down = die < 0.34 ? 0.0 : die < 0.68 ? (die - 0.34) * 2.4 : die < 0.93 ? 1.0 : 0.12;
+            float die = dice(vec3(floor(uv) + 5.0, 3.0)), down = die < 0.34 || floor(uv.y) > 99.0 ? 0.0 : die < 0.68 ? (die - 0.34) * 2.4 : die < 0.93 ? 1.0 : 0.12;
             vec2 in_ = fract(uv);
             blind = step(1.0 - down, in_.y) * step(0.018, in_.x) * step(in_.x, 0.982);
             glass *= 1.0 - blind;

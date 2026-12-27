@@ -25,6 +25,8 @@ export interface Win {
   /** Balcony: reach in front of the wall, or 0 for a rail in the opening. */
   rail?: number; bars?: string; slab?: string; long?: number
   grille?: boolean
+  /** No roller blinds: halls, churches and palaces. */
+  clear?: boolean
   /** A solid door instead of glass. */
   door?: string
   /** An open way in: only dark. */
@@ -92,7 +94,7 @@ export class Front extends Draw {
         this.panel(x0, x1, y, top, d - set, o.door)
         for (let s = x0 + w / 4; s < x1 - 0.05; s += w / 4) this.panel(s - 0.018, s + 0.018, y, top, d - set + 0.012, '#2a211b', L.plain, this.fine)
         for (const q of [0.2, 0.55, 0.9]) this.panel(x0, x1, y + h * q, y + h * q + 0.04, d - set + 0.014, '#2a211b', L.plain, this.fine)
-      } else this.glass(x0, x1, y, top, d - set, frame, o.many ?? (w > 1.9 ? 2 : 1))
+      } else this.glass(x0, x1, y, top, d - set, frame, o.many ?? (w > 1.9 ? 2 : 1), o.clear)
       const back = o.dark ? 1.4 : set
       this.end(x0, y, spring, d - back, d, side, 1, this.mid, L.plain, 0.84); this.end(x1, y, spring, d - back, d, side, -1, this.mid, L.plain, 0.84)
       this.flat(x0, x1, y, d - back, d, side)
