@@ -1,10 +1,9 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { City } from './city'
 import { M, PHOTO_CODE, photos } from './materials'
 import { dark } from './textures'
 
-const STONE = '#e0cba4', TRIM = '#f0e3c8', SHADE = '#c0a67e', DARK = '#4a3b2f', ROOF = '#bd8064', DOME = '#7f8f9c'
+const STONE = '#e0cba4', DARK = '#4a3b2f', ROOF = '#bd8064', DOME = '#7f8f9c'
 
 /** Collects simple shapes and joins them into one mesh. */
 export class Kit {
@@ -63,45 +62,4 @@ export class Kit {
     m.castShadow = m.receiveShadow = true
     return m
   }
-}
-
-export const buildLandmarks = (city: City): THREE.Mesh[] => bridges(city)
-
-/** The sides of a named bridge, as pairs of points above the water. */
-function sides(city: City, name: string) {
-  const roads = city.roads.filter(r => r.n === name)
-  return city.rails.filter(r => roads.some(o => { for (let i = 0; i < o.p.length; i += 2) if (Math.hypot(o.p[i] - (r[0] + r[r.length - 2]) / 2, o.p[i + 1] - (r[1] + r[r.length - 1]) / 2) < 30) return true; return false }))
-    .map(r => [r[0], r[1], r[r.length - 2], r[r.length - 1]]).filter(r => Math.hypot(r[2] - r[0], r[3] - r[1]) > 20)
-}
-function bridges(city: City) {
-  const out: THREE.Mesh[] = []
-  for (const [ax, az, bx, bz] of sides(city, 'Puente Viejo').slice(0, 2)) { // stone, two arches, a pier in the river
-    const k = new Kit(), len = Math.hypot(bx - ax, bz - az), s = new THREE.Shape()
-    k.frame.makeRotationY(-Math.atan2(bz - az, bx - ax)).setPosition(ax, 0, az)
-    s.moveTo(0, -3.4); s.lineTo(0, 0.1); s.lineTo(len, 0.1); s.lineTo(len, -3.4)
-    const pier = 3.4, span = (len - pier) / 2 - 1.2
-    for (const c of [len - 1.2 - span / 2, 1.2 + span / 2]) { s.lineTo(c + span / 2, -3.4); s.absellipse(c, -3.4, span / 2, 2.75, 0, Math.PI, false, 0); s.lineTo(c - span / 2, -3.4) }
-    s.lineTo(0, -3.4)
-    k.add(new THREE.ExtrudeGeometry(s, { depth: 0.6, bevelEnabled: false, curveSegments: 14 }), STONE, 0, 0, -0.3)
-    k.round(1.1, 1.3, 3.5, 6, len / 2, -3.4, 0, SHADE)
-    k.box(len, 0.25, 0.9, len / 2, 0, 0, TRIM)
-    out.push(k.mesh())
-  }
-  const old = sides(city, 'Puente Viejo')[0]
-  if (old) { // the shrine of the Virgen de los Peligros, at the south end
-    const south = old[1] > old[3] ? [old[0], old[1], old[2], old[3]] : [old[2], old[3], old[0], old[1]], k = new Kit()
-    k.frame.makeRotationY(-Math.atan2(south[3] - south[1], south[2] - south[0]) + Math.PI).setPosition(south[0], 0, south[1])
-    k.box(2.6, 4.2, 2, 1.2, 0, 0); k.box(3, 0.35, 2.4, 1.2, 4.2, 0, TRIM); k.roof(2.4, 1.1, 3, 1.2, 4.55, 0)
-    for (const f of [-1, 1]) { k.box(1.3, 2.2, 0.08, 1.2, 1.4, f * 1.01, '#4e6f86'); k.box(0.45, 1.3, 0.1, 1.2, 1.5, f * 1.04, '#f3efe4'); k.box(0.3, 0.3, 0.12, 1.2, 2.8, f * 1.04, '#e2b64a') }
-    out.push(k.mesh())
-  }
-  for (const [ax, az, bx, bz] of sides(city, 'Puente Nuevo').slice(0, 2)) { // iron lattice, like a railway bridge
-    const k = new Kit(), len = Math.hypot(bx - ax, bz - az), iron = '#5d7f86', n = Math.round(len / 3.2), step = len / n
-    k.frame.makeRotationY(-Math.atan2(bz - az, bx - ax)).setPosition(ax, 0, az)
-    for (const y of [0.1, 3.3]) k.box(len, 0.28, 0.34, len / 2, y, 0, iron)
-    for (let i = 0; i <= n; i++) k.box(0.2, 3.4, 0.24, i * step, 0, 0, iron)
-    for (let i = 0; i < n; i++) for (const f of [-1, 1]) k.add(new THREE.BoxGeometry(Math.hypot(step, 3.1), 0.13, 0.12).rotateZ(f * Math.atan2(3.1, step)), iron, (i + 0.5) * step, 1.8, f * 0.06)
-    out.push(k.mesh())
-  }
-  return out
 }

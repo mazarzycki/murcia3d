@@ -3,6 +3,7 @@ import { seeded, type City } from './city'
 import type { Collision } from './collision'
 import { bar, cyl } from './gardens'
 import { Jets, type Stream } from './jets'
+import { onFlores } from './places'
 import { box, join, tinted } from './shapes'
 import { canopy, type Seat } from './squares'
 
@@ -31,9 +32,6 @@ const POTS: P2[] = [[-410.6, -110], [-406, -111.2], [-415.9, -108.7], [-392.75, 
 /** Corners of the hoarding, from the glass house to the rosy one. The same as PLOT in mapbuilder/flores.py. */
 const FENCE: P2[] = [[-423.3, -77.25], [-422.05, -77.75], [-417, -68.1], [-426.9, -63.05]]
 
-const AREA: P2[] = [[-431, -96], [-427, -105], [-413, -109.5], [-403, -111.5], [-394, -107], [-394.5, -97], [-388.5, -77], [-392, -70], [-414, -61], [-424, -57], [-427, -62.5], [-417, -68], [-424.5, -80]]
-/** The square itself: it has its own tables, plants and lamps. */
-export const onFlores = (x: number, z: number) => { let on = false; for (let i = 0, j = AREA.length - 1; i < AREA.length; j = i++) if (AREA[i][1] > z !== AREA[j][1] > z && x < ((AREA[j][0] - AREA[i][0]) * (z - AREA[i][1])) / (AREA[j][1] - AREA[i][1]) + AREA[i][0]) on = !on; return on }
 /** Trees, before anything else uses the city. */
 export function plantFlores(city: City) {
   const own = (city.planted ??= [])

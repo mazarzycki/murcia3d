@@ -2,8 +2,8 @@ import * as THREE from 'three'
 import { groupRings, type City, type Ring } from './city'
 import { Batch, buildChunk, partition, TILE, type Arrays, type Chunk, type ChunkData, type Many } from './chunk'
 import { WATER_Y } from './collision'
+import { bridgeStone, isBridge } from './puentes'
 import { riverWater } from './river'
-import { buildLandmarks } from './landmarks'
 import { buildCathedral } from './cathedral'
 import { buildLetters } from './condomina'
 import { buildDryland } from './dryland'
@@ -47,9 +47,8 @@ export class Scenery {
     for (const { mesh, reach } of church) if (reach) { mesh.geometry.computeBoundingSphere(); const c = mesh.geometry.boundingSphere!.center; mesh.visible = false; this.near.push({ x: c.x, z: c.z, mesh, r: reach }) }
     const plants = buildTrees(city)
     for (const mesh of plants) if (mesh.userData.reach) { const c = mesh.boundingSphere!.center; mesh.visible = false; this.near.push({ x: c.x, z: c.z, mesh, r: mesh.userData.reach as number }) }
-    const marks = buildLandmarks(city)
-    this.standOut = [...church.map(c => c.mesh), ...marks.filter(m => m.userData.solid)]
-    this.group.add(...banks(city, this.mat), ...plants, ...church.map(c => c.mesh), ...marks, buildNames(city.buildings), buildLetters(city.buildings), buildDryland(city))
+    this.standOut = church.map(c => c.mesh)
+    this.group.add(...banks(city, this.mat), ...plants, ...church.map(c => c.mesh), buildNames(city.buildings), buildLetters(city.buildings), buildDryland(city))
     try {
       this.worker = new Worker(new URL('./chunk.worker.ts', import.meta.url), { type: 'module' })
       this.worker.onmessage = e => { this.arrived.push(e.data as Chunk) }
@@ -175,7 +174,8 @@ function banks(city: City, mat: THREE.Material) {
   tint.set('#a9a096')
   steps(city.cut, CUT_Y, 0.75)
   tint.set('#d6c3a4')
-  for (const line of city.rails) for (let i = 0; i + 3 < line.length; i += 2) {
+  if (!city.sample) bridgeStone(b)
+  for (const line of city.rails) if (city.sample || !isBridge(line)) for (let i = 0; i + 3 < line.length; i += 2) {
     const [ax, az, bx, bz] = line.slice(i, i + 4)
     const len = Math.hypot(bx - ax, bz - az) || 1, nx = (-(bz - az) / len) * 0.12, nz = ((bx - ax) / len) * 0.12
     b.wall(ax + nx, az + nz, bx + nx, bz + nz, -0.7, 0.95, tint, L.stone, len / 4, 0.4)

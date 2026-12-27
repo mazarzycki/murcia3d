@@ -48,7 +48,16 @@ import { addRingside } from '../src/ringside'
 import { addRampart, Rampart } from '../src/rampart'
 import { MARKET_GATE, PILLARS, PLANO } from '../src/veronicas'
 import { FLORES } from '../src/flores'
-import { FLORES_FOUNTAIN, FLORES_LAMPS, floresTables, FlowerSquare, onFlores, plantFlores } from '../src/flowersquare'
+import { FLORES_FOUNTAIN, FLORES_LAMPS, floresTables, FlowerSquare, plantFlores } from '../src/flowersquare'
+import { furnished, onFlores } from '../src/places'
+import { BRIDGE_LAMPS, Bridges, nuevo, widenBridge } from '../src/puentes'
+import { CATALINA_LAMPS, CatalinaSquare, catalinaTables, plantCatalina, VIRGIN } from '../src/catalinasquare'
+import { CATALINA } from '../src/catalina'
+import { CLARA, GATE } from '../src/clara'
+import { ClaraSquare, plantClara } from '../src/clarasquare'
+import { EULALIA } from '../src/eulalia'
+import { EULALIA_LAMPS, EulaliaSquare, plantEulalia } from '../src/eulaliasquare'
+import { plantCentre, VisitCentre } from '../src/visitcentre'
 import { follow } from '../src/follow'
 import { advance, Daylight } from '../src/daylight'
 import { missing, translate } from '../src/i18n'
@@ -964,7 +973,7 @@ test('the real fronts of Gran Vía stand on their own buildings and have no hole
     }
   }
   expect(walls).toBeGreaterThan(100000)
-  expect(walls).toBeLessThan(900000)
+  expect(walls).toBeLessThan(1050000) // all tiles with such houses together; what is close by is far less
 })
 test('the land around Nueva Condomina has car parks instead of halls, and nothing grows on a street', () => {
   const { c: shared } = life(), town = structuredClone(shared) as City
@@ -1201,7 +1210,7 @@ test('the real houses around the Cathedral stand on their own buildings, and you
       walls += a.idx.length / 3
     }
   }
-  expect(walls).toBeLessThan(900000)
+  expect(walls).toBeLessThan(1050000) // all tiles with such houses together; what is close by is far less
   // Awnings, cross, fountain and pots: nobody walks into them, and the player gets around them.
   const w = new Collision(c), before = new Collision(c), squares = new Squares(w), clear = (x: number, z: number) => w.isFree(x, z, 0.4)
   expect(squares.group.children.length).toBe(3)
@@ -1403,4 +1412,28 @@ test('Plaza de las Flores: real houses, a fountain and stalls you walk around, f
   expect(walk([-405, -96], [...FLORES_FOUNTAIN])).toBeGreaterThan(3); expect(walk([-406, -75], [-408.5, -69.4])).toBeGreaterThan(1); expect(walk([-414, -71], [-424, -70])).toBeGreaterThan(4); expect(walk([-419, -62.8], [-423, -70])).toBeGreaterThan(3)
   for (const t of floresTables()) expect([t.x, t.z, w.isFree(t.x, t.z, 0.45), onFlores(t.x, t.z)]).toEqual([t.x, t.z, true, true])
   for (const [x, z] of FLORES_LAMPS) expect([x, z, w.isFree(x, z, 0.2)]).toEqual([x, z, true])
+}, 60000)
+
+test('the two old bridges, Santa Catalina, Santa Clara, Santa Eulalia and the centre of Monteagudo: solid where they should be, open where you walk', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  if (!addOldTown(c)) return
+  for (const list of [CATALINA, CLARA, EULALIA]) list.forEach(o => { const n = HOUSES.indexOf(o); expect([o.name, c.buildings.filter(b => b.own === n && b.f !== undefined).length]).toEqual([o.name, 1]) })
+  const before = c.buildings.length
+  plantCatalina(c); plantClara(c); plantEulalia(c); plantCentre(c); widenBridge(c)
+  expect(before - c.buildings.length).toBe(2) // two old houses made room for the centre of Monteagudo
+  const w = new Collision(c); for (const o of [new Bridges(w), new CatalinaSquare(w), new ClaraSquare(w), new EulaliaSquare(w), new VisitCentre(w)]) for (const m of o.group.children as Mesh[]) if (m.geometry) expect(m.geometry.getAttribute('position').array.every(Number.isFinite)).toBe(true)
+  const free = (line: number[][], r = 0.35) => { for (let i = 0; i + 1 < line.length; i++) for (let k = 0; k <= 40; k++) { const x = line[i][0] + ((line[i + 1][0] - line[i][0]) * k) / 40, z = line[i][1] + ((line[i + 1][1] - line[i][1]) * k) / 40; expect([x, z, w.isFree(x, z, r)]).toEqual([x, z, true]) } }
+  const walk = (a: number[], b: number[]) => { const p = { x: a[0], z: a[1] }, d = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let i = 0; i < d / 0.05 + 40; i++) { const l = Math.hypot(b[0] - p.x, b[1] - p.z) || 1; p.x += ((b[0] - p.x) / l) * 0.05; p.z += ((b[1] - p.z) / l) * 0.05; w.push(p, 0.35) } return Math.hypot(p.x - b[0], p.z - b[1]) }
+  // Bridges: three ways over the iron one, both sides of the stone one, and no way through the railings, the lattice or the walls by the river
+  for (const s of [-4.8, 0, 4.8]) free([nuevo(-3, s), nuevo(45, s)]); free([[-280.4, 101], [-269.4, 141]]); free([[-270, 97], [-269.2, 106], [-259.4, 139]])
+  expect(walk(nuevo(20, 0), nuevo(20, 5))).toBeGreaterThan(1); expect(walk(nuevo(20, 5), nuevo(20, 8))).toBeGreaterThan(2); expect(walk([-275, 120], [-280, 121.5])).toBeGreaterThan(2); expect(walk([-300, 151], [-299, 145])).toBeGreaterThan(2)
+  // Santa Catalina
+  free([[-383.3, -127], [-381.6, -122.6], [-377.4, -121.8], [-373, -124]]); expect(walk([-370, -126], VIRGIN)).toBeGreaterThan(3); for (const t of catalinaTables()) expect([t.x, t.z, w.isFree(t.x, t.z, 0.45), furnished(t.x, t.z)]).toEqual([t.x, t.z, true, true])
+  // Santa Clara: in through the gate, but not over the wall
+  const [p, q] = GATE; free([[(p[0] + q[0]) / 2 + 2.3, (p[1] + q[1]) / 2 + 2], [(p[0] + q[0]) / 2 - 2.6, (p[1] + q[1]) / 2 - 2.3], [-148.4, -450.3], [-148.4, -454]]); expect(walk([-147, -440], [-149, -448])).toBeGreaterThan(4); expect(walk([-148.4, -453], [-148.4, -459])).toBeGreaterThan(3)
+  // Santa Eulalia: around the centre, not into it
+  free([[309, -116], [311, -130], [309, -138], [314, -146]]); expect(walk([311, -132], [325, -135])).toBeGreaterThan(9)
+  // Monteagudo: from the street below the steel boxes into the courtyard
+  free([[2587.6, -3966.4], [2594, -3966.6], [2600.5, -3966.6], [2603, -3968], [2604.6, -3974.4], [2603.5, -3982], [2597, -3988.6]]); expect(walk([2600, -3946.6], [2601, -3954])).toBeGreaterThan(3)
+  for (const [x, z] of [...CATALINA_LAMPS, ...EULALIA_LAMPS]) expect([x, z, w.isFree(x, z, 0.2)]).toEqual([x, z, true]); expect(BRIDGE_LAMPS.length).toBe(6)
 }, 60000)

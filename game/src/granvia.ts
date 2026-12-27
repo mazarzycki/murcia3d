@@ -78,7 +78,8 @@ export const LOOKS: Look[] = [
 const east = (l: Look) => LOOKS.indexOf(l) < 16
 const NEAR = 80
 /** Which of the real buildings is this? Most of the city is none of them. */
-export function lookOf(b: Pick<Building, 's' | 'r'>): Look | null {
+export function lookOf(b: Pick<Building, 's' | 'r' | 'own'>): Look | null {
+  if (b.own !== undefined) return null // has its own front, see oldtown.ts
   const x = b.r[0][0], z = b.r[0][1]
   if (b.s < 0 || x < -420 || x > -220 || z < -580 || z > 70) return null
   return LOOKS.find(l => l.s === b.s && Math.hypot(l.at[0] - x, l.at[1] - z) < NEAR) ?? null
