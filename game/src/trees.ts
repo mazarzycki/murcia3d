@@ -177,15 +177,42 @@ function limb(a: [number, number, number], b: [number, number, number], r0: numb
   const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length()
   return solid(new THREE.CylinderGeometry(r1, r0, l, sides, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), colour)
 }
+/** A root of the big ficus, from the trunk outwards: x, z, height of its back, half its width. The first ones stand like walls, the last ones lie flat. */
+type Root = [x: number, z: number, top: number, wide: number][]
+const ROOTS: Root[] = (() => {
+  const rnd = seeded(77), out: Root[] = []
+  for (let i = 0; i < 21; i++) {
+    const flat = i > 12, a = flat ? (i - 13) * 0.785 + rnd() * 0.5 : (i / 13) * 6.2832 + (rnd() - 0.5) * 0.24, from = flat ? 1.8 : 0.75, reach = flat ? 3.5 + rnd() * 0.6 : 2.75 + rnd() * 0.7, high = flat ? 0.3 : 3.4 + rnd() * 1.9, bend = (rnd() - 0.5) * (flat ? 0.7 : 0.34)
+    out.push(Array.from({ length: 13 }, (_, k) => { const t = k / 12, d = from + (reach - from) * t, b = a + bend * t * t + Math.sin(t * 7 + i) * 0.035 * t; return [Math.cos(b) * d, Math.sin(b) * d, (high * (1 - t) ** (flat ? 1.3 : 2.3) + (flat ? 0.05 : 0.34) * (1 - t * t)) - 0.02, flat ? 0.13 * (1 - t) + 0.02 : 0.36 * (1 - t) ** 0.75 + 0.08] }))
+  }
+  return out
+})()
+/** One closed skin around it, down to the ground. */
+function root(l: Root, colour: string) {
+  const N = 9, pos: number[] = [], idx: number[] = []
+  l.forEach(([x, z, top, wide], k) => {
+    const [x0, z0] = l[Math.max(0, k - 1)], [x1, z1] = l[Math.min(l.length - 1, k + 1)], n = Math.hypot(x1 - x0, z1 - z0), sx = -(z1 - z0) / n, sz = (x1 - x0) / n, half = (top + 0.16) / 2
+    for (let j = 0; j < N; j++) { const a = (j / N) * 6.2832, c = Math.cos(a), h = Math.sin(a), w = wide * (h > 0 ? 1 - h * 0.18 : 1 - h * 0.22); pos.push(x + sx * c * w, top - half + h * half, z + sz * c * w) }
+    if (k) for (let j = 0; j < N; j++) { const a = (k - 1) * N + j, b = (k - 1) * N + ((j + 1) % N), c = a + N, d = b + N; idx.push(a, c, b, b, c, d) }
+  })
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals()
+  return solid(g, colour)
+}
+/** Where nobody can walk: around the roots, and higher around the trunk. i: where the tree starts in the list `planted`, which also turns it. */
+export function ficusFoot(i: number, x: number, z: number, s: number): { line: number[]; h: number }[] {
+  const c = Math.cos(i * TURN), n = Math.sin(i * TURN), put = (l: [number, number][]) => l.flatMap(([u, v]) => [x + (u * c + v * n) * s, z + (v * c - u * n) * s]), walls = ROOTS.slice(0, 13), line: [number, number][] = []
+  walls.forEach((l, k) => {
+    const next = walls[(k + 1) % walls.length], end = l.findIndex(q => q[2] < 0.17), [tx, tz, , w] = l[end < 0 ? l.length - 1 : end], d = Math.hypot(tx, tz), side = w + 0.05, m = [l[7][0] + next[7][0], l[7][1] + next[7][1]], q = Math.hypot(m[0], m[1])
+    line.push([tx + (tz / d) * side, tz - (tx / d) * side], [tx - (tz / d) * side, tz + (tx / d) * side], [(m[0] / q) * 1.9, (m[1] / q) * 1.9])
+  })
+  return [{ line: put(line), h: 1.1 }, { line: put(Array.from({ length: 10 }, (_, k) => [Math.cos(k * 0.6283) * 1.45, Math.sin(k * 0.6283) * 1.45])), h: 9 }]
+}
+const TURN = 1.7
 /** The old ficus of Plaza de Santo Domingo: roots like walls, limbs as thick as trees, and a crown higher than the houses. */
 function ficus() {
-  const p = part(), rnd = seeded(71), bark = '#a39684', wood: THREE.BufferGeometry[] = [limb([0, 0, 0], [0.2, 5.2, 0], 1.75, 1.05, bark, 13)]
-  for (let i = 0; i < 11; i++) { const a = (i / 11) * 6.28 + rnd() * 0.3, d = 2.7 + rnd() * 1.6; wood.push(limb([Math.cos(a) * d, 0, Math.sin(a) * d], [Math.cos(a) * 0.75, 2 + rnd() * 1.4, Math.sin(a) * 0.75], 0.16, 0.62, bark, 6)) }
-  for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.5; wood.push(limb([Math.cos(a) * 1.15, 0, Math.sin(a) * 1.15], [Math.cos(a) * 1.05, 6.4, Math.sin(a) * 1.05], 0.72, 0.44, i % 2 ? bark : '#978a79', 8)) } // several trunks grown together
-  for (let i = 0; i < 12; i++) { // roots that crawl over the ground
-    let a = i * 0.5236 + rnd() * 0.35, d = 1.45, y = 0.62 + rnd() * 0.3, r = 0.3
-    for (let k = 0; k < 5; k++) { const b = a + (rnd() - 0.5) * 0.55, e = d + 0.42 + rnd() * 0.26, h = [0.34, 0.18, 0.1, 0.04, -0.05][k], q = r * 0.76, m = [Math.cos(a) * d, y, Math.sin(a) * d], n = [Math.cos(b) * e, h, Math.sin(b) * e], o = 0.12; wood.push(limb([m[0] - (n[0] - m[0]) * o, m[1] - (n[1] - m[1]) * o, m[2] - (n[2] - m[2]) * o], n as [number, number, number], r, q, k % 2 ? '#a0927f' : '#94866f', 6)); a = b; d = e; y = h; r = q }
-  }
+  const p = part(), rnd = seeded(71), bark = '#a39684', wood: THREE.BufferGeometry[] = [limb([0, 0, 0], [0.2, 5.2, 0], 1.3, 1.05, bark, 13)]
+  for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.5; wood.push(limb([Math.cos(a) * 0.86, 0, Math.sin(a) * 0.86], [Math.cos(a) * 1.02, 6.4, Math.sin(a) * 1.02], 0.66, 0.46, i % 2 ? bark : '#978a79', 8)) } // several trunks grown together
+  ROOTS.forEach((l, i) => wood.push(root(l, ['#a39684', '#9b8e7d', '#a89b89'][i % 3])))
   const ends: [number, number, number][] = [[4.6, 11, 1.5], [1.2, 13.5, -4.2], [-4.4, 12, -1.6], [-2.6, 11, 4], [2.2, 12.5, 4.2], [0, 15, 0]]
   for (const e of ends) wood.push(limb([e[0] * 0.08, 4.4, e[2] * 0.08], [e[0] * 0.55, 8, e[2] * 0.55], 0.62, 0.42, bark, 8), limb([e[0] * 0.55, 8, e[2] * 0.55], e, 0.42, 0.2, bark, 7))
   const blobs: Blob[] = [[[0, 16.8, 0], [6, 4.8, 6], 190], [[5.6, 12.4, 1.8], [5, 4.6, 5], 120], [[1.6, 13, -5.6], [5, 4.8, 5], 120], [[-5.4, 13, -2.2], [5, 4.8, 5], 120], [[-3.4, 11.8, 5], [4.8, 4.5, 4.8], 110], [[3, 14, 5], [4.8, 4.4, 4.8], 110], [[7.4, 8.6, -2.8], [3.2, 2.9, 3.2], 50], [[-7.6, 8.8, 1.4], [3.2, 2.9, 3.2], 50], [[-0.6, 8.4, 8], [3.2, 2.7, 3], 46], [[-3.4, 8.8, -7.4], [3.2, 2.8, 3], 46]]
@@ -286,7 +313,7 @@ export function buildTrees(city: City): THREE.InstancedMesh[] {
   const own = city.planted ?? [] // trees with a known kind and size
   for (let i = 0; i < own.length; i += 6) {
     const [x, z, kind, s, tall, y] = own.slice(i, i + 6), piece = REACH[kind] ? 100 : 200, key = `own${kind},${Math.floor(x / piece)},${Math.floor(z / piece)}`, l = cells.get(key) ?? []
-    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), spin.setFromAxisAngle(up, i * 1.7), new THREE.Vector3(s, s * tall, s)), c = new THREE.Color().setScalar(0.88 + ((i * 7) % 11) / 55)
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), spin.setFromAxisAngle(up, i * TURN), new THREE.Vector3(s, s * tall, s)), c = new THREE.Color().setScalar(0.88 + ((i * 7) % 11) / 55)
     l.push({ kind, m, c })
     cells.set(key, l)
   }

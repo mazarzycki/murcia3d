@@ -21,7 +21,7 @@ const YARDS: P2[][] = [[[-99.5, 408.4], [-88.5, 388.4], [-67.6, 403], [-65, 411]
 const EAST: P2[] = [[-125.9, 330.8], [-99.2, 371.6], [-88.5, 388], [-70.4, 415.6]]
 const ROSES: P2[][] = [[[-82.2, 429.4], [-76, 424.7], [-70.6, 430.6], [-71.7, 436.6], [-79.4, 435.8]], [[-114, 443.4], [-99.2, 441.4], [-96.3, 445.2], [-93.2, 446.6], [-86.4, 446.4], [-80.8, 446.4], [-82.2, 448.4], [-87, 450], [-92.4, 450.2], [-102.4, 448.4], [-106.8, 446.8]]]
 /** Ten big ficus: x, z, size. */
-const FICUS: [number, number, number][] = [[-153, 296, 1.05], [-163, 316, 1.22], [-172.6, 301.5, 0.95], [-136.6, 330.6, 1.12], [-128.2, 353.4, 1.18], [-122.6, 364.6, 1.12], [-111.6, 360.6, 1.05], [-106.3, 393.6, 1.25], [-117.6, 396.4, 1.2], [-110.4, 417, 1.08]]
+const FICUS: [number, number, number][] = [[-153, 296, 1.05], [-163.7, 316.4, 1.22], [-172.6, 301.5, 0.95], [-136.6, 330.6, 1.12], [-127.6, 353.7, 1.18], [-122.6, 364.4, 1], [-111.6, 360.6, 1.05], [-105.4, 394, 1.25], [-117.6, 396.4, 1.2], [-110.4, 417, 1.08]]
 
 const inside = (p: P2[], x: number, z: number) => { let on = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > z !== p[j][1] > z && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) on = !on; return on }
 const away = (l: P2[], x: number, z: number) => { let d = 1e9; for (let i = 0; i + 1 < l.length; i++) { const [ax, az] = l[i], dx = l[i + 1][0] - ax, dz = l[i + 1][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t)) } return d }
@@ -40,12 +40,12 @@ export function plantGarden(city: City) {
   for (let i = 0; i < city.trees.length; i += 2) if (!inGarden(city.trees[i], city.trees[i + 1])) keep.push(city.trees[i], city.trees[i + 1])
   city.trees = keep
   const put = (x: number, z: number, kind: number, s: number, tall = 1) => own.push(x, z, kind, s, tall, 0)
-  const clear = (x: number, z: number, d: number) => walks.every(l => away(l, x, z) > d) && [MAIN, WEST, ENTRY].every(l => away(l, x, z) > d + 1) && Math.hypot(x - COUNT[0], z - COUNT[1]) > 9.4 && Math.hypot(x - POND[0], z - POND[1]) > 6.2 && Math.hypot(x - STAND[0], z - STAND[1]) > 9 && Math.hypot(x + 152, z - 325.5) > 8.6 && FICUS.every(f => Math.hypot(x - f[0], z - f[1]) > 2.4 * f[2]) && SPOTS.every(q => Math.hypot(x - q[0], z - q[1]) > 2.4) && !YARDS.some(b => inside(b, x, z)) && away([[-68, 413], [-62, 445]], x, z) > 3.2 && away([[-57.6, 446.4], [-77.2, 441.3]], x, z) > 3.2 && !(x > -118.5 && x < -97.5 && z > 420.5 && z < 436) && !(x > -129.5 && x < -123.8 && z > 433.5 && z < 440)
+  const clear = (x: number, z: number, d: number) => walks.every(l => away(l, x, z) > d) && [MAIN, WEST, ENTRY].every(l => away(l, x, z) > d + 1) && Math.hypot(x - COUNT[0], z - COUNT[1]) > 9.4 && Math.hypot(x - POND[0], z - POND[1]) > 6.2 && Math.hypot(x - STAND[0], z - STAND[1]) > 9 && Math.hypot(x + 152, z - 325.5) > 8.6 && FICUS.every(f => Math.hypot(x - f[0], z - f[1]) > 3.8 * f[2]) && SPOTS.every(q => Math.hypot(x - q[0], z - q[1]) > 2.4) && !YARDS.some(b => inside(b, x, z)) && away([[-68, 413], [-62, 445]], x, z) > 3.2 && away([[-57.6, 446.4], [-77.2, 441.3]], x, z) > 3.2 && !(x > -118.5 && x < -97.5 && z > 420.5 && z < 436) && !(x > -129.5 && x < -123.8 && z > 433.5 && z < 440)
   for (const [x, z, s] of FICUS) put(x, z, 9, s)
   // Planes and other tall trees in the south and along the avenue, palms, and what grows between them
   for (const [x, z, k, s, t] of [[-119.4, 449.6, 2, 2, 1.15], [-108.4, 453.4, 2, 1.75, 1.2], [-96.6, 454, 2, 1.55, 1.25], [-74, 449.4, 2, 1.95, 1.2], [-67.6, 447.6, 2, 1.6, 1.2], [-51.5, 433.4, 2, 2.35, 1], [-55.6, 439.4, 2, 1.8, 1.05], [-57.4, 421.6, 2, 1.7, 1.05], [-118.6, 436.6, 12, 0.8, 1], [-84.6, 454.3, 12, 0.72, 1],
     [-73.6, 432.6, 1, 1.35, 1.05], [-104.4, 440.9, 1, 1.15, 1.5], [-90.4, 407.4, 1, 0.75, 1], [-65.6, 420.4, 1, 0.9, 0.45], [-168.6, 311, 1, 1.15, 1.2], [-117.6, 338.4, 1, 1.15, 1.25], [-106.4, 352, 1, 1.2, 1.2], [-129.8, 373.6, 1, 1.1, 1.15], [-160.6, 335.6, 1, 1.1, 1.1], [-94.6, 380.8, 1, 1.1, 1.1], [-100.2, 381.2, 1, 0.75, 0.6],
-    [-179.6, 291.4, 2, 1.5, 1], [-168.4, 279.6, 2, 1.45, 1], [-176.6, 299.6, 12, 0.85, 1], [-160.8, 281, 2, 1.3, 1], [-161, 356, 2, 1.35, 1.15], [-165, 337.6, 2, 1.25, 1.1], [-155.4, 366.4, 2, 1.3, 1.2], [-148.8, 379.6, 2, 1.35, 1.2], [-146.4, 397, 2, 1.2, 1.2], [-141.2, 410.6, 2, 1.15, 1.2], [-145.2, 350.4, 5, 1.2, 1.2], [-144.4, 352.6, 5, 1.1, 1.3], [-99.4, 445.6, 11, 0.95, 1]] as [number, number, number, number, number][]) put(x, z, k, s, t)
+    [-179.6, 291.4, 2, 1.5, 1], [-168.4, 279.6, 2, 1.45, 1], [-176.6, 299.6, 12, 0.85, 1], [-160.8, 281, 2, 1.3, 1], [-161, 356, 2, 1.35, 1.15], [-165, 337.6, 2, 1.25, 1.1], [-155.4, 366.4, 2, 1.3, 1.2], [-147.5, 378.9, 2, 1.35, 1.2], [-146.4, 397, 2, 1.2, 1.2], [-141.2, 410.6, 2, 1.15, 1.2], [-145.2, 350.4, 5, 1.2, 1.2], [-144.4, 352.6, 5, 1.1, 1.3], [-99.4, 445.6, 11, 0.95, 1]] as [number, number, number, number, number][]) put(x, z, k, s, t)
   for (const p of along([[-104.6, 354.6], [-68, 405.4]], 3.7)) put(p.x, p.z, 3, 0.78 + r() * 0.14, 1) // cypresses along Calle Proclamación
   for (const side of [-1, 1]) for (const p of along(WEST, 6.2, 3)) { const o = side * (3.3 + r() * 0.3), x = p.x - p.dz * o, z = p.z + p.dx * o; if (z < 424 && z > 340 && walks.every(l => away(l, x, z) > 1.7) && FICUS.every(f => Math.hypot(x - f[0], z - f[1]) > 4)) put(x, z, 0, 0.62 + r() * 0.12, 0.95) } // young orange trees
   // Clivias, shrubs and hedges in the beds
@@ -62,7 +62,7 @@ export function gardenLamps(city: City): P2[] {
   for (const [line, o, from] of [[ENTRY, 4.6, 5], [MAIN, 4.6, 8], [WEST, 2.55, 5]] as [P2[], number, number][]) for (const p of along(line, 13.5, from)) for (const s of [-1, 1]) l.push([p.x - p.dz * o * s, p.z + p.dx * o * s])
   l.push([-99.3, 442.6], [-83.6, 444.6], [-77.6, 423], [-69.4, 438.6], [-66.2, 428.6], [-120.6, 441], [-59.6, 440.6], [-107, 435.6], [-97.4, 420])
   const walks = walksOf(city)
-  return l.filter(([x, z]) => walks.every(q => away(q, x, z) > 1) && FICUS.every(f => Math.hypot(x - f[0], z - f[1]) > 2.2 * f[2]))
+  return l.filter(([x, z]) => walks.every(q => away(q, x, z) > 1) && FICUS.every(f => Math.hypot(x - f[0], z - f[1]) > 3.5 * f[2]))
 }
 
 /** Iron bars on a see-through picture: with scrolls above, or plain below. */
@@ -204,7 +204,7 @@ export class Florida {
       for (const s of [-0.95, 0.95]) g.push(box(0.07, 0.98, 0.07, s, 0.49, -0.06, t[0]), box(0.07, 0.64, 0.07, s, 0.32, 0.46, t[0]), box(0.07, 0.05, 0.56, s, 0.65, 0.2, t[2]))
       add(x, z, a, ...g); square(x + Math.sin(a) * 0.2, z + Math.cos(a) * 0.2, a, 1, 0.34)
     }
-    const face = (p: { x: number; z: number; dx: number; dz: number }, side: number, o: number) => bench(p.x - p.dz * o * side, p.z + p.dx * o * side, Math.atan2(p.dz * side, -p.dx * side))
+    const face = (p: { x: number; z: number; dx: number; dz: number }, side: number, o: number) => FICUS.every(f => Math.hypot(p.x - p.dz * o * side - f[0], p.z + p.dx * o * side - f[1]) > 3.4 * f[2] + 1.2) && bench(p.x - p.dz * o * side, p.z + p.dx * o * side, Math.atan2(p.dz * side, -p.dx * side))
     along(MAIN, 11, 14).forEach((p, i) => { if (Math.hypot(p.x - POND[0], p.z - POND[1]) > 11) face(p, i % 2 ? 1 : -1, 3.35); if (i % 3 === 0 && p.z > 345) face(p, i % 2 ? -1 : 1, 3.35) })
     along(ENTRY, 12, 11).forEach((p, i) => face(p, i % 2 ? 1 : -1, 3.35)); along(EAST, 15, 24).forEach(p => { if (p.z < 384) face(p, 1, 2.4) })
     for (const [x, z, a] of [[-69.1, 429.4, -1.0 + Math.PI], [-70.1, 434.2, 1.4], [-77.6, 438.4, 0.33], [-83.6, 427.2, 2.55], [-73.8, 422.4, 2.5], [-98.6, 412.4, 0.9], [-94.4, 422.6, 3.6]] as [number, number, number][]) bench(x, z, a, red)

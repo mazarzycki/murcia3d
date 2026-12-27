@@ -1198,6 +1198,8 @@ test('Jardín de Floridablanca: every path is free, every gate is open, and nobo
   }
   expect(blocked).toEqual([]); expect(checked).toBeGreaterThan(3000)
   expect(gardenLamps(c).length).toBeGreaterThan(30)
+  // The roots of the big ficus stop you from every side.
+  for (let i = 0; i < c.planted!.length; i += 6) { const [x, z, kind, size] = c.planted!.slice(i, i + 4); if (kind !== 9 || !inGarden(x, z)) continue; for (let k = 0; k < 48; k++) { const a = k * 0.1309, open = w.clear({ x: x + Math.cos(a) * 6, z: z + Math.sin(a) * 6 }, { x, z }, 0.9); expect([x, z, k, 6 * (1 - open) > 1.85 * size]).toEqual([x, z, k, true]) } }
   // From the middle of the garden you reach the street only through the gates.
   const reach = (shut: boolean) => {
     const seen = new Set<string>(), todo: [number, number][] = [[-119.3, 381.4]], key = (x: number, z: number) => `${Math.round(x * 2)},${Math.round(z * 2)}`, gates = [[-182.2, 278.5], [-176.1, 275.6], [-164.8, 346], [-121.4, 328.3], [-62.9, 409.5], [-58.4, 445.2], [-128.6, 441.6], [-133.9, 439.6]]
