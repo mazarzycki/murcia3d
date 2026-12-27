@@ -298,7 +298,7 @@ test('Spanish texts keep every changing part and never fall back for known sente
   expect(translate('“To Teatro Romea, please!”')).toBe('«¡A Teatro Romea, por favor!»')
   expect(translate('Your small classic')).toBe('Tu pequeño clásico')
   expect(translate('Fare €12, tip €6. “Great ride!”')).toBe('Carrera €12, propina €6. «¡Qué buen viaje!»')
-  expect(translate('Cathedral (3 of 14), +€15')).toBe('Catedral (3 de 14), +€15')
+  expect(translate('Postcard 3 of 26, +€15')).toBe('Postal 3 de 26, +€15')
   for (const d of DISHES) translate(d.about)
   const { c, net } = life()
   for (const k of cards(c, net)) translate(k.fact)

@@ -349,16 +349,43 @@ async function start() {
   }
 
   // ---- work, police and money
-  const waiting: [string, string, number][] = []
+  const waiting: [string, string, number][] = [], letters: { title: string; text: string; note: string }[] = []
+  let message: [string, string, number] = ['', '', 0]
+  /** A text to read in peace, such as a postcard. It has no timer: only the player closes it. */
+  function letter(title: string, text: string, note: string) { letters.push({ title, text, note }); reading() }
+  /** Shows the first letter, except where it would be in the way: then it comes back afterwards. Short messages wait until it is closed. */
+  function reading() {
+    const open = letters.length > 0 && !coach.on && !seat && !trip && !race.running && !penalties.on
+    if (open && $('letter').hidden) {
+      if (!$('toast').hidden && toastTime > 2 && message[2] > 4) waiting.unshift(message) // it was cut short
+      toastTime = 0
+      $('toast').hidden = true
+      const [h, p, f] = $('letter').children
+      h.textContent = tr(letters[0].title)
+      p.textContent = tr(letters[0].text)
+      f.firstElementChild!.textContent = tr(letters[0].note)
+    }
+    $('letter').hidden = !open
+    return open
+  }
+  function putAway() {
+    if ($('letter').hidden) return
+    letters.shift()
+    $('letter').hidden = true
+    reading()
+  }
+  $('closeletter').onpointerup = input.onRead = putAway // also while the other thumb is walking
+  $('closeletter').onclick = e => { if (!e.detail) putAway() } // by keyboard
   /** One message at a time: a new one waits until the current one has been readable. */
   function toast(title: string, text: string, time = 7) {
-    if (coach.on) { waiting.push([title, text, time]); return }
+    if (coach.on || !$('letter').hidden) { waiting.push([title, text, time]); return }
     if (!$('toast').hidden && toastTime > 0) { waiting.push([title, text, time]); toastTime = Math.min(toastTime, 4); return }
     const [b, t] = $('toast').children
     b.textContent = tr(title)
     t.textContent = tr(text)
     $('toast').hidden = false
     toastTime = time
+    message = [title, text, time]
   }
   taxi.say = say
   taxi.onTarget = t => { goal = t; route = null; planWait = 0 }
@@ -566,7 +593,8 @@ async function start() {
     }
     const first = !wallet.p.rooms.includes(q.id)
     if (first) { wallet.p.rooms.push(q.id); wallet.earn(10); sound?.arrive() }
-    toast(first ? `${q.id}, +${euro(10)}` : q.id, q.fact, first ? 9 : 4)
+    if (first) letter(q.id, q.fact, `First visit, +${euro(10)}`)
+    else toast(q.id, q.fact, 4)
   }
   // ---- at home
   function arrange() {
@@ -1158,7 +1186,8 @@ async function start() {
       wallet.p.cards.push(c.id)
       wallet.earn(15)
       sound?.arrive()
-      finish() || toast(`${c.id} (${wallet.p.cards.length} of ${postcards.length}), +${euro(15)}`, c.fact, Math.max(10, c.fact.length / 17)) // time to read it
+      letter(c.id, c.fact, `Postcard ${wallet.p.cards.length} of ${postcards.length}, +${euro(15)}`)
+      finish()
     }
   }
 
@@ -1822,7 +1851,7 @@ async function start() {
     if ((edgeWait -= dt) < 0 && !interiors.inside && world.atEdge(driving ?? player, 1.6)) { edgeWait = 8; say('The map ends here') }
     noticeTime -= dt
     teach(dt)
-    if (!coach.on && (toastTime -= dt) < 0) {
+    if (!reading() && !coach.on && (toastTime -= dt) < 0) {
       $('toast').hidden = true
       const next = waiting.shift()
       if (next) toast(...next)
