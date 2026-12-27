@@ -70,7 +70,8 @@ python mapbuilder/build_city.py build
 | Front of the Real Casino on Calle Trapería | `CENTRE` in `game/src/casino.ts`, its door in `DOORS` in `game/src/interiors.ts` |
 | Town hall, and the end of the bishop's palace towards the river | `game/src/consistorial.ts` |
 | Glorieta de España: flower beds, pools, fountain, monument, palms | `game/src/glorieta.ts`, paving in `mapbuilder/glorieta.py` |
-| The sardine in the Segura, the old mills, boats, reeds, colour of the water | `game/src/river.ts` |
+| The sardine in the Segura, the old mills, reeds, colour of the water | `game/src/river.ts` |
+| Landing stage, its stairs and boats | `game/src/quay.ts` |
 | Church of El Carmen and the museum beside it | `game/src/carmen.ts` |
 | Flower beds, pergola, kiosks, monuments and lamps on those two squares | `game/src/gardens.ts`, paving in `mapbuilder/santo_domingo.py` |
 | Paving, awnings and the cross on those squares | `mapbuilder/old_town.py`, `STONES` in `game/src/chunk.ts`, `game/src/squares.ts` |

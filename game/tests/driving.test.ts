@@ -8,6 +8,7 @@ import { Gardens, plantSquares, noLamps } from '../src/gardens'
 import { Florida, gardenLamps, gardenSeats, inGarden, plantGarden } from '../src/floridablanca'
 import { BEDS, Glorieta, GLORIETA_LAMPS, GLORIETA_SEATS, plantGlorieta } from '../src/glorieta'
 import { plantBanks, River as Segura } from '../src/river'
+import { settle, type Diver } from '../src/quay'
 import { wallOff } from '../src/plaza'
 import { Hill, SUMMIT } from '../src/hill'
 import { cut, Solids } from '../src/solid'
@@ -20,7 +21,7 @@ import { gunzipSync } from 'node:zlib'
 import { ShapeUtils, Vector2, type Mesh } from 'three'
 import { expect, test } from 'vitest'
 import { seeded, type Building, type City } from '../src/city'
-import { Collision, RIVER, SLOPE, STREET, WATER_Y, THINGS } from '../src/collision'
+import { Collision, QUAY, RIVER, SLOPE, STREET, WATER_Y, THINGS } from '../src/collision'
 import { Navigation } from '../src/navigation'
 import { Delivery, payment } from '../src/delivery'
 import { medal, Race, tracks } from '../src/races'
@@ -1282,4 +1283,43 @@ test('the sardine in the Segura: swimmers go around it, and nobody climbs out on
   }
   // From the railing of the old mills nobody falls into the water.
   for (let k = 1; k < 60; k++) { const x = -213 + (92 * k) / 60, z = 151.73 + ((x + 214.85) / 96.21) * 24.89; expect(w.clear({ x: x - 0.4, z: z + 1.6 }, { x: x + 0.4, z: z - 1.6 }, 0.5)).toBeLessThan(1) }
+}, 60000)
+
+test('the landing stage in the Segura: stairs down, solid floors, boats to stand in, and a way out of the water', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  if (c.sample) return
+  const w = new Collision(c), { quay } = new Segura(w), C = Math.cos(-0.239), S = Math.sin(-0.239)
+  const at = (u: number, v: number, y = 0): Diver => ({ x: -157.6 + C * u + S * v, z: 121.7 - S * u + C * v, y, vy: 0 })
+  // Down the stairs and up again: never more than one step at a time, and no gap.
+  let y = 0
+  for (let u = -8.5; u < 2.8; u += 0.05) { const f = quay.floor(at(u, -1.45, y)); expect(f).not.toBeNull(); expect(Math.abs(f! - y)).toBeLessThan(0.2); y = f! }
+  expect(y).toBeCloseTo(-2.82, 2)
+  for (let u = 2.8; u > -8.5; u -= 0.05) { const f = quay.floor(at(u, -1.45, y)); expect(f).not.toBeNull(); expect(f! - y).toBeLessThan(0.2); y = f! }
+  expect(y).toBe(0)
+  // From the stage into each boat without touching the water, and through the air onto the stage.
+  for (const [u, v] of [[-2.2, 4.4], [-0.6, 4.5], [1, 4.4], [2.6, 4.5], [3.78, 0.4]]) for (let k = 0; k <= 40; k++) {
+    const e = Math.max(-2.5, Math.min(2.5, u)), g = v > 2 ? 2 : 0.4, f = quay.floor(at(e + ((u - e) * k) / 40, g + ((v - g) * k) / 40, -2.82))
+    expect(f, `boat ${u} ${v}, ${k}`).not.toBeNull(); expect(f).toBeLessThan(-2.8)
+  }
+  for (const [u, v, h] of [[0, 0, -2.82], [1, 4.4, -3.14]]) {
+    const p = at(u, v, -0.01); let how = ''
+    for (let i = 0; i < 120 && how !== 'land'; i++) how = settle(p, quay.floor(p), 1 / 60, -4.52)
+    expect(how).toBe('land')
+    for (let i = 0; i < 20; i++) expect(settle(p, quay.floor(p), 1 / 60, -4.52)).toBe('stand')
+    expect(p.y).toBeCloseTo(h, 2)
+  }
+  // Railings, and the wall of the bank.
+  const stop = (a: Diver, u: number, v: number, level: number) => { const b = at(u, v), d = Math.hypot(b.x - a.x, b.z - a.z), q = { x: a.x, z: a.z }; for (let i = 0; i < d / 0.05 + 40; i++) { q.x += ((b.x - a.x) / d) * 0.05; q.z += ((b.z - a.z) / d) * 0.05; w.push(q, 0.35, level) } return { u: C * (q.x + 157.6) - S * (q.z - 121.7), v: S * (q.x + 157.6) + C * (q.z - 121.7) } }
+  expect(stop(at(-5, -1.45), -5, 3, STREET).v).toBeLessThan(-0.7)
+  expect(stop(at(-5, -1.45), -5, 3, QUAY).v).toBeLessThan(-0.7)
+  expect(stop(at(-5, -4), -5, 0, STREET).v).toBeLessThan(-2.3)
+  expect(stop(at(0, 0), 0, -5, QUAY).v).toBeGreaterThan(-2)
+  expect(stop(at(0, 1), -6, 1, QUAY).u).toBeGreaterThan(-3)
+  expect(stop(at(-7.85, -5), -7.85, -1.5, STREET).v).toBeGreaterThan(-1.7) // the way to the stairs is open
+  // Swimmers reach the stage from the river and climb out, not in the middle of the water.
+  for (const [u, v] of [[-3.5, 1.5], [0.2, 7], [5.6, 0.4], [2.6, 7]]) { const p = at(u, v, -4.52), up = quay.climb(p); expect(up).not.toBeNull(); expect(quay.floor({ ...up!, vy: 0 })).toBe(up!.y) }
+  expect(quay.climb(at(0, 10, -4.52))).toBeNull()
+  // Nothing of it stands on a footpath, and people in the street do not notice the floors.
+  expect(quay.floor(at(-7.85, -3.5))).toBeNull()
+  for (let u = -12; u < 6; u += 0.5) expect(w.isFree(at(u, -4).x, at(u, -4).z, 0.4), `path ${u}`).toBe(true)
 }, 60000)

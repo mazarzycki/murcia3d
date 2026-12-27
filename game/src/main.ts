@@ -16,7 +16,7 @@ import { Motorway } from './motorway'
 import { Tram, type Stop } from './tram'
 import { type Arrival, Cab } from './cab'
 import { Coach } from './coach'
-import { Collision, RIVER, STREET, THINGS as LOOSE, WATER_Y } from './collision'
+import { Collision, QUAY, RIVER, STREET, THINGS as LOOSE, WATER_Y } from './collision'
 import { language, missing, setLanguage, tr, translatePage } from './i18n'
 import { Input } from './input'
 import { Minimap, streetAt } from './minimap'
@@ -34,6 +34,7 @@ import { Squares, tables } from './squares'
 import { Florida, plantGarden } from './floridablanca'
 import { Gardens, plantSquares } from './gardens'
 import { Glorieta, plantGlorieta } from './glorieta'
+import { settle } from './quay'
 import { plantBanks, River } from './river'
 import { loadHill } from './hill'
 import { loadHorizon } from './horizon'
@@ -724,7 +725,7 @@ async function start() {
   let tapped: Goal | null = null
   function noCab() {
     return seat ? 'Leave the match first.' : race.running ? 'Finish the race first.' : delivery.active ? 'Finish your delivery first.' : taxi.state !== 'off' ? 'You are at work. Finish your shift first.'
-      : story.mission ? 'Finish your job for Lola first, or stop it under Story.' : police.stars ? 'Nobody stops for you while the police are looking for you.' : player.y < 0 || (driving && driving.y < 0) ? 'Get out of the water first.' : ''
+      : story.mission ? 'Finish your job for Lola first, or stop it under Story.' : police.stars ? 'Nobody stops for you while the police are looking for you.' : player.y < WATER_Y || (driving && driving.y < 0) ? 'Get out of the water first.' : player.y < 0 ? 'Go up to the street first.' : ''
   }
   function callCab() {
     big.hide()
@@ -1377,8 +1378,9 @@ async function start() {
     if (seat) return wantHome()
     if (penalties.on) { penalties.stop(); return }
     if (player.y < 0) {
-      const p = player.y < WATER_Y ? world.climbSpot(player) : null
-      if (p) { player.x = p.x; player.z = p.z; player.y = player.vy = player.pace = 0 }
+      if (player.y >= WATER_Y) return
+      const up = segura?.quay.climb(player), p = up ?? world.climbSpot(player)
+      if (p) { player.x = p.x; player.z = p.z; player.y = up?.y ?? 0; player.vy = player.pace = 0 }
       return
     }
     if (driving) {
@@ -1463,15 +1465,12 @@ async function start() {
       if (fall.time <= 0) player.down = 0
     } else {
       const size = Math.min(1, Math.hypot(input.moveX, input.moveY))
-      const inRiver = player.y < 0 || world.overWater(player.x, player.z), swims = player.y <= AFLOAT + 0.05
+      const floor = segura?.quay.floor(player) ?? null, swims = floor === null && player.y <= AFLOAT + 0.05, inRiver = floor === null ? player.y < 0 || world.overWater(player.x, player.z) : player.y > floor + 0.25
       const target = size > 0.12 ? size * (swims ? (input.run ? 3.4 : 2) : input.run ? (energy > 0 ? 9 : 7.2) : 3) : 0
       player.pace += (target - player.pace) * (swims ? 0.05 : inRiver ? 0.01 : 0.18)
-      if (inRiver && !swims) {
-        const before = player.y
-        player.vy -= 20 * STEP
-        player.y = Math.max(AFLOAT, player.y + player.vy * STEP)
-        if (before > WATER_Y && player.y <= WATER_Y) { splash.at(player.x, player.z, 1); sound?.splash(player, 1); say('Swim to a bank to climb out') }
-      }
+      const how = !swims && (inRiver || floor !== null) ? settle(player, floor, STEP, AFLOAT) : null
+      if (how === 'splash') { splash.at(player.x, player.z, 1); sound?.splash(player, 1); say('Swim to a bank to climb out') }
+      if (how === 'land') sound?.step('hard', 6)
       const flat = swims && target ? 1 : 0
       player.flat += (flat - player.flat) * 0.07
       if (target) {
@@ -1483,7 +1482,8 @@ async function start() {
       player.x += Math.sin(player.heading) * player.pace * STEP
       player.z += Math.cos(player.heading) * player.pace * STEP
       if (player.y === 0) for (const c of cars) keepOut(player, c)
-      solids.step(player); world.push(player, 0.35, player.y < -0.6 ? RIVER : STREET | LOOSE)
+      solids.step(player); world.push(player, 0.35, player.y < -0.6 ? (floor === null ? RIVER : QUAY) : STREET | LOOSE)
+      if (player.y < 0 && player.y > -0.5 && !world.overWater(player.x, player.z)) player.y = player.vy = 0 // from the last step to the street
       rock?.walk(from, player)
       const beat = Math.floor((player.stride + 1.2) / Math.PI)
       player.stride += player.pace * STEP * 2.3 + (swims ? 0.02 : 0)
@@ -1603,27 +1603,30 @@ async function start() {
     }
     const room_ = interiors.inside, want = room_ && room_.height < 5 ? 3.1 : driving ? (driving.bike ? 4.9 : 6.6) + fast * 2.2 : 4.6
     // Follows falls smoothly and stays just above the water while swimming.
-    level += ((driving ? driving.y : player.y < 0 ? player.y + 0.75 : rise(player)) - level) * (1 - Math.exp(-9 * dt))
+    level += ((driving ? driving.y : player.y < WATER_Y ? player.y + 0.75 : player.y < 0 ? player.y : rise(player)) - level) * (1 - Math.exp(-9 * dt))
     const eye = (driving ? 1.5 : 1.55) + level, low = level < -1 ? WATER_Y + 0.4 : 0.5
     // Below the horizon the camera stays put and tilts up instead, to see towers and facades.
     const tilt = Math.max(-0.04, pitch), up = tilt - pitch
     const back = Math.cos(tilt) * want
     const end = { x: t.x - Math.sin(yaw) * back, z: t.z - Math.cos(yaw) * back }
     const room = world.clear(t, end, eye + Math.sin(tilt) * want, level < -1 ? RIVER : STREET)
-    const allowed = room < 1 ? Math.max(0.7, want * room - 0.45) : want
+    const allowed = room < 1 ? Math.max(0.7, want * room - (level < -1 ? 0.25 : 0.45)) : want
     dist = allowed < dist ? allowed : dist + (allowed - dist) * (1 - Math.exp(-4 * dt))
-    let lift = 0 // On the rock the camera looks over the ground behind you, and comes closer in front of a cliff.
-    if (rock && !room_) for (let d = 0.6; d <= dist; d += 0.2) {
-      const over = (rise({ x: t.x - Math.sin(yaw) * Math.cos(tilt) * d, z: t.z - Math.cos(yaw) * Math.cos(tilt) * d }) + 0.45 - eye - Math.sin(tilt) * d) / d
+    let lift = 0 // On the rock and at the river the camera looks over the ground behind you, and comes closer in front of a cliff.
+    const deep = level < -0.05, ground = (x: number, z: number) => deep && world.overWater(x, z) ? segura?.quay.floor({ x, z, y: 0, vy: 0 }) ?? WATER_Y : rise({ x, z })
+    if ((rock || deep) && !room_) for (let d = 0.6; d <= dist; d += 0.2) {
+      const over = (ground(t.x - Math.sin(yaw) * Math.cos(tilt) * d, t.z - Math.cos(yaw) * Math.cos(tilt) * d) + 0.45 - eye - Math.sin(tilt) * d) / d
       if (over > 0.42) { dist = Math.max(0.9, d - 0.2); break }
       lift = Math.max(lift, over)
     }
+    // With the wall of the river right behind you, it looks over your head.
+    const above = deep && !driving ? Math.max(0, Math.min(1, (2.4 - dist) / 1.3)) * 0.8 : 0
     camera.position.set(
       t.x - Math.sin(yaw) * Math.cos(tilt) * dist,
-      Math.max(low, eye + (Math.sin(tilt) + lift) * dist + (driving ? Math.max(0, 3.4 - dist) * 0.55 : 0)),
+      Math.max(low, eye + (Math.sin(tilt) + lift) * dist + (driving ? Math.max(0, 3.4 - dist) * 0.55 : above)),
       t.z - Math.cos(yaw) * Math.cos(tilt) * dist)
     if (room_) camera.position.y = Math.min(camera.position.y, room_.height - 0.4)
-    camera.lookAt(t.x, eye + Math.tan(up) * dist, t.z)
+    camera.lookAt(t.x, eye + Math.tan(up) * dist + above * 0.7, t.z)
     camera.fov = (camera.aspect < 1 ? 74 : 60) + fast * 12
     camera.updateProjectionMatrix()
   }
@@ -1813,8 +1816,8 @@ async function start() {
     $('run').hidden = !!driving
     if (seat !== wasSeat) { wasSeat = seat; $('run').textContent = tr(seat ? 'Zoom' : 'Run'); $('hud').classList.toggle('seated', !!seat) }
     if (driving) $('speed').firstElementChild!.textContent = String(Math.round(Math.abs(driving.speed) * 3.6))
-    const wading = player.y < 0 && !driving
-    const show = wading ? !!world.climbSpot(player) : driving ? Math.abs(driving.speed) <= 4 && driving.y === 0 : !!nearestCar()
+    const wading = player.y < WATER_Y && !driving
+    const show = wading ? !!(segura?.quay.climb(player) ?? world.climbSpot(player)) : player.y < 0 && !driving ? false : driving ? Math.abs(driving.speed) <= 4 && driving.y === 0 : !!nearestCar()
     $('use').hidden = !!seat || fall.time > 0 || (!show && !penalties.on)
     $('exit').hidden = !seat
     $('stick').hidden = penalties.on || !!seat

@@ -2,9 +2,10 @@ import * as THREE from 'three'
 import { seeded, type City } from './city'
 import { WATER_Y, type Collision } from './collision'
 import { plain, type Front, type Win } from './fronts'
-import { bar, cyl } from './gardens'
+import { bar } from './gardens'
 import { Jets, NOISE } from './jets'
 import { gable, type House } from './parts'
+import { Quay } from './quay'
 import { box, join, tinted } from './shapes'
 import { dark } from './textures'
 
@@ -34,14 +35,13 @@ export function riverWater(reflections: THREE.Texture) {
 
 /** Outside of the northern bank, from west to east: where reeds and bushes stand in the water. */
 const BANK: P2[] = [[-243, 103.7], [-227.1, 104.6], [-193, 110.8], [-126.4, 127], [-107.5, 132.6], [-88, 137.7]], SOUTH: P2[] = [[-92.5, 181.4], [-102.4, 183.8], [-117.5, 190.3]]
-const DOCK: P2 = [-157.6, 121.7], DOCK_TURN = -0.239
 export function plantBanks(city: City) {
   const own = (city.planted ??= []), r = seeded(917)
   for (const [line, gap] of [[BANK, 0.95], [SOUTH, 1.3]] as [P2[], number][]) for (let i = 0; i + 1 < line.length; i++) {
     const [ax, az] = line[i], [bx, bz] = line[i + 1], l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l, side = line === BANK ? 1 : -1
     for (let s = 0; s < l; s += gap * (0.7 + r() * 0.6)) {
       const x = ax + dx * s, z = az + dz * s, wild = Math.sin(x * 0.21) + Math.sin(x * 0.083 + 1.3), seen = x > -206 && x < -166 // lower in front of the sardine
-      if (line === BANK && x > -163.5 && x < -151.5) continue
+      if (line === BANK && x > -168 && x < -146.5) continue // the landing stage
       if (wild < -1.35) continue
       const o = 0.55 + r() * (seen ? 1.1 : 2.2), px = x - dz * o * side, pz = z + dx * o * side
       if (r() < 0.62) own.push(px, pz, 5, (seen ? 0.86 : 1.18) + r() * 0.42, 1, WATER_Y - 0.15); else own.push(px, pz, 8, (seen ? 1.15 : 1.5) + r() * 0.7, 1.15, WATER_Y - 0.25)
@@ -148,20 +148,9 @@ function sardine() {
   return { parts, mouth: [mx - 0.05, my + 0.02, mz] as const, head: [...Array.from({ length: 10 }, (_, i): P2 => { const p = skin((i / 9) * 0.96, 0); return [p[0], p[2]] }), ...Array.from({ length: 10 }, (_, i): P2 => { const p = skin((1 - i / 9) * 0.96, Math.PI); return [p[0], p[2]] })], tail: edgeOf(t => 0.45 - Math.abs(t - 3) * 0.06, 6) }
 }
 
-/** A rowing boat, white and blue. */
-function boat(blue: string) {
-  const g: THREE.BufferGeometry[] = [], ring = (y: number, k: number, n = 14): number[][] => Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.2832, c = Math.cos(a), s = Math.sin(a); return [s * 0.68 * k * (1 - Math.max(0, c) ** 3 * 0.55), y + (Math.abs(c) ** 4) * 0.1, c * 1.85 * (0.86 + k * 0.14)] })
-  const skirt = (a: number[][], b: number[][], c: string) => { const p: number[] = []; a.forEach((q, i) => { const j = (i + 1) % a.length; p.push(...q, ...a[j], ...b[j], ...q, ...b[j], ...b[i]) }); const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); o.computeVertexNormals(); g.push(tinted(o, c)) }
-  const low = ring(-0.12, 0.62), mid = ring(0.2, 0.92), top = ring(0.42, 1), floor = ring(0.02, 0.7)
-  skirt(low, mid, blue); skirt(mid, top, '#f1f0eb'); skirt(top, floor, '#cfd6d8')
-  const f = new THREE.Shape(floor.map(q => new THREE.Vector2(q[0], -q[2]))); g.push(tinted(new THREE.ShapeGeometry(f).rotateX(-Math.PI / 2).translate(0, 0.03, 0), '#9fb0b8'))
-  for (const z of [-1, 0, 0.95]) g.push(box(1.16 - Math.abs(z) * 0.2, 0.05, 0.28, 0, 0.3, z, '#b98f5e'))
-  g.push(bar([0.75, 0.45, -0.2], [0.2, 0.36, 1.3], 0.025, '#c9a877', 5), bar([-0.75, 0.45, -0.2], [-0.2, 0.36, 1.3], 0.025, '#c9a877', 5))
-  return g.map(q => { const k = q.index ? q.toNonIndexed() : q; if (k.getAttribute('uv')) k.deleteAttribute('uv'); return k })
-}
-
 export class River {
   readonly group = new THREE.Group()
+  readonly quay: Quay
   private jets = new Jets()
   private stream: THREE.Mesh
   private foam: THREE.ShaderMaterial
@@ -169,9 +158,9 @@ export class River {
   constructor(world: Collision) {
     const hard: THREE.BufferGeometry[] = [], loose: THREE.BufferGeometry[] = [], flat = (g: THREE.BufferGeometry) => { const q = g.index ? g.toNonIndexed() : g; if (q.getAttribute('uv')) q.deleteAttribute('uv'); return q }
     const place = (to: THREE.BufferGeometry[], g: THREE.BufferGeometry[], x: number, y: number, z: number, a: number) => { to.push(join(g.map(flat)).applyMatrix4(new THREE.Matrix4().makeRotationY(a).setPosition(x, y, z))) }
-    const block = (x: number, z: number, a: number, w: number, d: number) => { const c = Math.cos(a), s = Math.sin(a); world.addIsland([[-w, -d], [w, -d], [w, d], [-w, d]].flatMap(([u, v]) => [x + c * u + s * v, z - s * u + c * v])) }
+    this.quay = new Quay(world, hard, loose)
 
-    const fish = sardine(); hard.push(...fish.parts.map(flat)); world.addIsland(fish.head.flat()); world.addIsland(fish.tail.flat())
+    const fish = sardine(); hard.push(...fish.parts.map(flat)); world.addIsland(fish.head.flat(), -0.8); world.addIsland(fish.tail.flat(), -0.8)
     const [mx, my, mz] = fish.mouth
     this.stream = this.jets.streams([0, 1, 2, 3].map(i => ({ x: mx, y: my, z: mz + (i - 1.5) * 0.03, vx: -7.3 - i * 0.12, vy: 3.5 + i * 0.05, vz: (i - 1.5) * 0.06, end: WATER_Y, wide: 0.05, more: 0.13 })), 18)
     const fall = (3.5 + Math.sqrt(3.5 * 3.5 + 19.62 * (my - WATER_Y))) / 9.81
@@ -193,22 +182,6 @@ export class River {
     })
     const splash = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 5.5).rotateX(-Math.PI / 2).translate(mx - 7.5 * fall, WATER_Y + 0.03, mz), this.foam)
 
-    // The landing stage with rowing boats
-    {
-      const [x, z] = DOCK, a = DOCK_TURN, g: THREE.BufferGeometry[] = []
-      for (let i = 0; i < 12; i++) for (let j = 0; j < 9; j++) if ((i + j) % 1 === 0) g.push(box(0.47, 0.4, 0.47, -2.75 + i * 0.5, 0.18, -2 + j * 0.5, (i + j) % 2 ? '#a9bfcc' : '#b7cad5'))
-      for (const u of [-2.9, 2.9]) for (const v of [-2.1, 0, 2.1]) g.push(cyl(0.05, 0.05, 1.1, u, 0.3, v, '#dfe3e4', 7)); for (const u of [-2.9, 2.9]) g.push(bar([u, 1.35, -2.1], [u, 1.35, 2.1], 0.03, '#dfe3e4', 5))
-      g.push(box(1.1, 0.08, 2.9, 0, 1.55, -2.35, '#8f7a60').rotateX(0)); for (const u of [-0.55, 0.55]) g.push(bar([u, 1.6, -3.7], [u, 1.6, -0.95], 0.03, '#dfe3e4', 5))
-      place(hard, g, x, WATER_Y, z, a); block(x, z, a, 3.05, 2.3)
-      const c = Math.cos(a), s = Math.sin(a), spot = (u: number, v: number): P2 => [x + c * u + s * v, z - s * u + c * v]
-      for (const [u, v, t, k] of [[-2.2, 4.4, 0.05, '#2f6d9c'], [-0.6, 4.5, -0.06, '#2f6d9c'], [1, 4.4, 0.03, '#3a7fa8'], [2.6, 4.5, 0.1, '#2f6d9c'], [4.4, 0.4, 0.04, '#3a7fa8']] as [number, number, number, string][]) { const [p, q] = spot(u, v); place(loose, boat(k), p, WATER_Y + 0.02, q, a + t); block(p, q, a + t, 0.62, 1.75) }
-    }
-    { // The boat for trips on the river
-      const g = [box(2.5, 0.75, 7.6, 0, 0.2, 0, '#ecebe6'), box(2.56, 0.16, 7.7, 0, 0.5, 0, '#2d5f8c'), box(2.3, 0.06, 7.2, 0, 0.59, 0, '#a08a6a'), box(2.5, 0.08, 6, 0, 2.55, 0.1, '#e9eef0'), box(0.9, 0.7, 0.6, 0, 0.95, 3, '#d9dcdc')]
-      for (const u of [-1.15, 1.15]) { for (const v of [-2.8, -0.9, 1, 2.9]) g.push(cyl(0.03, 0.03, 1.95, u, 0.6, v, '#cfd4d6', 6)); g.push(bar([u, 1.35, -3.4], [u, 1.35, 3.4], 0.025, '#cfd4d6', 5)) }
-      for (let i = 0; i < 5; i++) for (const u of [-0.65, 0.65]) g.push(box(0.8, 0.07, 0.4, u, 0.98, -2.7 + i * 1.05, '#3d6f98'), box(0.8, 0.45, 0.06, u, 1.2, -2.92 + i * 1.05, '#3d6f98'))
-      place(loose, g, -108.9, WATER_Y, 177.6, 2.35); block(-108.9, 177.6, 2.35, 1.35, 3.9)
-    }
     // Mounds of earth below the trees that stand in the water
     for (const [x, z, w] of [[-216, 108.6, 2.3], [-142.5, 125.4, 2], [-101.2, 182, 1.8]]) hard.push(flat(tinted(new THREE.SphereGeometry(1, 14, 8).scale(w, 0.55, w * 0.8).translate(x, WATER_Y - 0.1, z), '#6b5f48')))
     // Boxes with geraniums on the railing of the mills
