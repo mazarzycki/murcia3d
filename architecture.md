@@ -106,6 +106,8 @@ murcia-open-world/
     │   ├── carver.ts             Tools for carved stone
     │   ├── landmarks.ts          Bridges
     │   ├── domingo.ts            Real houses on Plaza de Santo Domingo and Plaza de Julián Romea
+    │   ├── floridablanca.ts      Jardín de Floridablanca: railings, gates, monuments, fountain, plants
+    │   ├── carmen.ts             Church of El Carmen
     │   ├── gardens.ts            Flower beds, pergola, kiosks, monuments and lamps there
     │   ├── loading.ts            The Play button fills up while the game loads
     │   ├── pace.ts               Lighter graphics by themselves on slow phones
@@ -287,7 +289,9 @@ This is not legal advice.
 - `squares.ts`: awnings with tables, the stone cross with its chains, the fountain and the pots. The cloth of the awnings opens where it would hide you.
 - `domingo.ts`: the same for Plaza de Santo Domingo and Plaza de Julián Romea. Its list `NORTH` is added to `HOUSES`. `parts.ts` has what both files share: rows of flats, shops, tiled roofs, round shapes. A house can have a `roof`, and `loose` parts that stand free, such as the canopy of the theatre. The passage below the arch is opened in `build_city.py` (`ARCH`).
 - `gardens.ts`: flower beds with benches, the pergola, kiosks, monuments, lamps. `plantSquares` runs before the collisions and gives the mapped trees there their real kind (`trees.ts` has the big ficus, the clipped laurel, yuccas and the dark trees beside the theatre). `noLamps` keeps the usual street lamps out of the middle.
-- The paving of these squares comes with the map: `old_town.py` and `santo_domingo.py` cut it into shapes that do not overlap, `m` names the stone (`STONES` in `chunk.ts`), `t` says how its pattern lies. Streets with `m` have no kerbs.
+- `floridablanca.ts`: the garden. `plantGarden` runs before the collisions and takes the place of the mapped trees there. `RING` is the line of the railings, `GATES` the openings in it; the railings are one see-through picture, so they cost two triangles for each panel. `gardenLamps` and `gardenSeats` find places for lamps and benches: beside the walks, never on them, benches turned to the walk. Plants keep away from every footpath in the map. `ficusFoot` in `trees.ts` gives the line around the roots of a big ficus, from the same numbers that draw them.
+- `carmen.ts`: the church beside it, one more entry in `HOUSES`.
+- The paving of these squares comes with the map: `old_town.py`, `santo_domingo.py` and `floridablanca.py` cut it into shapes that do not overlap, `m` names the stone (`STONES` in `chunk.ts`), `t` says how its pattern lies. Streets with `m` have no kerbs.
 - `cathedral.ts`: the outside of the Cathedral. x runs from the main front to the east end, z to the south, in metres from the middle of the front.
   - Two meshes: `body` (about 60,000 triangles) is always there, `detail` (180,000: statues, balusters, leaves, window bars) only when you are closer than about 250 m.
   - `carver.ts` has the tools: `run` draws a moulding along a wall, `lathe` round pieces, `arch` openings, `hood` curved cornices. `both` moves the two meshes to the same place.

@@ -104,3 +104,11 @@ export function turned(t: Batch, x: number, z: number, line: P2[], colour: strin
 }
 /** The outline of half a ball for turned(): radius, height, lower edge. */
 export const bowl = (r: number, h: number, y: number, n = 6, end = 0.96): P2[] => Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * 1.5708 * end; return [Math.cos(a) * r, y + Math.sin(a) * h] })
+
+/** A standing figure of stone: robe, chest, head and one raised arm. */
+export function figure(g: Front, m: number, y: number, h: number, d: number, c: string, arm: 0 | 1 | -1 = 0) {
+  const w = h * 0.15
+  g.column(m, d, y, y + h * 0.5, w * 1.05, c, 0.85); g.column(m, d, y + h * 0.5, y + h * 0.8, w * 0.9, c, 1.12); g.column(m, d, y + h * 0.8, y + h * 0.85, w * 0.42, c); g.column(m, d, y + h * 0.84, y + h * 0.93, w * 0.42, c, 1.2); g.column(m, d, y + h * 0.93, y + h, w * 0.5, c, 0.45)
+  for (const k of [-1, 1]) if (k !== arm) g.box(m + k * w * 1.15 - w * 0.25, m + k * w * 1.15 + w * 0.25, y + h * 0.42, y + h * 0.78, d - w * 0.2, d + w * 0.45, c)
+  if (arm) { g.box(m + arm * w * 1.3 - w * 0.25, m + arm * w * 1.3 + w * 0.25, y + h * 0.7, y + h * 0.95, d - w * 0.2, d + w * 0.4, c); g.plate([[m + arm * w * 1.7, y + h * 0.98], [m + arm * w * 1.7, y + h * 1.06], [m - arm * w * 0.9, y + h * 1.24], [m - arm * w * 0.9, y + h * 1.12]], d - w * 0.6, '#a08a6c', g.body, w * 0.45) }
+}

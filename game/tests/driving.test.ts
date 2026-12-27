@@ -5,6 +5,7 @@ import { bays, lookOf, LOOKS } from '../src/granvia'
 import { addOldTown, HOUSES, houseShops } from '../src/oldtown'
 import { Squares, tables } from '../src/squares'
 import { Gardens, plantSquares, noLamps } from '../src/gardens'
+import { Florida, gardenLamps, gardenSeats, inGarden, plantGarden } from '../src/floridablanca'
 import { wallOff } from '../src/plaza'
 import { Hill, SUMMIT } from '../src/hill'
 import { cut, Solids } from '../src/solid'
@@ -1178,4 +1179,50 @@ test('on Plaza de Santo Domingo and Plaza de Julián Romea nothing stands in the
   while (todo.length) { const [x, z] = todo.pop()!, k = key(x, z); if (seen.has(k) || x < -250 || x > -10 || z < -440 || z > -300 || !w.isFree(x, z, 0.4)) continue; seen.add(k); todo.push([x + 0.5, z], [x - 0.5, z], [x, z + 0.5], [x, z - 0.5]) }
   for (const [x, z] of [[-85.5, -391], [-70, -374], [-62, -396], [-30, -378], [-112, -351.6], [-125, -347.5], [-196, -335], [-217, -372], [-171, -400], [-228, -345], [-55, -360], [-95, -410], [-83, -369]]) { let on = false; for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) on ||= seen.has(key(x + a / 2, z + b / 2)); expect([x, z, on]).toEqual([x, z, true]) }
   for (const [x, z] of [[-45, -391], [-83, -395], [-88, -387], [-70, -385], [-84.7, -372.4], [-67, -400.2], [-167.4, -325.6]]) expect([x, z, seen.has(key(x, z))]).toEqual([x, z, false])
+}, 120000)
+
+const inRing = (r: number[], x: number, z: number) => { let on = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) on = !on; return on }
+test('Jardín de Floridablanca: every path is free, every gate is open, and nobody walks through its railings', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  if (!addOldTown(c)) return
+  plantSquares(c); plantGarden(c)
+  expect(c.planted!.filter((k, i) => i % 6 === 2 && k === 9 && inGarden(c.planted![i - 2], c.planted![i - 1])).length).toBe(10)
+  expect(c.planted!.every(Number.isFinite)).toBe(true)
+  const w = new Collision(c); wallOff(c, w)
+  const g = new Florida(w, c)
+  for (const m of g.group.children as Mesh[]) { const a = m.geometry.getAttribute('position').array; expect(a.length).toBeGreaterThan(300); expect(a.every(Number.isFinite)).toBe(true) }
+  const near = (x: number, z: number) => x > -200 && x < -38 && z > 262 && z < 468 && !(x < -188 && z < 272), blocked: number[][] = []
+  let checked = 0
+  for (const { p: l } of c.roads) for (let i = 0; i + 3 < l.length; i += 2) {
+    const n = Math.ceil(Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]) / 0.5)
+    for (let k = 0; k <= n; k++) { const x = l[i] + ((l[i + 2] - l[i]) * k) / n, z = l[i + 1] + ((l[i + 3] - l[i + 1]) * k) / n; if (!near(x, z)) continue; checked++; if (!w.isFree(x, z, 0.4)) blocked.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10]) }
+  }
+  expect(blocked).toEqual([]); expect(checked).toBeGreaterThan(3000)
+  expect(gardenLamps(c).length).toBeGreaterThan(30)
+  // Benches and lamps stand beside the slabs, not on them, and every bench looks at a path.
+  const paved = (x: number, z: number) => c.surfaces.some(q => { if (q.m !== 'walk') return false; let on = false; for (const r of q.r) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) on = !on; return on })
+  const seats = gardenSeats(c), lamps = gardenLamps(c), wrong: number[][] = []
+  for (let i = 0; i < c.planted!.length; i += 6) { const [x, z, kind] = c.planted!.slice(i, i + 3); if (inGarden(x, z) && (paved(x, z) || (kind !== 9 && seats.some(q => Math.hypot(q.x - x, q.z - z) < 1.4)))) wrong.push([x, z, kind]) }
+  expect(wrong).toEqual([])
+  expect(seats.length).toBeGreaterThan(18)
+  expect(c.street.benches.filter(([x, z]) => inGarden(x, z))).toEqual([])
+  for (const [x, z] of lamps) expect([x, z, paved(x, z)]).toEqual([x, z, false])
+  for (const [n, q] of seats.entries()) {
+    const u = Math.cos(q.a), v = Math.sin(q.a)
+    expect([q.x, q.z, [-0.95, 0.95].some(k => [-0.1, 0.5].some(o => paved(q.x + u * k + v * o, q.z - v * k + u * o)))]).toEqual([q.x, q.z, false])
+    expect([q.x, q.z, Math.min(...[0.8, 1.2, 1.6, 2, 2.6, 3.2].map(d => (paved(q.x + v * d, q.z + u * d) || c.surfaces.some(e => e.m === 'sand' && inRing(e.r[0], q.x + v * d, q.z + u * d)) ? d : 9)))].at(-1)).toBeLessThan(4)
+    for (const o of seats.slice(n + 1)) expect(Math.hypot(o.x - q.x, o.z - q.z)).toBeGreaterThan(4)
+    for (const l of lamps) expect(Math.hypot(l[0] - q.x, l[1] - q.z)).toBeGreaterThan(1.4)
+  }
+  // The roots of the big ficus stop you from every side.
+  for (let i = 0; i < c.planted!.length; i += 6) { const [x, z, kind, size] = c.planted!.slice(i, i + 4); if (kind !== 9 || !inGarden(x, z)) continue; for (let k = 0; k < 48; k++) { const a = k * 0.1309, open = w.clear({ x: x + Math.cos(a) * 6, z: z + Math.sin(a) * 6 }, { x, z }, 0.9); expect([x, z, k, 6 * (1 - open) > 1.85 * size]).toEqual([x, z, k, true]) } }
+  // From the middle of the garden you reach the street only through the gates.
+  const reach = (shut: boolean) => {
+    const seen = new Set<string>(), todo: [number, number][] = [[-119.3, 381.4]], key = (x: number, z: number) => `${Math.round(x * 2)},${Math.round(z * 2)}`, gates = [[-182.2, 278.5], [-176.1, 275.6], [-164.8, 346], [-121.4, 328.3], [-62.9, 409.5], [-58.4, 445.2], [-128.6, 441.6], [-133.9, 439.6]]
+    while (todo.length) { const [x, z] = todo.pop()!, k = key(x, z); if (seen.has(k) || !near(x, z) || (shut && gates.some(q => Math.hypot(q[0] - x, q[1] - z) < 3.2)) || !w.isFree(x, z, 0.3)) continue; seen.add(k); todo.push([x + 0.5, z], [x - 0.5, z], [x, z + 0.5], [x, z - 0.5]) }
+    return (x: number, z: number) => { for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) if (seen.has(key(x + a / 2, z + b / 2))) return true; return false }
+  }
+  const all = reach(false), closed = reach(true)
+  for (const [x, z] of [[-184, 275], [-168, 347], [-118.5, 326], [-60, 408], [-56.5, 448.5], [-135.5, 444], [-109.6, 370.6], [-90, 428], [-88, 388], [-150, 366], [-140, 410], [-157, 306], [-104, 436], [-75, 416]]) expect([x, z, all(x, z)]).toEqual([x, z, true])
+  for (const [x, z] of [[-184, 275], [-168.5, 348], [-117.5, 325], [-59.5, 406.5], [-56, 450], [-140, 446]]) expect([x, z, closed(x, z)]).toEqual([x, z, false])
 }, 120000)

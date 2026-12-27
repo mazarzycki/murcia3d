@@ -31,6 +31,7 @@ from shapely.ops import linemerge as line_merge, polygonize, unary_union
 
 from old_town import paving
 from santo_domingo import paving as paving_north
+from floridablanca import GARDEN, ground as garden_ground
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
@@ -566,10 +567,13 @@ def build(sample: bool = False) -> dict:
                             bed.buffer(3), unary_union(lots).buffer(4), cut.buffer(3), box(-9999, -9999, 9999, OLD_TOWN)] + ([arena.buffer(9), box(-1704, 6385, -1600, 6526)] if arena is not None else []))
         field = unary_union([p for p in polygons(pave.difference(town).buffer(-2).buffer(2)) if p.area > 500]).intersection(pave)
         pave = pave.difference(field)
+    if not sample:  # Jardín de Floridablanca has its own ground
+        path, park, pave = path.difference(GARDEN), park.difference(GARDEN), pave.difference(GARDEN)
     real = [] if sample else paving(bounds, solid, road, unary_union([gone, track, park]), [(r["n"], [(r["p"][i], -r["p"][i + 1]) for i in range(0, len(r["p"]), 2)]) for r in roads])
     if real:  # these squares have their own stones
         there = unary_union([shape for _, stones, _, shape in real if stones != "under"])
         real += paving_north(bounds, solid, road, unary_union([gone, track, park]), there)
+        real += garden_ground(bounds, solid, road)
         there = unary_union([shape for _, stones, _, shape in real if stones != "under"])
     ground = [(name, geom.difference(there) if real and name in ("road", "path", "pave") else geom) for name, geom in (
         ("road", road), ("path", path), ("park", park), ("pave", pave), ("water", river), ("tram", track), ("lot", lot), ("field", field))]

@@ -51,7 +51,17 @@ export function furniture(city: City, net: Navigation, world: Collision, christm
   many(shelter, clear(city.street.stops.map(s => kerb(s, 1.9)), 1, [[-1.6, 0.35], [-1.6, -0.75], [1.62, -0.75]], [[-1.1, -0.65], [-1.1, -0.25], [1.1, -0.25], [1.1, -0.65]], round(0.05).map(([x, z]) => [x + 2.1, z + 0.4])))
   many(sign, clear(city.street.taxis.map(s => kerb(s, 0.8)), 0.4, round(0.05)))
   const flat = (l: [number, number][]) => l.map(([x, z]) => ({ p: { x, z }, m: new THREE.Matrix4().makeTranslation(x, 0, z) }))
-  many(bench, clear(flat(city.street.benches), 0.5, [[-0.85, -0.24], [0.85, -0.24], [0.85, 0.21], [-0.85, 0.21], [-0.85, -0.24]]))
+  /** Turned towards the nearest path or street. */
+  const facing = ([x, z]: [number, number]) => {
+    let d = 1e9, a = 0
+    for (const { p } of city.roads) for (let i = 0; i + 3 < p.length; i += 2) {
+      if (Math.abs(p[i] - x) > 200 || Math.abs(p[i + 1] - z) > 200) continue
+      const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], t = Math.max(0, Math.min(1, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (dx * dx + dz * dz || 1))), u = p[i] + dx * t - x, v = p[i + 1] + dz * t - z, q = Math.hypot(u, v)
+      if (q < d) { d = q; a = q > 0.3 ? Math.atan2(u, v) : Math.atan2(-dz, dx) }
+    }
+    return { p: { x, z }, m: new THREE.Matrix4().makeRotationY(a).setPosition(x, 0, z) }
+  }
+  many(bench, clear(city.street.benches.map(facing), 0.5, [[-0.85, -0.24], [0.85, -0.24], [0.85, 0.21], [-0.85, 0.21], [-0.85, -0.24]]))
   many(fountain, clear(flat(city.street.fountains), 2, round(3.05)))
 
   if (christmas) {
