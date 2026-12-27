@@ -18,6 +18,7 @@ const CARDS: [find: string, title: string, fact: string][] = [
   ['Museo Ramón Gaya', 'Museo Ramón Gaya', 'Dedicated to the painter Ramón Gaya, who was born in Murcia in 1910.'],
   ['Palacio Episcopal de Murcia', 'Palacio Episcopal', 'The bishop’s palace from the 18th century, facing the Cathedral across Plaza del Cardenal Belluga.'],
   ['La Condomina', 'La Condomina', 'Real Murcia played here from 1924 to 2006. Today the club plays at Nueva Condomina, in the north of the city, and UCAM Murcia uses the old ground.'],
+  ['Plaza de Toros', 'Plaza de Toros', 'The bullring by the architect Justo Millán opened on 6 September 1887. No other in Spain had more seats at that time. Today concerts take place here too.'],
   ['Nueva Condomina', 'Nueva Condomina', 'The home of Real Murcia, opened in October 2006, with about 32,000 seats. Its name today is Estadio Enrique Roca. The matches in this game are invented.'],
   ['Cristo de Monteagudo', 'Cristo de Monteagudo', 'The statue on the castle is 14 metres tall and stands on a pedestal of 20 metres. It was unveiled in 1951. The first one, from 1926, was destroyed in the Civil War.'],
   ['Centro de Visitantes de Monteagudo', 'Monteagudo', 'The rock rises to 149 metres above the sea, with an Islamic castle on top. Remains of Bronze Age houses were found at its foot, and the visitor centre shows them.'],

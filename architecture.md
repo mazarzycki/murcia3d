@@ -153,7 +153,10 @@ murcia-open-world/
     │   ├── home.ts               Your flat: furniture, rest, medals, and a terrace with a live picture of the city
     │   ├── room.ts               Shared tools for building rooms
     │   ├── sidewalks.ts          Pavements, corners and crossings for people on foot
-    │   ├── stadium.ts            La Condomina: stands, pitch, spectators, scoreboard
+    │   ├── stadium.ts            La Condomina: west stand with its roof, open stands, corners, pitch, spectators, scoreboard
+    │   ├── bullring.ts           Plaza de Toros: round wall, main front, passage, rows, galleries, ring
+    │   ├── ringside.ts           Fence, yard walls, car park entrance, trees and houses around both
+    │   ├── masonry.ts            Walls with openings, round windows, bars, plaster and shadows for them
     │   ├── spectators.ts         People in the stands, in three levels of detail
     │   ├── match.ts              The friendly: players, ball, score, fans in the street
     │   ├── penalties.ts          Five shots against the keeper
@@ -302,6 +305,7 @@ This is not legal advice.
 - `glorieta.ts`: the square in front of it. `plantGlorieta` runs before the collisions; `onGlorieta` keeps generic lamps, benches and plants away, `GLORIETA_LAMPS` and `GLORIETA_SEATS` say where its own stand. The ground is `ground()` in `mapbuilder/glorieta.py`; both files list the same beds. The awnings of the terrace are one more row in `squares.ts`.
 - `river.ts`: `riverWater` is the material of the whole river. `River` holds the sardine (a skin over the outline `LINE`, with scales laid on it) and the `Quay`. `Collision.addIsland` keeps swimmers out of them without letting anyone climb out there. The old mills are one more entry in `HOUSES` (`RIVERSIDE`).
 - `quay.ts`: the stairs, the landing stage and the boats. `FLOORS` lists every flat place you can stand on below the street; `Quay.floor(p)` gives the height under someone, `Quay.climb(p)` where a swimmer can pull himself up, and `settle` moves someone up or down for one step (stand, fall, land, splash). Below the street the player keeps to walls of level `QUAY` while there is a floor, and of level `RIVER` in the water. The camera uses the same floors, so it looks over the stairs and the boats.
+- `stadium.ts`, `bullring.ts`, `ringside.ts`: the old ground, the bullring and what is around them. `addStadium`, `addBullring` and `addRingside` run before the collisions and swap the flat blocks of the land registry for outlines with a way in (`SOLID` in `stadium.ts` lists all walls and stands). Both are drawn with a `Carver` in a frame of their own: the stands with `rows` and `bend`, the ring bay by bay with `bay`. Every seat of the stadium is one copy in an `InstancedMesh`; spectators sit on the same places. The insides of the ring are only drawn when you are close or high above. `ringCeiling` keeps the camera below the ceiling of the passage. The paving is `ground()` in `mapbuilder/condomina.py`.
 - `jets.ts`: streams of water as ribbons along the path of the drops, and the surface of basins.
 - The paving of these squares comes with the map: `old_town.py`, `santo_domingo.py` and `floridablanca.py` cut it into shapes that do not overlap, `m` names the stone (`STONES` in `chunk.ts`), `t` says how its pattern lies. Streets with `m` have no kerbs.
 - `cathedral.ts`: the outside of the Cathedral. x runs from the main front to the east end, z to the south, in metres from the middle of the front.

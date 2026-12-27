@@ -72,6 +72,9 @@ python mapbuilder/build_city.py build
 | Glorieta de España: flower beds, pools, fountain, monument, palms | `game/src/glorieta.ts`, paving in `mapbuilder/glorieta.py` |
 | The sardine in the Segura, the old mills, reeds, colour of the water | `game/src/river.ts` |
 | Landing stage, its stairs and boats | `game/src/quay.ts` |
+| Old stadium La Condomina | `game/src/stadium.ts` |
+| Bullring | `game/src/bullring.ts` |
+| Fence, car park entrance and trees around them | `game/src/ringside.ts`, paving in `mapbuilder/condomina.py` |
 | Church of El Carmen and the museum beside it | `game/src/carmen.ts` |
 | Flower beds, pergola, kiosks, monuments and lamps on those two squares | `game/src/gardens.ts`, paving in `mapbuilder/santo_domingo.py` |
 | Paving, awnings and the cross on those squares | `mapbuilder/old_town.py`, `STONES` in `game/src/chunk.ts`, `game/src/squares.ts` |

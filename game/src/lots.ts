@@ -2,8 +2,8 @@ import type { City, Ring } from './city'
 import type { Collision } from './collision'
 import type { Navigation } from './navigation'
 
-/** Marked places on car parks, on both sides of their lanes: x, z and direction of each. */
-export function parkingBays(city: City, net: Navigation, world: Collision) {
+/** Marked places on car parks, on both sides of their lanes: x, z and direction of each. banned: where nobody may park. */
+export function parkingBays(city: City, net: Navigation, world: Collision, banned?: (x: number, z: number) => boolean) {
   const CELL = 40, cells = new Map<string, Ring[][]>(), out: number[] = [], taken = new Map<string, [number, number][]>()
   for (const s of city.surfaces) {
     if (s.k !== 'lot') continue
@@ -23,7 +23,7 @@ export function parkingBays(city: City, net: Navigation, world: Collision) {
       for (let d = 3; d < len - 2.4; d += 2.6) for (const s of [-1, 1]) {
         const o = (r.w / 2 + 2.6) * s, x = ax + dx * d - dz * o, z = az + dz * d + dx * o, h = Math.atan2(-dz * s, dx * s)
         const corner = (a: number, b: number): [number, number] => [x + Math.sin(h) * a + Math.cos(h) * b, z + Math.cos(h) * a - Math.sin(h) * b]
-        if (![[-2.3, -1.1], [-2.3, 1.1], [2.3, -1.1], [2.3, 1.1]].every(([a, b]) => { const p = corner(a, b); return (a < 0 || onLot(...p)) && !net.onRoad(...p, -0.15) }) || !onLot(x, z) || !world.isFree(x, z, 1.1)) continue
+        if (![[-2.3, -1.1], [-2.3, 1.1], [2.3, -1.1], [2.3, 1.1]].every(([a, b]) => { const p = corner(a, b); return (a < 0 || onLot(...p)) && !net.onRoad(...p, -0.15) }) || !onLot(x, z) || !world.isFree(x, z, 1.1) || banned?.(x, z)) continue
         const cx = Math.floor(x / 6), cz = Math.floor(z / 6)
         let free = true
         for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [px, pz] of taken.get(`${cx + a},${cz + b}`) ?? []) {

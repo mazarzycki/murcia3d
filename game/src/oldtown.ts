@@ -4,6 +4,7 @@ import { SOUTH } from './carmen'
 import { CENTRE } from './casino'
 import { hammer, palaceWing, porchEnd, porchInside, porchSide, townhall, townhallSide } from './consistorial'
 import { NORTH } from './domingo'
+import { RONDA } from './ringside'
 import { RIVERSIDE } from './river'
 import { brick, Front, plain, stone, tileRing, type Lit, type Shops, type Win } from './fronts'
 import { colour as tone, type P2 } from './granvia'
@@ -486,7 +487,7 @@ export const HOUSES: House[] = [
   { name: 'seminary', s: 95, at: [-20, 50], far: 60, h: h => (h > 12 ? 15.2 : h), side: '#cf9a66', bare: true, fronts: [[[[-5, 37], [-53, 19]], seminary(30)], [[[9, 52], [-5, 37]], seminary(null)]], roof: (t, c) => { tileRing(t, [c(9, 52), c(-5, 37), c(-53, 19), c(-60, 66)], 15.2, 0.8, 4.6, 1.7, '#c4794f') } },
   { name: 'seminary, east part', s: 232, at: [8, 60], far: 22, h: h => (h > 12 ? 15.2 : h), side: '#cf9a66', fronts: [[[[19, 63], [9, 52]], seminary(null)]] },
   { name: 'white balconies', s: 93, at: [-157, -18], far: 22, h: h => (h < 24 ? 23 : h), side: '#dedcd4', fronts: [[[[-168, -9], [-146, -17]], roundWhite], [[[-146, -17], [-145, -20], [-147, -26], [-149, -28]], roundWhite]] },
-  ...NORTH, ...SOUTH, ...CENTRE, ...RIVERSIDE,
+  ...NORTH, ...SOUTH, ...CENTRE, ...RIVERSIDE, ...RONDA,
 ]
 /** The round tower with its dome at the corner of Calle Barrionuevo. */
 function domeOn(t: Batch, corner: (x: number, z: number) => P2) {
