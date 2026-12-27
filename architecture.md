@@ -30,7 +30,7 @@
 | Main page with city flight, settings, help and About | Built |
 | Day and night, lit windows, street lamps, headlights | Built |
 | English and Spanish | Built |
-| Murcia album: 17 postcards with facts, 5 dishes | Built |
+| Murcia album: 26 postcards with facts, 5 dishes; signs on both maps, listed as walks on the About page | Built |
 | Puente Viejo, Puente Nuevo, bus stops, taxi ranks, Christmas lights | Built, simplified |
 | Graphics setting: high or low | Built, in the menu |
 | Sound: engine, traffic, steps, crashes, horn, river, birds, Cathedral bells | Built from 63 public domain recordings (CC0) |
@@ -100,7 +100,7 @@ murcia-open-world/
     │   ├── vehicle.ts            Driving and crashes
     │   ├── input.ts              Touch, mouse and keyboard
     │   ├── minimap.ts            Minimap and street names
-    │   ├── bigmap.ts             Full map: pan, zoom, labels, destination
+    │   ├── bigmap.ts             Full map: pan, zoom, labels, destination, signs of the postcards
     │   ├── navigation.ts         Shortest route along the streets
     │   ├── cathedral.ts          Outside of the Cathedral
     │   ├── carver.ts             Tools for carved stone

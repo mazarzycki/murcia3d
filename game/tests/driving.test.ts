@@ -52,7 +52,7 @@ import { FLORES_FOUNTAIN, FLORES_LAMPS, floresTables, FlowerSquare, onFlores, pl
 import { follow } from '../src/follow'
 import { advance, Daylight } from '../src/daylight'
 import { missing, translate } from '../src/i18n'
-import { cards, DISHES, spots, VIEW } from '../src/murcia'
+import { cards, DISHES, spots, VIEW, WALKS } from '../src/murcia'
 import { streetAt } from '../src/minimap'
 import { Police } from '../src/police'
 import { Signals } from '../src/signals'
@@ -260,7 +260,16 @@ test('lights never show green to crossing streets at the same time', () => {
 test('every postcard, bar and garage can be reached on foot', () => {
   const { c, w, net } = life(), all = [...cards(c, net), ...spots(c, net)]
   for (const p of all) expect([p, w.isFree(p.x, p.z, 0.4)]).toEqual([p, true])
-  if (!c.sample) { expect(cards(c, net).length).toBe(18); expect(spots(c, net).length).toBeGreaterThanOrEqual(6) }
+  if (!c.sample) { expect(cards(c, net).length).toBe(24); expect(spots(c, net).length).toBeGreaterThanOrEqual(6) }
+})
+test('the tour lists every postcard once, and the signs on the map do not cover each other', () => {
+  const { c, net } = life(), all = cards(c, net), ids = WALKS.flatMap(([, l]) => l)
+  expect(new Set(ids).size).toBe(ids.length)
+  expect(ids.length).toBe(26) // two of them come with the stadiums
+  for (const p of all) expect(ids).toContain(p.id)
+  for (const t of [...WALKS.map(([n]) => n), '7 found', '19 to discover', 'You have found 7 of 26 postcards.']) translate(t)
+  expect([...missing]).toEqual(expect.not.arrayContaining(WALKS.map(([n]) => n)))
+  if (!c.sample) for (const a of all) for (const b of all) if (a !== b) expect([a.id, b.id, Math.hypot(a.x - b.x, a.z - b.z) > 25]).toEqual([a.id, b.id, true])
 })
 test('traffic never turns back in a dead end, and some of it leaves the map', () => {
   const { c, t, net, cars, sig } = life(6), me = { x: c.sample ? c.bounds[2] - 90 : 654, z: c.spawn[1] } // near a street that leaves the map

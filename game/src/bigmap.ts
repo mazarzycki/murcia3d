@@ -5,6 +5,8 @@ import type { Minimap } from './minimap'
 import type { Route } from './navigation'
 import type { Vehicle } from './vehicle'
 
+/** A sight with a postcard. place: its name in the map data, got: already in the album. */
+export interface Sight extends Vec { id: string; place: string; readonly got: boolean }
 export interface MapState { me: Vec & { heading: number }; cars: Vehicle[]; goal: Goal | null; route: Route | null }
 export interface Goal extends Vec { name: string }
 
@@ -21,7 +23,7 @@ export class BigMap {
   state: MapState = { me: { x: 0, z: 0, heading: 0 }, cars: [], goal: null, route: null }
   onPick = (_: Goal) => {}
 
-  constructor(private root: HTMLElement, private canvas: HTMLCanvasElement, private city: City, private base: Minimap) {
+  constructor(private root: HTMLElement, private canvas: HTMLCanvasElement, private city: City, private base: Minimap, private sights: Sight[]) {
     this.g = canvas.getContext('2d')!
     // One label per street, on its longest straight piece.
     const best = new Map<string, { n: string; x: number; z: number; a: number; len: number }>()
@@ -125,7 +127,7 @@ export class BigMap {
     for (const c of cars) if (c.y === 0) { const [x, y] = at(c.x, c.z); g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill() }
 
     // Labels: the important ones first, each only if there is room.
-    const used: [number, number, number, number][] = [[0, 0, w, 64]]
+    const used: [number, number, number, number][] = [[0, 0, w, 72]]
     const fits = (x: number, y: number, hw: number, hh: number) => {
       const b: [number, number, number, number] = [x - hw, y - hh, x + hw, y + hh]
       if (b[2] < 0 || b[0] > w || b[3] < 0 || b[1] > h) return false
@@ -137,16 +139,29 @@ export class BigMap {
     g.textBaseline = 'middle'
     g.lineJoin = 'round'
     this.shown = []
-    for (const p of this.city.places) {
-      if (p.k >= 1 && s < 0.4 || p.k >= 2 && s < 1.6 || p.k >= 4 && s < 2.6) continue
-      const [x, y] = at(p.x, p.z)
+    // Signs of the postcards are always there, small when you look from far away. Your home and Lola come first.
+    const R = Math.max(7, Math.min(13, 6 + s * 9)), first = this.city.places.filter(p => p.k < 1 && p.shop || p.n === 'Lola' && s >= 0.4)
+    const signs = this.sights.map(p => ({ p, at: at(p.x, p.z) })).filter(({ at: [x, y] }) => x > -R && x < w + R && y > 72 - R && y < h + R)
+    const mark = (p: Place) => {
+      const [x, y] = at(p.x, p.z), name = p.shop ? tr(p.n) : p.n, text = name.length > 30 ? name.slice(0, 28) + '…' : name
       g.font = `700 ${p.k < 1 ? 16 : 14}px "Rubik Variable",system-ui,sans-serif`
-      const name = p.shop ? tr(p.n) : p.n, text = name.length > 30 ? name.slice(0, 28) + '…' : name
-      if (!fits(x, y + 7, g.measureText(text).width / 2 + 5, 17)) continue
+      if (!fits(x, y + 7, g.measureText(text).width / 2 + 5, 17)) return
       this.shown.push(p)
       g.fillStyle = p.shop ? '#1d62a8' : '#b8452b'
       g.beginPath(); g.arc(x, y - 3, p.k < 1 ? 6 : 4.5, 0, 7); g.fill()
       label(g, text, x, y + 13, p.shop ? '#123f6e' : '#6d2415')
+    }
+    first.forEach(mark)
+    for (const { p, at: [x, y] } of signs) { this.shown.push({ n: p.id, x: p.x, z: p.z, k: 1, shop: true }); used.push([x - R - 2, y - R - 2, x + R + 2, y + R + 2]) }
+    if (s >= 0.7) for (const { p, at: [x, y] } of signs) {
+      g.font = '700 14px "Rubik Variable",system-ui,sans-serif'
+      const text = tr(p.id), half = g.measureText(text).width / 2 + 4, side = [R + 12, -R - 12].find(d => fits(x, y + d, half, 9))
+      if (side) label(g, text, x, y + side, p.got ? '#74500a' : '#123272')
+    }
+    for (const p of this.city.places) {
+      if (first.includes(p) || this.sights.some(q => q.place === p.n)) continue
+      if (p.k >= 1 && s < 0.4 || p.k >= 2 && s < 1.6 || p.k >= 4 && s < 2.6) continue
+      mark(p)
     }
     if (s > 1.5) for (const t of this.streets) {
       g.font = '600 13px "Rubik Variable",system-ui,sans-serif'
@@ -160,7 +175,11 @@ export class BigMap {
       label(g, t.n, 0, 0, '#4b4038')
       g.restore()
     }
-    if (goal) { const [x, y] = at(goal.x, goal.z); pin(g, x, y, 1.5) }
+    for (const { p, at: [x, y] } of signs) badge(g, x, y, R, p.got)
+    if (goal) {
+      const [x, y] = at(goal.x, goal.z)
+      if (signs.some(({ p }) => Math.hypot(p.x - goal.x, p.z - goal.z) < 1)) { g.beginPath(); g.roundRect(x - R - 4, y - R - 4, R * 2 + 8, R * 2 + 8, 9); g.strokeStyle = '#7a2bbf'; g.lineWidth = 4; g.stroke() } else pin(g, x, y, 1.5)
+    }
     const [x, y] = at(me.x, me.z)
     arrow(g, x, y, me.heading, 1.5)
   }
@@ -189,6 +208,23 @@ export function arrow(g: CanvasRenderingContext2D, x: number, y: number, heading
   g.beginPath()
   g.moveTo(0, 11); g.lineTo(7, -7); g.lineTo(0, -3); g.lineTo(-7, -7)
   g.closePath(); g.fill(); g.stroke()
+  g.restore()
+}
+/** The sign of a sight with a postcard: a blue one to discover, a gold one with a tick when it is in the album. */
+export function badge(g: CanvasRenderingContext2D, x: number, y: number, R: number, got: boolean) {
+  const f = R / 13
+  g.save()
+  g.translate(x, y)
+  g.scale(f, f)
+  g.beginPath(); g.roundRect(-14.5, -14.5, 29, 29, 7); g.fillStyle = '#fff'; g.shadowColor = 'rgba(40,25,10,.5)'; g.shadowBlur = 4; g.shadowOffsetY = 1.5; g.fill()
+  g.shadowColor = 'transparent'
+  g.beginPath(); g.roundRect(-12, -12, 24, 24, 5); g.fillStyle = got ? '#d8981a' : '#1c4694'; g.fill()
+  g.fillStyle = g.strokeStyle = '#fff'
+  if (got) { g.lineWidth = 3.4; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(-5.5, 0.6); g.lineTo(-1.6, 4.6); g.lineTo(6, -4.6); g.stroke() } else {
+    g.beginPath(); g.moveTo(-8.2, -3); g.lineTo(0, -8.6); g.lineTo(8.2, -3); g.fill()
+    for (const c of [-5.5, 0, 5.5]) g.fillRect(c - 1.3, -1.6, 2.6, 6.2)
+    g.fillRect(-7.7, 5.5, 15.4, 2.5)
+  }
   g.restore()
 }
 export function pin(g: CanvasRenderingContext2D, x: number, y: number, size: number) {

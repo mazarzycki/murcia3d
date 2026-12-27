@@ -54,7 +54,7 @@
 <div id="wait" hidden>Loading this part of the city…</div>
 <section id="bigmap" hidden>
   <canvas id="bigview" aria-label="Map of the city. Tap to choose a destination."></canvas>
-  <p id="picked"></p>
+  <header><p id="picked"></p><p id="legend"></p></header>
   <button id="closemap">Close</button>
   <button id="cleargoal" hidden>Remove route</button>
   <button id="cab">Taxi</button>
@@ -106,7 +106,7 @@
     <li><b>Visit La Condomina.</b> Real Murcia plays at Nueva Condomina today, but in the game club veterans still meet for friendly matches at the old ground. Watch from the pitch side, and take penalties when no match is on.</li>
     <li><b>Race.</b> Pink lights start a race against the clock. Medals bring prize money.</li>
     <li><b>Spend.</b> Blue lights are garages: repairs, paint, upgrades and new cars. Orange lights are bars with local dishes.</li>
-    <li><b>Explore.</b> Green lights mark sights. Each one adds a postcard to your album.</li>
+    <li><b>Explore.</b> Green lights mark sights. Each one adds a postcard with a piece of history to your album. On the map, a blue sign is a sight to discover and a gold one is already yours.</li>
     <li><b>Stay out of trouble.</b> Hitting people, taking a car from its driver or running a red light near a patrol brings the police. Get out of sight, or repaint your car.</li>
   </ul>
   <h3>Touch</h3>
@@ -118,26 +118,37 @@
   </dl>
 </template>
 <template id="about-text">
-  <p class="lead">Murcia Open World turns the real centre of Murcia, in the south-east of Spain, into a small open-world game that runs in your browser. It is a project by <a href="https://www.nubecode.eu/" target="_blank" rel="noopener">NubeCode</a>.</p>
+  <p class="lead">Walk through Murcia without leaving home. This is a virtual tour of the real city in the south-east of Spain: its Cathedral, its river, its squares and its old streets.</p>
+  <p>At each sight you learn a piece of its history and get a postcard for your album. Go on foot, by car, by scooter or by taxi, by day or by night.</p>
+  <p>It is a project by <a href="https://www.nubecode.eu/" target="_blank" rel="noopener">NubeCode</a>.</p>
 
-  <h3>Where the city comes from</h3>
-  <p>Nobody modelled these streets by hand. They are built from two public sources:</p>
+  <h3>Your tour</h3>
+  <p id="found"></p>
+  <div id="walks"></div>
+
+  <h3>How to take the tour</h3>
+  <ol>
+    <li>Open the map. A blue sign is a sight to discover, and a gold one is already in your album.</li>
+    <li>Tap a sign to see the way, or let a taxi take you there.</li>
+    <li>Step into the green light. You get the postcard with its story, and you can read it again under <b>Album</b>.</li>
+  </ol>
+
+  <h3>More to do on the way</h3>
+  <p>It is a game too. Drive a taxi, follow Lola’s story, race along the river, try the local dishes or watch a match at Nueva Condomina. The Cathedral, the Real Casino and the Mercado de Verónicas are open to visitors.</p>
+
+  <h3>What is real</h3>
+  <p>The streets, the outlines of the buildings and most of their heights are real. More than 100 buildings in the centre were then drawn one by one after photos, so that you can recognise them. They are close to the real ones, but not exact copies. Some sights still look simple, such as the two old bridges and the Museo Ramón Gaya.</p>
+  <p>Shops and their names, people, cars and football matches are invented.</p>
+  <p>Every postcard text was checked against sources such as museums, city brochures and the local press. <a href="https://github.com/mazarzycki/murcia3d/blob/main/FACTS.md" target="_blank" rel="noopener">The list of sources</a> is open to everybody.</p>
+
+  <h3>How the city is built</h3>
+  <p>The ground plan of the city comes from two public sources:</p>
   <ul>
     <li><b>The Spanish land registry</b> (Dirección General del Catastro) provides the outline of every building and its number of floors.</li>
     <li><b>OpenStreetMap</b> provides the streets with their names, widths and directions, the river, parks, trees, bus stops, taxi ranks and sights, and the buildings beyond the edge of the map.</li>
   </ul>
+  <p>A Python script turns floors into heights, keeps courtyards and passages open and packs everything into one compact file. Your browser turns it into 3D when the game starts.</p>
   <dl class="facts" id="facts"></dl>
-
-  <h3>From map to game</h3>
-  <ol>
-    <li>A Python script downloads both sources and converts them to metres around the Cathedral.</li>
-    <li>Floors become heights. Courtyards stay open, and passages under buildings are cut free.</li>
-    <li>The ground is split into road, pavement, park and water, so nothing overlaps.</li>
-    <li>The result is one compact file. Your browser turns it into 3D when the game starts.</li>
-  </ol>
-
-  <h3>Made with Claude</h3>
-  <p>The game was developed in conversation with <a href="https://claude.com" target="_blank" rel="noopener">Claude</a>, the AI model by Anthropic. NubeCode set the direction, chose what to build and tested it on a phone. Claude helped to write the code, from the city builder to the traffic, the sounds and this page.</p>
 
   <h3>What it is built with</h3>
   <dl class="stack">
@@ -152,8 +163,18 @@
   </dl>
   <p>The source code is on <a href="https://github.com/mazarzycki/murcia3d" target="_blank" rel="noopener">GitHub</a>.</p>
 
-  <h3>Real and invented</h3>
-  <p>Streets, building shapes and most heights are real. The outside of the Cathedral follows photos of its main front and tower, its outline in the land registry and the official aerial photograph. Its small carvings are free, and its interior is simplified. Puente Viejo, Puente Nuevo and La Condomina are simplified models. The 30 buildings along Gran Vía Escultor Salzillo follow their real fronts, seen on photos of the land registry and Wikimedia Commons. Their shops are invented. The houses, squares and paving around the Cathedral, on Plaza de Santo Domingo, in front of Teatro Romea, in Jardín de Floridablanca and on Glorieta de España with the town hall, the front of the Real Casino, and the sardine and the old mills in the Segura follow the land registry, OpenStreetMap, the official aerial photograph and photos from Wikimedia Commons, many of them 360° views by Galopax. Sides that no photo shows are guessed, and their shops are invented too. The roofs, car parks, plants and paving around Nueva Condomina follow the official aerial photograph (OrtoPNOA, CC BY 4.0 scne.es), but some fronts of the shopping centre are only alike, and the signs just say what each shop sells. Nueva Condomina follows the real outline, the published plans and photographs, but it is simplified too. All matches, players and guest teams are invented, and the game has no connection with the club. The mountains have their real shape and place, drawn a little higher. The rock of Monteagudo has its real shape too, from the official heights (MDT05, CC BY 4.0 scne.es). Its castle, the Christ and the steep top were measured on photos from Wikimedia Commons, and in real life the top is closed to visitors. The streets of the game are level, so the houses around the rock stand lower than they really do. The motorway runs in a cutting for the same reason. Window styles, shops and their names, garages, kinds of trees and some of the traffic lights are invented, and so are all people and cars.</p>
+  <h3>Made with Claude</h3>
+  <p>The game was developed in conversation with <a href="https://claude.com" target="_blank" rel="noopener">Claude</a>, the AI model by Anthropic. NubeCode set the direction, chose what to build and tested it on a phone. Claude helped to write the code, from the city builder to the traffic, the sounds and this page.</p>
+
+  <details><summary>Real and invented, place by place</summary>
+    <p><b>Cathedral.</b> The outside follows photos of its main front and tower, its outline in the land registry and the official aerial photograph. Its small carvings are free, and its interior is simplified.</p>
+    <p><b>Old town, river and Gran Vía.</b> These follow the land registry, OpenStreetMap, the official aerial photograph and photos from Wikimedia Commons, many of them 360° views by Galopax: the houses, squares and paving around the Cathedral, Plaza de Santo Domingo, Plaza de las Flores with the church of San Pedro, the square in front of Teatro Romea, Jardín de Floridablanca, Glorieta de España with the town hall, the front of the Real Casino, the Mercado de Verónicas, the Almudí and the old wall, the sardine and the old mills in the Segura, and 30 buildings along Gran Vía Escultor Salzillo. Sides that no photo shows are guessed.</p>
+    <p><b>Puente Viejo and Puente Nuevo</b> are simplified models.</p>
+    <p><b>Bullring and La Condomina.</b> They follow the land registry, the aerial photograph and photos too.</p>
+    <p><b>Nueva Condomina</b> follows the real outline, the published plans and photographs, but it is simplified. The roofs, car parks, plants and paving around it follow the official aerial photograph (OrtoPNOA, CC BY 4.0 scne.es). Some fronts of the shopping centre are only alike, and the signs just say what each shop sells. All matches, players and guest teams are invented, and the game has no connection with the club.</p>
+    <p><b>Mountains and Monteagudo.</b> The mountains have their real shape and place, drawn a little higher. The rock of Monteagudo follows the official heights (MDT05, CC BY 4.0 scne.es). Its castle, the Christ and the steep top were measured on photos from Wikimedia Commons, and in real life the top is closed to visitors. The streets of the game are level, so the houses around the rock stand lower than they really do, and the motorway runs in a cutting.</p>
+    <p><b>Invented:</b> many window styles, shops and their names, garages, kinds of trees, some of the traffic lights, and all people and cars.</p>
+  </details>
 
   <h3>Your data</h3>
   <p>There is no account. Your progress is stored only in this browser. To see whether people play, we count visits and a few events, such as a finished mission, with <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>: anonymously and without cookies.</p>
@@ -179,7 +200,7 @@
     <li><b>Visita La Condomina.</b> El Real Murcia juega hoy en Nueva Condomina, pero en el juego los veteranos del club siguen citándose para partidos amistosos en el viejo estadio. Míralos a pie de campo y lanza penaltis cuando no haya partido.</li>
     <li><b>Corre.</b> Las luces rosas empiezan una carrera contrarreloj. Las medallas dan dinero.</li>
     <li><b>Gasta.</b> Las luces azules son talleres: reparaciones, pintura, mejoras y coches nuevos. Las naranjas son bares con platos de aquí.</li>
-    <li><b>Explora.</b> Las luces verdes marcan monumentos. Cada uno añade una postal a tu álbum.</li>
+    <li><b>Explora.</b> Las luces verdes marcan monumentos. Cada uno añade a tu álbum una postal con un poco de historia. En el mapa, un letrero azul es un lugar por descubrir y uno dorado ya es tuyo.</li>
     <li><b>No te metas en líos.</b> Atropellar a alguien, quitarle el coche a un conductor o saltarte un semáforo delante de una patrulla atrae a la policía. Escóndete o cambia el color del coche.</li>
   </ul>
   <h3>Pantalla táctil</h3>
@@ -191,26 +212,37 @@
   </dl>
 </template>
 <template id="about-text-es">
-  <p class="lead">Este juego convierte el centro real de Murcia en un pequeño mundo abierto que funciona en el navegador. Es un proyecto de <a href="https://www.nubecode.eu/" target="_blank" rel="noopener">NubeCode</a>.</p>
+  <p class="lead">Pasea por Murcia sin salir de casa. Esta es una visita virtual a la ciudad real, en el sureste de España: su Catedral, su río, sus plazas y sus calles antiguas.</p>
+  <p>En cada lugar aprendes un poco de su historia y consigues una postal para tu álbum. Ve a pie, en coche, en moto o en taxi, de día o de noche.</p>
+  <p>Es un proyecto de <a href="https://www.nubecode.eu/" target="_blank" rel="noopener">NubeCode</a>.</p>
 
-  <h3>De dónde sale la ciudad</h3>
-  <p>Nadie ha modelado estas calles a mano. Se generan a partir de dos fuentes públicas:</p>
+  <h3>Tu visita</h3>
+  <p id="found"></p>
+  <div id="walks"></div>
+
+  <h3>Cómo hacer la visita</h3>
+  <ol>
+    <li>Abre el mapa. Un letrero azul es un lugar por descubrir, y uno dorado ya está en tu álbum.</li>
+    <li>Toca un letrero para ver el camino, o deja que te lleve un taxi.</li>
+    <li>Entra en la luz verde. Recibes la postal con su historia, y puedes volver a leerla en <b>Álbum</b>.</li>
+  </ol>
+
+  <h3>Más cosas por el camino</h3>
+  <p>También es un juego. Conduce un taxi, sigue la historia de Lola, corre junto al río, prueba los platos de aquí o anima en un partido en Nueva Condomina. Puedes entrar en la Catedral, el Real Casino y el Mercado de Verónicas.</p>
+
+  <h3>Qué es real</h3>
+  <p>Las calles, la forma de los edificios y la mayoría de sus alturas son reales. Después, más de 100 edificios del centro se dibujaron uno a uno a partir de fotos, para que puedas reconocerlos. Se parecen mucho a los reales, pero no son copias exactas. Algunos lugares todavía son sencillos, como los dos puentes antiguos y el Museo Ramón Gaya.</p>
+  <p>Las tiendas y sus nombres, la gente, los coches y los partidos de fútbol son inventados.</p>
+  <p>El texto de cada postal se comprobó con fuentes como museos, folletos de la ciudad y la prensa local. <a href="https://github.com/mazarzycki/murcia3d/blob/main/FACTS.md" target="_blank" rel="noopener">La lista de fuentes</a> (en inglés) está abierta a todo el mundo.</p>
+
+  <h3>Cómo se construye la ciudad</h3>
+  <p>El plano de la ciudad sale de dos fuentes públicas:</p>
   <ul>
     <li><b>La Dirección General del Catastro</b> aporta el contorno de cada edificio y su número de plantas.</li>
     <li><b>OpenStreetMap</b> aporta las calles con sus nombres, anchuras y sentidos, el río, los parques, los árboles, las paradas de autobús y de taxi, los monumentos y los edificios de fuera del mapa.</li>
   </ul>
+  <p>Un programa en Python convierte las plantas en alturas, deja abiertos los patios y los pasajes y lo guarda todo en un archivo compacto. Tu navegador lo convierte en 3D al empezar.</p>
   <dl class="facts" id="facts"></dl>
-
-  <h3>Del mapa al juego</h3>
-  <ol>
-    <li>Un programa en Python descarga las dos fuentes y las convierte a metros alrededor de la Catedral.</li>
-    <li>Las plantas se convierten en alturas. Los patios quedan abiertos y los pasajes bajo edificios, libres.</li>
-    <li>El suelo se divide en calzada, acera, parque y agua, para que nada se solape.</li>
-    <li>El resultado es un solo archivo compacto. Tu navegador lo convierte en 3D al empezar.</li>
-  </ol>
-
-  <h3>Hecho con Claude</h3>
-  <p>El juego se desarrolló conversando con <a href="https://claude.com" target="_blank" rel="noopener">Claude</a>, el modelo de IA de Anthropic. NubeCode marcó la dirección, eligió qué construir y lo probó en un móvil. Claude ayudó a escribir el código, desde el generador de la ciudad hasta el tráfico, los sonidos y esta página.</p>
 
   <h3>Con qué está hecho</h3>
   <dl class="stack">
@@ -225,8 +257,18 @@
   </dl>
   <p>El código fuente está en <a href="https://github.com/mazarzycki/murcia3d" target="_blank" rel="noopener">GitHub</a>.</p>
 
-  <h3>Real e inventado</h3>
-  <p>Las calles, la forma de los edificios y la mayoría de las alturas son reales. El exterior de la Catedral sigue fotos de su fachada principal y de la torre, su contorno en el Catastro y la foto aérea oficial. Las tallas pequeñas son libres y el interior está simplificado. El Puente Viejo, el Puente Nuevo y La Condomina son modelos simplificados. Los 30 edificios de la Gran Vía Escultor Salzillo siguen sus fachadas reales, vistas en fotos del Catastro y de Wikimedia Commons. Sus tiendas son inventadas. Las casas, las plazas y el pavimento alrededor de la Catedral, en la plaza de Santo Domingo, delante del Teatro Romea, en el Jardín de Floridablanca y en la Glorieta de España con el Ayuntamiento, la fachada del Real Casino, y la sardina y los molinos del Segura siguen el Catastro, OpenStreetMap, la foto aérea oficial y fotos de Wikimedia Commons, muchas de ellas vistas de 360° de Galopax. Los lados que no salen en ninguna foto son una suposición, y sus tiendas también son inventadas. Los tejados, aparcamientos, plantas y pavimentos alrededor de Nueva Condomina siguen la foto aérea oficial (OrtoPNOA, CC BY 4.0 scne.es), pero algunas fachadas del centro comercial solo son parecidas, y los letreros solo dicen qué vende cada tienda. Nueva Condomina sigue el contorno real, los planos publicados y fotografías, pero también está simplificada. Todos los partidos, jugadores y equipos visitantes son inventados y el juego no tiene relación con el club. Las montañas tienen su forma y su lugar reales, dibujadas un poco más altas. El cerro de Monteagudo también tiene su forma real, según las alturas oficiales (MDT05, CC BY 4.0 scne.es). El castillo, el Cristo y la cima escarpada se midieron en fotos de Wikimedia Commons, y en la vida real la cima está cerrada a las visitas. Las calles del juego son planas, así que las casas alrededor del cerro están más bajas que en la realidad. Por la misma razón la autovía pasa por una zanja. Las ventanas, las tiendas y sus nombres, los talleres, los tipos de árboles y algunos semáforos son inventados, igual que todas las personas y los coches.</p>
+  <h3>Hecho con Claude</h3>
+  <p>El juego se desarrolló conversando con <a href="https://claude.com" target="_blank" rel="noopener">Claude</a>, el modelo de IA de Anthropic. NubeCode marcó la dirección, eligió qué construir y lo probó en un móvil. Claude ayudó a escribir el código, desde el generador de la ciudad hasta el tráfico, los sonidos y esta página.</p>
+
+  <details><summary>Real e inventado, lugar por lugar</summary>
+    <p><b>Catedral.</b> El exterior sigue fotos de su fachada principal y de la torre, su contorno en el Catastro y la foto aérea oficial. Las tallas pequeñas son libres y el interior está simplificado.</p>
+    <p><b>Casco antiguo, río y Gran Vía.</b> Siguen el Catastro, OpenStreetMap, la foto aérea oficial y fotos de Wikimedia Commons, muchas de ellas vistas de 360° de Galopax: las casas, las plazas y el pavimento alrededor de la Catedral, la plaza de Santo Domingo, la plaza de las Flores con la iglesia de San Pedro, la plaza del Teatro Romea, el Jardín de Floridablanca, la Glorieta de España con el Ayuntamiento, la fachada del Real Casino, el Mercado de Verónicas, el Almudí y la muralla, la sardina y los molinos del Segura, y 30 edificios de la Gran Vía Escultor Salzillo. Los lados que no salen en ninguna foto son una suposición.</p>
+    <p><b>El Puente Viejo y el Puente Nuevo</b> son modelos simplificados.</p>
+    <p><b>Plaza de Toros y La Condomina.</b> También siguen el Catastro, la foto aérea y fotos.</p>
+    <p><b>Nueva Condomina</b> sigue el contorno real, los planos publicados y fotografías, pero está simplificada. Los tejados, aparcamientos, plantas y pavimentos de alrededor siguen la foto aérea oficial (OrtoPNOA, CC BY 4.0 scne.es). Algunas fachadas del centro comercial solo son parecidas, y los letreros solo dicen qué vende cada tienda. Todos los partidos, jugadores y equipos visitantes son inventados y el juego no tiene relación con el club.</p>
+    <p><b>Montañas y Monteagudo.</b> Las montañas tienen su forma y su lugar reales, dibujadas un poco más altas. El cerro de Monteagudo sigue las alturas oficiales (MDT05, CC BY 4.0 scne.es). El castillo, el Cristo y la cima escarpada se midieron en fotos de Wikimedia Commons, y en la vida real la cima está cerrada a las visitas. Las calles del juego son planas, así que las casas alrededor del cerro están más bajas que en la realidad y la autovía pasa por una zanja.</p>
+    <p><b>Inventado:</b> muchas ventanas, las tiendas y sus nombres, los talleres, los tipos de árboles, algunos semáforos y todas las personas y los coches.</p>
+  </details>
 
   <h3>Tus datos</h3>
   <p>No hay cuentas. Tu partida se guarda solo en este navegador. Para saber si la gente juega, contamos las visitas y algunos momentos, como una misión terminada, con <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>: de forma anónima y sin cookies.</p>

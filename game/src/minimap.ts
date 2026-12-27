@@ -1,5 +1,5 @@
 import type { City } from './city'
-import { arrow, drawRoute, pin } from './bigmap'
+import { arrow, badge, drawRoute, pin, type Sight } from './bigmap'
 import { MapSheets } from './mapSheets'
 import type { Vec } from './collision'
 import type { Route } from './navigation'
@@ -9,7 +9,7 @@ import type { Vehicle } from './vehicle'
 export class Minimap {
   readonly sheets: MapSheets
   private g: CanvasRenderingContext2D
-  constructor(private view: HTMLCanvasElement, city: City) {
+  constructor(private view: HTMLCanvasElement, city: City, private sights: Sight[]) {
     this.sheets = new MapSheets(city)
     this.g = view.getContext('2d')!
   }
@@ -31,6 +31,11 @@ export class Minimap {
     for (const c of cars) {
       const dx = (c.x - x) * k, dz = (c.z - z) * k
       if ((dx || dz) && dx * dx + dz * dz < (s * s) / 4) { g.fillStyle = c.kind === 5 ? '#1d4fff' : c.kind === 4 ? '#e0a526' : '#5f7f9c'; g.beginPath(); g.arc(dx, dz, c.kind === 5 ? 5 : 3, 0, 7); g.fill() }
+    }
+    for (const p of this.sights) { // upright, however the map turns
+      const dx = (p.x - x) * k, dz = (p.z - z) * k
+      if (dx * dx + dz * dz > (s * s) / 2) continue
+      g.save(); g.translate(dx, dz); g.rotate(-yaw - Math.PI); badge(g, 0, 0, 11, p.got); g.restore()
     }
     if (goal) { // keep the destination visible at the rim
       const dx = (goal.x - x) * k, dz = (goal.z - z) * k, f = Math.min(1, (s / 2 - 12) / (Math.hypot(dx, dz) || 1))
