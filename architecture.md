@@ -31,7 +31,7 @@
 | Day and night, lit windows, street lamps, headlights | Built |
 | English and Spanish | Built |
 | Murcia album: 17 postcards with facts, 5 dishes | Built |
-| Puente Viejo, Puente Nuevo, Teatro Romea, bus stops, taxi ranks, Christmas lights | Built, simplified |
+| Puente Viejo, Puente Nuevo, bus stops, taxi ranks, Christmas lights | Built, simplified |
 | Graphics setting: high or low | Built, in the menu |
 | Sound: engine, traffic, steps, crashes, horn, river, birds, Cathedral bells | Built from 63 public domain recordings (CC0) |
 | Tram, Nueva Condomina with league matches, Plaza Circular, your own flat | Built |
@@ -104,7 +104,9 @@ murcia-open-world/
     │   ├── navigation.ts         Shortest route along the streets
     │   ├── cathedral.ts          Outside of the Cathedral
     │   ├── carver.ts             Tools for carved stone
-    │   ├── landmarks.ts          Bridges and Teatro Romea
+    │   ├── landmarks.ts          Bridges
+    │   ├── domingo.ts            Real houses on Plaza de Santo Domingo and Plaza de Julián Romea
+    │   ├── gardens.ts            Flower beds, pergola, kiosks, monuments and lamps there
     │   ├── loading.ts            The Play button fills up while the game loads
     │   ├── pace.ts               Lighter graphics by themselves on slow phones
     │   ├── coach.ts              The guided first minute for new players
@@ -283,7 +285,9 @@ This is not legal advice.
   - `drawHouse` runs in the worker, and once more on the page for `solid.ts`.
   - `fronts.ts` has the tools (`Front`): `storey` is a wall with real openings, `bay` a glazed bay, `parapet`, `quoins`, `shop`, `lantern`. Coordinates are metres along the front, height, and depth in front of the wall.
 - `squares.ts`: awnings with tables, the stone cross with its chains, the fountain and the pots. The cloth of the awnings opens where it would hide you.
-- The paving of these squares comes with the map: `old_town.py` cuts it into shapes that do not overlap, `m` names the stone (`STONES` in `chunk.ts`), `t` says how its pattern lies. Streets with `m` have no kerbs.
+- `domingo.ts`: the same for Plaza de Santo Domingo and Plaza de Julián Romea. Its list `NORTH` is added to `HOUSES`. `parts.ts` has what both files share: rows of flats, shops, tiled roofs, round shapes. A house can have a `roof`, and `loose` parts that stand free, such as the canopy of the theatre. The passage below the arch is opened in `build_city.py` (`ARCH`).
+- `gardens.ts`: flower beds with benches, the pergola, kiosks, monuments, lamps. `plantSquares` runs before the collisions and gives the mapped trees there their real kind (`trees.ts` has the big ficus, the clipped laurel, yuccas and the dark trees beside the theatre). `noLamps` keeps the usual street lamps out of the middle.
+- The paving of these squares comes with the map: `old_town.py` and `santo_domingo.py` cut it into shapes that do not overlap, `m` names the stone (`STONES` in `chunk.ts`), `t` says how its pattern lies. Streets with `m` have no kerbs.
 - `cathedral.ts`: the outside of the Cathedral. x runs from the main front to the east end, z to the south, in metres from the middle of the front.
   - Two meshes: `body` (about 60,000 triangles) is always there, `detail` (180,000: statues, balusters, leaves, window bars) only when you are closer than about 250 m.
   - `carver.ts` has the tools: `run` draws a moulding along a wall, `lathe` round pieces, `arch` openings, `hood` curved cornices. `both` moves the two meshes to the same place.

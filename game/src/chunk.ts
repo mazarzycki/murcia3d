@@ -23,9 +23,10 @@ const AWNINGS = ['#2f6b4f', '#8e2f22', '#c98a2e', '#2f5575', '#e8dcc2', '#7b3b52
 const GROUND = { road: '#878688', path: '#b9ae9e', park: '#8fab66', pave: '#aca69f', water: '#4f8a83', lot: '#929194', tram: '#93a673', field: '#b3a07c', slab: '#a3a4a6', pool: '#a3a4a6' }
 const GROUND_LAYER = { road: L.asphalt, path: L.paving, park: L.grass, pave: L.paving, water: L.plain, lot: L.asphalt, tram: L.grass, field: L.grass, slab: L.paving, pool: L.paving }
 
-/** The stones of the squares around the Cathedral: colour, texture, and metres of one picture along and across. */
+/** The stones of the squares in the old town: colour, texture, and metres of one picture along and across. */
 const STONES: Record<string, [colour: string, layer: number, along?: number, across?: number]> = {
   setts: ['#8c8a86', L.setts, 4, 4], planks: ['#d5cab4', L.planks, 3.6, 3.6], granite: ['#9a9996', L.paving], slate: ['#918f8b', L.paving], pebble: ['#e6dcc8', L.setts, 1.5, 1.5], dark: ['#6e6d6b', L.setts, 1.5, 1.5], red: ['#9a7466', L.asphalt], scroll: ['#c6bba6', L.scroll, 4.4, 2.2], drain: ['#5a5248', L.asphalt], under: ['#77746e', L.plain],
+  pavers: ['#aaa59d', L.paving, 3, 3], slabs: ['#b3b3b1', L.slabs, 4.8, 4.8], marble: ['#e2dfd7', L.paving, 3, 3], soil: ['#6b5540', L.asphalt],
 }
 
 export interface Arrays { pos: Float32Array; nor: Int8Array; col: Float32Array; sur: Float32Array; idx: Uint32Array }

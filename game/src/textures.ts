@@ -10,7 +10,7 @@ export const L = {
   shopAwning: 8, shopGlass: 9, portal: 10, cafe: 11, garage: 12,
   asphalt: 13, paving: 14, grass: 15, roof: 16, stone: 17, side: 18, tiles: 19,
   brickwork: 20, pane2: 21, pane3: 22, // walls without windows, and windows without a wall, for fronts with real depth
-  setts: 23, planks: 24, scroll: 25, // the squares around the Cathedral, see STONES in chunk.ts
+  setts: 23, planks: 24, scroll: 25, slabs: 26, // the squares of the old town, see STONES in chunk.ts
 }
 const SIZE = 512, DRAWN = 256 // painted on a 256 grid, at twice the resolution
 const FLAT = 128 // height of the wall in the relief map: lower is set back, higher stands out
@@ -181,6 +181,11 @@ function paint(): Record<number, (p: Painter) => void> {
     [L.planks]: p => {
       const r = seeded(62); p.wall('#fff', 4, 36)
       for (let x = 0; x < 8; x++) { const v = 224 + Math.floor(r() * 31); p.r(x * 32, 0, 32, 256, `rgb(${v},${v - 3},${v - 9})`, true); for (let k = 0; k < 9; k++) p.r(x * 32 + r() * 28, r() * 240, 0.7 + r() * 1.6, 14 + r() * 40, 'rgba(120,100,70,.13)'); p.r(x * 32, 0, 1.1, 256, 'rgba(60,52,40,.55)') }
+    },
+    // Long slabs of slate, sand and white marble, laid like bricks, 4.8 metres wide
+    [L.slabs]: p => {
+      const r = seeded(64), kinds = ['#a9b0b6', '#b9bdc0', '#c9c7c2', '#d6d1c8', '#bab3aa', '#9ea6ae', '#c8bba9', '#c3c6c8']; p.wall('#8e8f90', 3, 38)
+      for (let y = 0; y < 8; y++) { const o = r() * 60; let x = -o; while (x < 256) { const w = 34 + r() * 44, c = kinds[Math.floor(r() * kinds.length)], e = Math.min(w, 256 - x); p.r(x, y * 32 + 0.5, x + w > 250 ? 256 - x : e - 0.9, 31, c, true); for (let k = 0; k < 5; k++) p.r(x + r() * w * 0.8, y * 32 + 2 + r() * 26, 6 + r() * 18, 0.6 + r() * 1.2, 'rgba(90,96,104,.12)'); x += w } p.r(-o + 256, y * 32, 0.9, 32, '#8e8f90', true) }
     },
     // Dark curls in a field of pebbles, along a border
     [L.scroll]: p => {

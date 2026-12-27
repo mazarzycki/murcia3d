@@ -66,6 +66,13 @@ export class Front extends Draw {
       t.idx.push(e, e + 1, e + 2, e, e + 2, e + 3, e, e + 2, e + 1, e, e + 3, e + 2)
     }
   }
+  /** The same, for what stands free: also seen from behind. */
+  board(pts: P2[], d: number, c: string, thick: number, layer: number = L.plain) {
+    this.plate(pts, d, c, this.body, thick, layer)
+    const mid = pts.reduce((n, q) => n + q[0], 0) / pts.length, i = this.row.wall(mid), k = colour(c), n = this.row.normal(mid, i), t = this.body, at = t.count, v = pts.map(q => new THREE.Vector2(q[0], q[1]))
+    for (const [s, y] of pts) { const p = this.row.point(s, d - thick, i); t.vert(p[0], y, p[1], -n[0], 0, -n[1], k, 0.1, 0.1, layer) }
+    for (const [x, y, z] of THREE.ShapeUtils.triangulateShape(v, [])) { const up = (v[y].x - v[x].x) * (v[z].y - v[x].y) - (v[z].x - v[x].x) * (v[y].y - v[x].y) > 0; t.idx.push(at + x, at + (up ? z : y), at + (up ? y : z)) }
+  }
   oval(m: number, y: number, rs: number, ry: number, d: number, c: string, t = this.mid, n = 12, rough = 0) { this.plate(Array.from({ length: n }, (_, j) => { const a = (j / n) * Math.PI * 2, k = rough && j % 2 ? 1 - rough : 1; return [m + Math.cos(a) * rs * k, y + Math.sin(a) * ry * k] as P2 }), d, c, t) }
   /** The bow of an arch from left to right, w wide and rise high. */
   bow(m: number, w: number, y: number, rise: number, n = 8): P2[] { return Array.from({ length: n + 1 }, (_, j) => { const a = Math.PI - (j / n) * Math.PI; return [m + (Math.cos(a) * w) / 2, y + Math.sin(a) * rise] as P2 }) }

@@ -4,6 +4,8 @@ import { addDryland, plantLots } from '../src/dryland'
 import { bays, lookOf, LOOKS } from '../src/granvia'
 import { addOldTown, HOUSES, houseShops } from '../src/oldtown'
 import { Squares, tables } from '../src/squares'
+import { Gardens, plantSquares, noLamps } from '../src/gardens'
+import { wallOff } from '../src/plaza'
 import { Hill, SUMMIT } from '../src/hill'
 import { cut, Solids } from '../src/solid'
 import { Cab } from '../src/cab'
@@ -12,7 +14,7 @@ import { download } from '../src/loading'
 import { Pace } from '../src/pace'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { ShapeUtils, Vector2 } from 'three'
+import { ShapeUtils, Vector2, type Mesh } from 'three'
 import { expect, test } from 'vitest'
 import { seeded, type Building, type City } from '../src/city'
 import { Collision, RIVER, SLOPE, STREET, WATER_Y, THINGS } from '../src/collision'
@@ -1150,4 +1152,30 @@ test('the real houses around the Cathedral stand on their own buildings, and you
   while (todo.length) { const [x, z] = todo.pop()!, k = key(x, z); if (seen.has(k) || x < -190 || x > 110 || z < -150 || z > 70 || !clear(x, z)) continue; seen.add(k); todo.push([x + 0.5, z], [x - 0.5, z], [x, z + 0.5], [x, z - 0.5]) }
   const reach = (x: number, z: number) => { for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) if (seen.has(key(x + a / 2, z + b / 2))) return true; return false }
   for (const [x, z] of [[-55, -7], [-147, -15], [-114, 66], [-20, -58], [-18, -92], [-44, -110], [2, -80], [30, -50], [60, -30], [90, -18], [0, 10], [4, 48], [-122, 30], [-68, -50], [-86, -70], [-27, -56]]) expect([x, z, reach(x, z)]).toEqual([x, z, true])
+}, 120000)
+
+test('on Plaza de Santo Domingo and Plaza de Julián Romea nothing stands in the way of people on foot or of cars', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  if (!addOldTown(c)) return
+  const trees = c.trees.length / 2, planted = (c.planted ?? []).length / 6
+  plantSquares(c)
+  expect(c.trees.length / 2).toBeLessThan(trees - 60)
+  expect(c.planted!.length / 6).toBeGreaterThan(planted + 100)
+  expect(c.planted!.filter((_, i) => i % 6 === 2).every(k => k >= 0 && k <= 13)).toBe(true)
+  const w = new Collision(c); wallOff(c, w)
+  const g = new Gardens(w)
+  for (const m of g.group.children as Mesh[]) { const a = m.geometry.getAttribute('position').array; expect(a.length).toBeGreaterThan(300); expect(a.every(Number.isFinite)).toBe(true) }
+  expect(noLamps(-196, -330)).toBe(true)
+  const inside = (x: number, z: number) => (x > -105 && x < -25 && z > -408 && z < -345) || (x > -238 && x < -158 && z > -432 && z < -318)
+  // Every path and street there stays free along its middle line.
+  let checked = 0; const blocked: number[][] = []
+  for (const { p: l } of c.roads) for (let i = 0; i + 3 < l.length; i += 2) {
+    const n = Math.ceil(Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]) / 0.5)
+    for (let k = 0; k <= n; k++) { const x = l[i] + ((l[i + 2] - l[i]) * k) / n, z = l[i + 1] + ((l[i + 3] - l[i + 1]) * k) / n; if (!inside(x, z)) continue; checked++; if (!w.isFree(x, z, 0.4)) blocked.push([x, z]) }
+  }
+  expect(blocked).toEqual([]); expect(checked).toBeGreaterThan(600)
+  const seen = new Set<string>(), todo: [number, number][] = [[-100, -374]], key = (x: number, z: number) => `${Math.round(x * 2)},${Math.round(z * 2)}`
+  while (todo.length) { const [x, z] = todo.pop()!, k = key(x, z); if (seen.has(k) || x < -250 || x > -10 || z < -440 || z > -300 || !w.isFree(x, z, 0.4)) continue; seen.add(k); todo.push([x + 0.5, z], [x - 0.5, z], [x, z + 0.5], [x, z - 0.5]) }
+  for (const [x, z] of [[-85.5, -391], [-70, -374], [-62, -396], [-30, -378], [-112, -351.6], [-125, -347.5], [-196, -335], [-217, -372], [-171, -400], [-228, -345], [-55, -360], [-95, -410], [-83, -369]]) { let on = false; for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) on ||= seen.has(key(x + a / 2, z + b / 2)); expect([x, z, on]).toEqual([x, z, true]) }
+  for (const [x, z] of [[-45, -391], [-83, -395], [-88, -387], [-70, -385], [-84.7, -372.4], [-67, -400.2], [-167.4, -325.6]]) expect([x, z, seen.has(key(x, z))]).toEqual([x, z, false])
 }, 120000)

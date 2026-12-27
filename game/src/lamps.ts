@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { City } from './city'
 import type { Collision } from './collision'
 import { DRY } from './condomina'
+import { noLamps } from './gardens'
 import type { Navigation } from './navigation'
 import { Copies, join, tinted } from './shapes'
 import { noPosts } from './squares'
@@ -45,7 +46,7 @@ export class Lights {
     const add = (x: number, z: number, turn: number, reach: number) => {
       const cx = Math.floor(x / 18), cz = Math.floor(z / 18)
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (grid.get(`${cx + a},${cz + b}`)?.some(q => Math.hypot(q[0] - x, q[1] - z) < 17)) return
-      if (!world.isFree(x, z, 0.3) || world.onBridge(x, z) || (!city.sample && noPosts(x, z))) return
+      if (!world.isFree(x, z, 0.3) || world.onBridge(x, z) || (!city.sample && (noPosts(x, z) || noLamps(x, z)))) return
       const key = `${cx},${cz}`, l = grid.get(key)
       if (l) l.push([x, z])
       else grid.set(key, [[x, z]])

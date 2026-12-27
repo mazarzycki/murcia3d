@@ -121,11 +121,11 @@ function orange() {
   }
   return joined([trunk(0.09, 0.13, 1.9, '#7a6650'), heart(r, at, '#2c4322'), geometry(p), geometry(fruit)])
 }
-function plane() {
+function plane(light = '#b3c878', shade = '#4f6b35', core = '#3a5228') {
   const p = part(), rnd = seeded(21), limb = (a: number) => solid(new THREE.CylinderGeometry(0.05, 0.11, 2.4, 6, 1, true).translate(0, 1.2, 0).rotateZ(0.6).rotateY(a).translate(0, 3.1, 0), '#a89a80')
   const blobs: [[number, number, number], [number, number, number], number][] = [[[0, 6.2, 0], [1.7, 1.5, 1.7], 46], [[1.2, 5.2, 0.5], [1.4, 1.1, 1.4], 30], [[-1.0, 5.3, 0.9], [1.35, 1.1, 1.35], 30], [[0, 5.1, -1.3], [1.35, 1.1, 1.35], 30]]
-  for (const [at, r, n] of blobs) crown(p, n, at, r, 0.66, '#b3c878', '#4f6b35', rnd)
-  return joined([trunk(0.18, 0.27, 3.7, '#b3a58b'), limb(0.3), limb(2.4), limb(4.4), ...blobs.map(([at, r]) => heart(r, at, '#3a5228')), geometry(p)])
+  for (const [at, r, n] of blobs) crown(p, n, at, r, 0.66, light, shade, rnd)
+  return joined([trunk(0.18, 0.27, 3.7, '#b3a58b'), limb(0.3), limb(2.4), limb(4.4), ...blobs.map(([at, r]) => heart(r, at, core)), geometry(p)])
 }
 function cypress() {
   const p = part(), rnd = seeded(31)
@@ -171,12 +171,60 @@ function wild() {
   for (const [at, r, n] of blobs) crown(p, n, at, r, 0.46, '#b4ab84', '#5f5e42', rnd)
   return joined([...blobs.slice(0, 1).map(([at, r]) => solid(new THREE.IcosahedronGeometry(1, 0).scale(r[0] * 0.75, r[1] * 0.75, r[2] * 0.75).translate(...at), '#3c4a2c')), geometry(p)])
 }
+type Blob = [at: [number, number, number], r: [number, number, number], n: number]
+/** A tapered limb from one point to another. */
+function limb(a: [number, number, number], b: [number, number, number], r0: number, r1: number, colour: string, sides = 7) {
+  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length()
+  return solid(new THREE.CylinderGeometry(r1, r0, l, sides, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), colour)
+}
+/** The old ficus of Plaza de Santo Domingo: roots like walls, limbs as thick as trees, and a crown higher than the houses. */
+function ficus() {
+  const p = part(), rnd = seeded(71), bark = '#8d7f6c', wood: THREE.BufferGeometry[] = [limb([0, 0, 0], [0.2, 5.2, 0], 1.75, 1.05, bark, 13)]
+  for (let i = 0; i < 11; i++) { const a = (i / 11) * 6.28 + rnd() * 0.3, d = 2.7 + rnd() * 1.6; wood.push(limb([Math.cos(a) * d, 0, Math.sin(a) * d], [Math.cos(a) * 0.75, 2 + rnd() * 1.4, Math.sin(a) * 0.75], 0.16, 0.62, bark, 6)) }
+  const ends: [number, number, number][] = [[4.6, 11, 1.5], [1.2, 13.5, -4.2], [-4.4, 12, -1.6], [-2.6, 11, 4], [2.2, 12.5, 4.2], [0, 15, 0]]
+  for (const e of ends) wood.push(limb([e[0] * 0.08, 4.4, e[2] * 0.08], [e[0] * 0.55, 8, e[2] * 0.55], 0.62, 0.42, bark, 8), limb([e[0] * 0.55, 8, e[2] * 0.55], e, 0.42, 0.2, bark, 7))
+  const blobs: Blob[] = [[[0, 16.8, 0], [6, 4.8, 6], 190], [[5.6, 12.4, 1.8], [5, 4.6, 5], 120], [[1.6, 13, -5.6], [5, 4.8, 5], 120], [[-5.4, 13, -2.2], [5, 4.8, 5], 120], [[-3.4, 11.8, 5], [4.8, 4.5, 4.8], 110], [[3, 14, 5], [4.8, 4.4, 4.8], 110], [[7.4, 8.6, -2.8], [3.2, 2.9, 3.2], 50], [[-7.6, 8.8, 1.4], [3.2, 2.9, 3.2], 50], [[-0.6, 8.4, 8], [3.2, 2.7, 3], 46], [[-3.4, 8.8, -7.4], [3.2, 2.8, 3], 46]]
+  for (const [at, r, n] of blobs) crown(p, n, at, r, 1.28, '#8fa266', '#33482a', rnd)
+  return joined([...wood, ...blobs.map(([at, r]) => heart([r[0] * 1.06, r[1] * 1.06, r[2] * 1.06], at, '#26381f')), geometry(p)])
+}
+/** Several trunks under one clipped crown with a flat top. */
+function clipped() {
+  const p = part(), rnd = seeded(72), blobs: Blob[] = [], bark = '#8f8472'
+  for (const x of [-1.9, 1.9]) for (const z of [-1.9, 1.9]) blobs.push([[x, 5.2, z], [2.5, 2.5, 2.5], 105])
+  blobs.push([[0, 6.2, 0], [3.3, 1.9, 3.3], 100])
+  for (const [at, r, n] of blobs) crown(p, n, at, r, 0.62, '#a5c462', '#43622b', rnd)
+  return joined([[1.1, 0.6], [-0.9, 1.1], [0.3, -1.2], [-1.3, -0.6]].map(([x, z]) => limb([x * 0.7, 0, z * 0.7], [x * 1.5, 3.6, z * 1.5], 0.22, 0.13, bark)).concat(blobs.map(([at, r]) => heart([r[0] * 1.12, r[1] * 1.12, r[2] * 1.12], at, '#38542a')), geometry(p)))
+}
+/** Yucca: bare stems, each with a ball of swords. */
+function yucca() {
+  const p = part(), rnd = seeded(73), wood: THREE.BufferGeometry[] = [], low = new THREE.Color('#58763f'), high = new THREE.Color('#9ab56a'), c = new THREE.Color(), d = new THREE.Vector3(), side = new THREE.Vector3()
+  for (let k = 0; k < 7; k++) {
+    const a = k * 2.4 + rnd(), out = 0.5 + (k % 3) * 0.65, top: [number, number, number] = [Math.cos(a) * out, 2.5 + rnd() * 2.1 - (k % 3) * 0.35, Math.sin(a) * out]
+    wood.push(limb([Math.cos(a) * 0.22, 0, Math.sin(a) * 0.22], top, 0.17, 0.09, k % 2 ? '#8c7a63' : '#978670', 6))
+    for (let i = 0; i < 34; i++) {
+      const y = 1 - (1.5 * (i + 0.5)) / 34, turn = i * 2.39996, f = Math.sqrt(1 - y * y), len = 0.75 + rnd() * 0.3; d.set(Math.cos(turn) * f, y, Math.sin(turn) * f); side.set(-Math.sin(turn), 0, Math.cos(turn)).multiplyScalar(0.05)
+      c.copy(low).lerp(high, Math.max(0, y) * 0.8 + rnd() * 0.2)
+      const b = [top[0] + d.x * 0.08, top[1] + d.y * 0.08, top[2] + d.z * 0.08], e = [top[0] + d.x * len, top[1] + d.y * len - 0.12 * (1 - y), top[2] + d.z * len]
+      for (const q of [[b[0] - side.x, b[1], b[2] - side.z], [b[0] + side.x, b[1], b[2] + side.z], e]) { p.pos.push(...q); p.nor.push(d.x * 0.6, 0.7, d.z * 0.6); p.uv.push(...BARK); p.col.push(c.r, c.g, c.b) }
+    }
+  }
+  return joined([...wood, geometry(p)])
+}
+/** The tall dark trees beside the theatre, with drooping branches. */
+function drooping() {
+  const p = part(), rnd = seeded(74), bark = '#7b6c60', blobs: Blob[] = [[[0, 15.4, 0], [1.3, 2.1, 1.3], 34], [[0.5, 12.8, 0.3], [2, 2.2, 2], 48], [[-0.6, 10.4, -0.4], [2.5, 2.2, 2.4], 56], [[0.7, 8.2, 0.6], [2.6, 2, 2.6], 54], [[-0.7, 6.2, 0.5], [2.2, 1.5, 2.1], 34]]
+  for (const [at, r, n] of blobs) crown(p, n, at, r, 0.82, '#7f9a6a', '#2c4429', rnd)
+  const wood = [limb([0, 0, 0], [0, 9, 0], 0.36, 0.22, bark, 9), limb([0, 9, 0], [0, 16, 0], 0.22, 0.05, bark, 6)]
+  for (let i = 0; i < 6; i++) { const a = i * 1.05; wood.push(limb([Math.cos(a) * 1.1, 0, Math.sin(a) * 1.1], [Math.cos(a) * 0.2, 1.1, Math.sin(a) * 0.2], 0.07, 0.24, bark, 5)) }
+  return joined([...wood, ...blobs.map(([at, r]) => heart(r, at, '#22351f')), geometry(p)])
+}
+
 /** Small plants are only drawn within this many metres. */
 const REACH: Record<number, number> = { 5: 230, 6: 130, 8: 260 }
 
 /** Streets keep one kind of tree, like in the real city. Returned per block, so unseen ones cost nothing. */
 export function buildTrees(city: City): THREE.InstancedMesh[] {
-  const kinds = [orange(), palm(), plane(), cypress(), bush(), reeds(), scrub(), ball(), wild()], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
+  const kinds = [orange(), palm(), plane(), cypress(), bush(), reeds(), scrub(), ball(), wild(), ficus(), clipped(), yucca(), drooping(), plane('#eff0b4', '#93aa5e', '#6d8445')], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
   const mat = new THREE.MeshLambertMaterial({ map: foliage(), vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.38, alphaToCoverage: true }), rnd = seeded(7)
   // Leaves are lit the same from both sides, and move in the wind: tall trees bend a little, every twig trembles on its own.
   mat.onBeforeCompile = s => {

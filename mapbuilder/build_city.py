@@ -30,6 +30,7 @@ from shapely.geometry.polygon import orient
 from shapely.ops import linemerge as line_merge, polygonize, unary_union
 
 from old_town import paving
+from santo_domingo import paving as paving_north
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
@@ -39,6 +40,7 @@ SOUTH, WEST, NORTH, EAST = 37.9771, -1.1345, 37.9883, -1.1202
 # The playable area: the centre, and the way north to the stadium. Metres east and north of the origin.
 AREA = json.loads(Path(__file__).with_name("area.json").read_text())
 OLD_TOWN = 1190  # north of this line there are fields between the houses
+ARCH = 809079387  # Arco de Santo Domingo: mapped below the ground, but you walk through it, between two houses
 DENSE = 3000  # up to here the ground between the blocks of flats is paved or a park
 ORIGIN_LAT, ORIGIN_LON = 37.9838, -1.1285
 TILE = 200
@@ -377,8 +379,8 @@ def build(sample: bool = False) -> dict:
             if el["id"] in HILL_WAYS and not sample:
                 continue
             passage = tags.get("tunnel") == "building_passage"
-            if tags.get("tunnel") not in (None, "no", "building_passage") or tags.get(
-                    "layer", "").startswith("-"):
+            arch = el["id"] == ARCH and not sample
+            if tags.get("tunnel") not in (None, "no", "building_passage") or (tags.get("layer", "").startswith("-") and not arch):
                 continue  # underground
             width, cars = ROADS[kind]
             if "lanes" in tags and cars:
@@ -392,7 +394,7 @@ def build(sample: bool = False) -> dict:
             (drive if cars else walk).append(shape)
             if tags.get("bridge") not in (None, "no"):
                 bridges.append(longer(line).buffer(width / 2 + (1.8 if cars else 0.4), cap_style="flat"))
-            if passage:
+            if passage and not arch:
                 passages.append(line.buffer(max(width, 3) / 2, cap_style="square"))
             junctions = [i for i, g in enumerate(p for p in el["geometry"] if p)
                          if used[g["lat"], g["lon"]] > 1 or i in (0, len(pts) - 1)]
@@ -565,7 +567,9 @@ def build(sample: bool = False) -> dict:
         field = unary_union([p for p in polygons(pave.difference(town).buffer(-2).buffer(2)) if p.area > 500]).intersection(pave)
         pave = pave.difference(field)
     real = [] if sample else paving(bounds, solid, road, unary_union([gone, track, park]), [(r["n"], [(r["p"][i], -r["p"][i + 1]) for i in range(0, len(r["p"]), 2)]) for r in roads])
-    if real:  # the squares around the Cathedral have their own stones
+    if real:  # these squares have their own stones
+        there = unary_union([shape for _, stones, _, shape in real if stones != "under"])
+        real += paving_north(bounds, solid, road, unary_union([gone, track, park]), there)
         there = unary_union([shape for _, stones, _, shape in real if stones != "under"])
     ground = [(name, geom.difference(there) if real and name in ("road", "path", "pave") else geom) for name, geom in (
         ("road", road), ("path", path), ("park", park), ("pave", pave), ("water", river), ("tram", track), ("lot", lot), ("field", field))]
