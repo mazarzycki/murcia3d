@@ -46,6 +46,8 @@ export function plantSquares(city: City) {
   for (const s of city.surfaces) if (s.k === 'park') { const [x, z] = middle(Array.from({ length: s.r[0].length / 2 }, (_, i) => [s.r[0][i * 2], s.r[0][i * 2 + 1]])); if (x > -96 && x < -27 && z > -401.5 && z < -370) { s.k = 'pave'; s.m = 'soil' } }
 }
 export const middle = (p: P2[]): P2 => [p.reduce((n, q) => n + q[0], 0) / p.length, p.reduce((n, q) => n + q[1], 0) / p.length]
+/** Both squares have benches and flowers of their own: no others in the middle of them. */
+export const ownBenches = (x: number, z: number) => (x > -103 && x < -25 && z > -402 && z < -357) || (x > -236 && x < -158 && z > -357 && z < -324)
 /** Generic lamp posts keep away from here. */
 export const noLamps = (x: number, z: number) => (x > -237 && x < -158 && z > -358 && z < -322) || [...KIOSKS, RIGHTS].some(([a, b]) => Math.hypot(a - x, b - z) < 5) || (x > -80 && x < -52 && z > -368 && z < -356)
 
