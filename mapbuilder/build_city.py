@@ -79,6 +79,7 @@ TALL = {"cathedral": 15, "church": 14, "place_of_worship": 13, "theatre": 15, "m
 LANDMARKS = {
     27865525: {"k": "cathedral", "x": -52.5, "z": -11.0, "a": 17.0, "tower": [-6.0, -62.0]},
 }
+CASINO = 112046890  # Real Casino de Murcia
 STADIUM = 446872876  # Nueva Condomina has its own model (game/src/arena.ts)
 OPEN_DECKS = {62492448, 62492958}  # car parks of the shopping centre, mapped as "multi-storey" but open to the sky
 ONE_HALL = {62466426: 10.4, 62467901: 9.0, 62474274: 9.0, 62468150: 9.0}  # halls that the registry cuts into many pieces, with their height in metres
@@ -933,6 +934,8 @@ def add_place(places: list, el: dict, tags: dict, bounds) -> None:
             p = LineString(pts).interpolate(0.5, normalized=True)
         else:
             p = area.representative_point()
+    if el["id"] == CASINO:  # a deep building: its sign belongs to the front on Calle Trapería, not to the yard behind
+        p = Point(-51, 170.5)
     if bounds.contains(p):
         places.append({"n": "Nueva Condomina" if el["id"] == STADIUM else name, "x": round(p.x), "z": round(-p.y), "k": rank})
 

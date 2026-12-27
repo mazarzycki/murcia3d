@@ -1,7 +1,7 @@
 import type { Batch } from './chunk'
 import { brick, plain, stone, tileRing, type Front, type Win } from './fronts'
 import { colour as tone, type P2 } from './granvia'
-import { at, bowl, figure, flats, gable, IRON, pyramid, shopOf, shops, tiled, turned, type House } from './parts'
+import { at, bowl, figure, flats, gable, IRON, letters, pyramid, shopOf, shops, tiled, turned, type House } from './parts'
 import { L } from './textures'
 
 /**
@@ -391,11 +391,6 @@ const yellowCorner = (cut: number) => (g: Front) => {
 // ---------------------------------------------------------------- Teatro Romea
 
 const PEACH = plain('#efae8a'), TG = '#bdb2a2', TS = stone('#bdb2a2'), SILVER = '#cbd5da'
-/** Capital letters from straight strokes, s: left edge, one is 5 wide and 7 high. */
-function letters(g: Front, text: string, s: number, y: number, u: number, d: number, c: string) {
-  const F: Record<string, number[][]> = { T: [[0, 6, 5, 7], [2, 0, 3, 6]], E: [[0, 0, 1, 7], [1, 0, 4.4, 1], [1, 3, 3.8, 4], [1, 6, 4.4, 7]], A: [[0, 0, 1, 6], [4, 0, 5, 6], [0.6, 6, 4.4, 7], [1, 2.6, 4, 3.5]], R: [[0, 0, 1, 7], [1, 6, 4.2, 7], [4, 4, 5, 6.4], [1, 3, 4.2, 4], [3.6, 0, 4.7, 3]], O: [[0, 0.8, 1, 6.2], [4, 0.8, 5, 6.2], [0.6, 6, 4.4, 7], [0.6, 0, 4.4, 1]], D: [[0, 0, 1, 7], [1, 6, 4, 7], [1, 0, 4, 1], [4, 0.8, 5, 6.2]], M: [[0, 0, 1, 7], [4.6, 0, 5.6, 7], [1, 5, 2.3, 6.6], [3.3, 5, 4.6, 6.6], [2.2, 3.8, 3.4, 5.4]] }
-  for (const ch of text) { for (const [a, b, p, q] of F[ch] ?? []) g.panel(s + a * u, s + p * u, y + b * u, y + q * u, d, c, 0, g.mid); s += (ch === ' ' ? 3.4 : ch === 'M' ? 7.1 : 6.5) * u }
-}
 function theatre(g: Front) {
   const E = g.long, k = E / 37.1, x = (l: number[]) => l.map(q => q * k), W = '#f4f1ea', H = 16.4, round = (m: number, y: number, h: number): Win => ({ m, w: 1.55, y, h, arch: 0.77, frame: W, many: 2, set: 0.3 })
   const upper = x([2.5, 9.4, 15, 18.5, 22, 27.6, 34.4]), piers = x([5.75, 13.3, 16.75, 20.25, 23.75, 31.2])

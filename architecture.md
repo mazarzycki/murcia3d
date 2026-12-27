@@ -108,6 +108,7 @@ murcia-open-world/
     │   ├── domingo.ts            Real houses on Plaza de Santo Domingo and Plaza de Julián Romea
     │   ├── floridablanca.ts      Jardín de Floridablanca: railings, gates, monuments, fountain, plants
     │   ├── carmen.ts             Church of El Carmen
+    │   ├── casino.ts             Front of the Real Casino on Calle Trapería
     │   ├── gardens.ts            Flower beds, pergola, kiosks, monuments and lamps there
     │   ├── loading.ts            The Play button fills up while the game loads
     │   ├── pace.ts               Lighter graphics by themselves on slow phones
@@ -291,6 +292,7 @@ This is not legal advice.
 - `gardens.ts`: flower beds with benches, the pergola, kiosks, monuments, lamps. `plantSquares` runs before the collisions and gives the mapped trees there their real kind (`trees.ts` has the big ficus, the clipped laurel, yuccas and the dark trees beside the theatre). `noLamps` keeps the usual street lamps out of the middle.
 - `floridablanca.ts`: the garden. `plantGarden` runs before the collisions and takes the place of the mapped trees there. `RING` is the line of the railings, `GATES` the openings in it; the railings are one see-through picture, so they cost two triangles for each panel. `gardenLamps` and `gardenSeats` find places for lamps and benches: beside the walks, never on them, benches turned to the walk. Plants keep away from every footpath in the map. `ficusFoot` in `trees.ts` gives the line around the roots of a big ficus, from the same numbers that draw them.
 - `carmen.ts`: the church beside it, one more entry in `HOUSES`.
+- `casino.ts`: the front of the Real Casino, also in `HOUSES`. The building is deep, so `build_city.py` puts its place (`CASINO`) at the front, and `DOORS` in `interiors.ts` says from where to look for the door.
 - The paving of these squares comes with the map: `old_town.py`, `santo_domingo.py` and `floridablanca.py` cut it into shapes that do not overlap, `m` names the stone (`STONES` in `chunk.ts`), `t` says how its pattern lies. Streets with `m` have no kerbs.
 - `cathedral.ts`: the outside of the Cathedral. x runs from the main front to the east end, z to the south, in metres from the middle of the front.
   - Two meshes: `body` (about 60,000 triangles) is always there, `detail` (180,000: statues, balusters, leaves, window bars) only when you are closer than about 250 m.

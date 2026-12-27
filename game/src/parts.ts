@@ -112,3 +112,9 @@ export function figure(g: Front, m: number, y: number, h: number, d: number, c: 
   for (const k of [-1, 1]) if (k !== arm) g.box(m + k * w * 1.15 - w * 0.25, m + k * w * 1.15 + w * 0.25, y + h * 0.42, y + h * 0.78, d - w * 0.2, d + w * 0.45, c)
   if (arm) { g.box(m + arm * w * 1.3 - w * 0.25, m + arm * w * 1.3 + w * 0.25, y + h * 0.7, y + h * 0.95, d - w * 0.2, d + w * 0.4, c); g.plate([[m + arm * w * 1.7, y + h * 0.98], [m + arm * w * 1.7, y + h * 1.06], [m - arm * w * 0.9, y + h * 1.24], [m - arm * w * 0.9, y + h * 1.12]], d - w * 0.6, '#a08a6c', g.body, w * 0.45) }
 }
+
+/** Capital letters from straight strokes, s: left edge, one is 5 wide and 7 high. */
+export function letters(g: Front, text: string, s: number, y: number, u: number, d: number, c: string) {
+  const F: Record<string, number[][]> = { C: [[0, 0.8, 1, 6.2], [0.6, 6, 4.6, 7], [0.6, 0, 4.6, 1]], S: [[0, 4, 1, 6.4], [0.6, 6, 4.6, 7], [0.6, 3, 4.4, 4], [4, 0.6, 5, 3], [0.2, 0, 4.4, 1]], I: [[2, 0, 3, 7]], N: [[0, 0, 1, 7], [4, 0, 5, 7], [1, 4.2, 2.2, 6.2], [1.9, 2.6, 3.1, 4.6], [2.8, 0.9, 4, 3]], T: [[0, 6, 5, 7], [2, 0, 3, 6]], E: [[0, 0, 1, 7], [1, 0, 4.4, 1], [1, 3, 3.8, 4], [1, 6, 4.4, 7]], A: [[0, 0, 1, 6], [4, 0, 5, 6], [0.6, 6, 4.4, 7], [1, 2.6, 4, 3.5]], R: [[0, 0, 1, 7], [1, 6, 4.2, 7], [4, 4, 5, 6.4], [1, 3, 4.2, 4], [3.6, 0, 4.7, 3]], O: [[0, 0.8, 1, 6.2], [4, 0.8, 5, 6.2], [0.6, 6, 4.4, 7], [0.6, 0, 4.4, 1]], D: [[0, 0, 1, 7], [1, 6, 4, 7], [1, 0, 4, 1], [4, 0.8, 5, 6.2]], M: [[0, 0, 1, 7], [4.6, 0, 5.6, 7], [1, 5, 2.3, 6.6], [3.3, 5, 4.6, 6.6], [2.2, 3.8, 3.4, 5.4]] }
+  for (const ch of text) { for (const [a, b, p, q] of F[ch] ?? []) g.panel(s + a * u, s + p * u, y + b * u, y + q * u, d, c, 0, g.mid); s += (ch === ' ' ? 3.4 : ch === 'M' ? 7.1 : 6.5) * u }
+}
