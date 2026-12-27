@@ -48,7 +48,9 @@ import { Penalties, SHOTS, SPOT } from './penalties'
 import { addArena, ARENA, Arena, arenaHeading, door as arenaDoor, fromArena, toArena, type Place as Seat, closeFront } from './arena'
 import { GUESTS, HOME as MURCIA, type Kept, League } from './league'
 import { cut, Solids } from './solid'
-import { addStadium, gate, headingOf, NAME as GROUND, PITCH, Stadium, toLocal, toWorld } from './stadium'
+import { addBullring, Bullring, ringCeiling } from './bullring'
+import { addRingside, Ringside } from './ringside'
+import { addStadium, gate, headingOf, keepFree, NAME as GROUND, PITCH, Stadium, toLocal, toWorld } from './stadium'
 import { MISSIONS, Story } from './story'
 import { FIRST_MONEY, euro, Wallet } from './wallet'
 import { keepOut, Pedestrians, Person } from './pedestrians'
@@ -97,7 +99,7 @@ async function start() {
   await bar.breathe()
   /** Height of the ground above the streets: only the rock of Monteagudo is not level. */
   const rise = (p: { x: number; z: number }) => rock?.at(p.x, p.z) ?? 0
-  const hasGround = addStadium(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), isOld = addOldTown(city)
+  const hasGround = addStadium(city), hasRing = addBullring(city) && addRingside(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), isOld = addOldTown(city)
   if (isOld) { plantSquares(city); plantGarden(city); plantGlorieta(city); plantBanks(city) }
   const world = new Collision(city)
   if (hasPlaza) wallOff(city, world)
@@ -124,13 +126,14 @@ async function start() {
   sun.shadow.bias = -0.0006
   sun.shadow.normalBias = 0.06
   sun.shadow.radius = 1.5 // soft edges
-  const roads = new Navigation(city), dice = seeded(Date.now() & 0xffff), bays = parkingBays(city, roads, world)
+  const roads = new Navigation(city), dice = seeded(Date.now() & 0xffff), bays = parkingBays(city, roads, world, hasGround ? keepFree : undefined)
   if (city.buildings.some(isCathedral)) for (const [x, z, r] of FEET) world.addPost(x, z, r)
   if (isDry) plantLots(city, bays, roads, world)
   const scenery = new Scenery(city, bays, reflections), motorway = new Motorway(city, seeded(5)), tram = new Tram(city, world)
   scene.add(motorway.group, tram.group)
   scene.add(sun, sun.target, scenery.group, furniture(city, roads, world, isChristmas(new Date())))
-  const solids = new Solids(city, world), squares = isOld ? new Squares(world) : null, gardens = isOld ? new Gardens(world) : null, florida = isOld ? new Florida(world, city) : null, glorieta = isOld ? new Glorieta(world) : null, segura = isOld ? new River(world) : null
+  const solids = new Solids(city, world), squares = isOld ? new Squares(world) : null, gardens = isOld ? new Gardens(world) : null, florida = isOld ? new Florida(world, city) : null, glorieta = isOld ? new Glorieta(world) : null, segura = isOld ? new River(world) : null, toros = hasRing ? new Bullring(world) : null, around = hasRing ? new Ringside(world) : null
+  if (toros && around) scene.add(toros.group, around.group)
   if (squares && gardens && florida && glorieta && segura) scene.add(squares.group, gardens.group, florida.group, glorieta.group, segura.group)
   for (const m of scenery.standOut) cut(world, m.geometry.getAttribute('position').array, m.geometry.index?.array ?? null)
   const lights = new Lights(scene, city, world, roads)
@@ -1625,7 +1628,8 @@ async function start() {
       t.x - Math.sin(yaw) * Math.cos(tilt) * dist,
       Math.max(low, eye + (Math.sin(tilt) + lift) * dist + (driving ? Math.max(0, 3.4 - dist) * 0.55 : above)),
       t.z - Math.cos(yaw) * Math.cos(tilt) * dist)
-    if (room_) camera.position.y = Math.min(camera.position.y, room_.height - 0.4)
+    const cover = room_ ? room_.height : toros && !driving ? ringCeiling(player) : null
+    if (cover) camera.position.y = Math.min(camera.position.y, cover - 0.4)
     camera.lookAt(t.x, eye + Math.tan(up) * dist + above * 0.7, t.z)
     camera.fov = (camera.aspect < 1 ? 74 : 60) + fast * 12
     camera.updateProjectionMatrix()
@@ -1722,6 +1726,7 @@ async function start() {
     florida?.draw(eye, now / 1000)
     glorieta?.draw(eye, now / 1000)
     segura?.draw(eye, now / 1000)
+    toros?.draw(eye); around?.draw(eye)
     if (!interiors.inside && !seat) { clutter.draw(eye, driving ?? player); dogs.draw(eye); riders.draw(eye) }
     wind.time.value = (now / 1000) % 3600
     grass.mesh.visible = !interiors.inside && !seat && grass.count > 0

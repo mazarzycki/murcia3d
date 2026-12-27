@@ -3,7 +3,7 @@ import type { Navigation } from './navigation'
 import { Person } from './pedestrians'
 import type { Sidewalks } from './sidewalks'
 import { asMan, randomLook } from './people'
-import { gate, headingOf, OUTER, PITCH, toWorld } from './stadium'
+import { gate, GATE_Z, headingOf, OUTER, PITCH, toWorld } from './stadium'
 
 export type Phase = 'before' | 'play' | 'after'
 const LONG: Record<Phase, number> = { before: 110, play: 270, after: 90 }
@@ -129,7 +129,7 @@ export class Match {
   /** Fans walk to the gate before the match and home after it. */
   private walk(dt: number, me: Vec, near: boolean, hidden: (x: number, z: number) => boolean) {
     if (!near) { this.fans = []; return }
-    const inside = toWorld(OUTER.x - 6, 0), home = this.phase === 'after'
+    const inside = toWorld(OUTER.x - 8, GATE_Z), home = this.phase === 'after'
     if ((this.spawn -= dt) < 0 && this.fans.length < 18 && (this.phase !== 'play' || this.time < 25) && !(home && this.time > 45)) {
       this.spawn = 0.8
       const a = this.rnd() * 6.3, d = 70 + this.rnd() * 90, far = this.net.spot({ x: gate.x + Math.cos(a) * d, z: gate.z + Math.sin(a) * d }, false)

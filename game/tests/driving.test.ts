@@ -42,7 +42,9 @@ import { Match } from '../src/match'
 import { Interiors } from '../src/interiors'
 import { Sidewalks } from '../src/sidewalks'
 import { Penalties, SHOTS } from '../src/penalties'
-import { addStadium, gate, INNER, NET, OUTER, PITCH, toLocal, toWorld, closeGate, closeGoals } from '../src/stadium'
+import { addStadium, gate, GATE_Z, INNER, keepFree, NET, OUTER, parkGate, PITCH, toLocal, toWorld, closeGate, closeGoals } from '../src/stadium'
+import { addBullring, closeRing, ringCeiling, ringGate, ringMiddle } from '../src/bullring'
+import { addRingside } from '../src/ringside'
 import { follow } from '../src/follow'
 import { advance, Daylight } from '../src/daylight'
 import { missing, translate } from '../src/i18n'
@@ -596,13 +598,39 @@ test('the old ground: a full match with goals, fans who arrive, and fair penalti
   const real = new Collision(c)
   closeGate(real)
   const walk = (radius: number) => {
-    const o = { ...toWorld(OUTER.x + 3, 0.85) }, way = toWorld(1, 0), zero = toWorld(0, 0)
+    const o = { ...toWorld(OUTER.x + 3, GATE_Z) }, way = toWorld(1, 0), zero = toWorld(0, 0)
     for (let i = 0; i < 800; i++) { o.x -= (way.x - zero.x) * 0.05; o.z -= (way.z - zero.z) * 0.05; real.push(o, radius) }
     return toLocal(o).x
   }
   expect(walk(0.35)).toBeLessThan(50)
   expect(walk(0.9)).toBeGreaterThan(65)
   expect(real.isFree(gate.x, gate.z, 0.4)).toBe(true)
+  // The second way in, from the car park below the west stand: also only for people, and nobody parks in front of it.
+  const enter = (radius: number) => { const o = { ...parkGate }, a = toWorld(0, 0), b = toWorld(0, 1); for (let i = 0; i < 700; i++) { o.x -= (b.x - a.x) * 0.05; o.z -= (b.z - a.z) * 0.05; real.push(o, radius) } return toLocal(o).z }
+  expect(enter(0.35)).toBeLessThan(34)
+  expect(enter(0.95)).toBeGreaterThan(58)
+  const spots = parkingBays(c, new Navigation(c), real, keepFree)
+  for (let i = 0; i < spots.length; i += 3) { const p = toLocal({ x: spots[i], z: spots[i + 1] }); expect(Math.abs(p.x + 27) < 3.4 && p.z > 58 && p.z < 70).toBe(false) }
+}, 60000)
+test('the bullring: one open gate, a closed ring of walls, and a fence that leaves the pavement free', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  if (c.sample) { expect(addBullring(c)).toBe(false); return }
+  const before = c.buildings.length
+  expect(addBullring(c) && addRingside(c)).toBe(true)
+  expect(c.buildings.length).toBe(before) // the flat block is gone, a ring with a way in is there
+  const w = new Collision(c)
+  closeRing(w)
+  const { x: mx, z: mz } = ringMiddle, run = (x: number, z: number, tx: number, tz: number, r = 0.35) => { const p = { x, z }, d = Math.hypot(tx - x, tz - z); for (let i = 0; i < d / 0.05 + 60; i++) { const e = Math.hypot(tx - p.x, tz - p.z); if (e < 0.06) break; p.x += ((tx - p.x) / e) * 0.05; p.z += ((tz - p.z) / e) * 0.05; w.push(p, r) } return p }
+  const inside = run(ringGate.x, ringGate.z, mx, mz)
+  expect(Math.hypot(inside.x - mx, inside.z - mz)).toBeLessThan(1)
+  for (let k = 2; k < 71; k++) { // from every other side the wall holds, also around the main front
+    const a = Math.atan2(ringGate.x - mx, ringGate.z - mz) + (k * Math.PI) / 36, p = run(mx + Math.sin(a) * 60, mz + Math.cos(a) * 60, mx, mz)
+    expect(Math.hypot(p.x - mx, p.z - mz), `side ${k}`).toBeGreaterThan(29)
+  }
+  const along = (r: number) => ({ x: mx + ((ringGate.x - mx) * r) / 58.5, z: mz + ((ringGate.z - mz) * r) / 58.5 })
+  expect([ringCeiling(along(45)), ringCeiling(along(20)), ringCeiling(along(58))]).toEqual([4.2, null, null]) // the camera stays below the ceiling of the passage only
+  const card = cards(c, new Navigation(c)).find(q => q.id === 'Plaza de Toros')!
+  expect(Math.hypot(card.x - ringGate.x, card.z - ringGate.z)).toBeLessThan(25)
 }, 60000)
 test('people keep to pavements and cross only where streets meet', () => {
   const { c, w, net, rnd } = life(5), ped = new Pedestrians(net, w, rnd, 70), s = net.spot({ x: -298, z: -200 }, true)

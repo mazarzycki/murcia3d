@@ -72,7 +72,7 @@ export const MISSIONS: Mission[] = [
     outro: [['Judge', '“Crisp, hot, and the cinnamon at the very end. The first prize goes to Lola!”'], ['Gaspar', '“Next year…”'], ['Lola', '“Grandmother would be proud of you. From today you eat for free in every bar on the map.”']] },
   { title: 'Kick-off', prize: 120,
     intro: [['Lola', '“Old players of the club meet for a friendly at La Condomina, the ground where Real Murcia played until 2006.”'], ['Lola', '“The real matches are at Nueva Condomina now, but tonight everyone is coming to the old one. And they are hungry!”'], ['Lola', '“Take these paparajotes to Toñín at the gate, hot and whole, before the kick-off.”']],
-    steps: [{ do: 'go', at: [648, -206], who: 'Toñín', name: 'La Condomina', task: 'Take the paparajotes to La Condomina', limit: true, carry: 'Paparajotes', fragile: true }],
+    steps: [{ do: 'go', at: [624, -195.6], who: 'Toñín', name: 'La Condomina', task: 'Take the paparajotes to La Condomina', limit: true, carry: 'Paparajotes', fragile: true }],
     outro: [['Toñín', '“Just in time! I have opened this gate for forty years, and nobody ever brought me paparajotes.”'], ['Toñín', '“Go in and watch the match. When it is over the pitch is free, so try to beat our keeper from the penalty spot!”']] },
 ]
 const LOOKS: Record<string, Look> = {
