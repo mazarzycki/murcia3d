@@ -3,6 +3,7 @@ import type { City } from './city'
 import type { Collision } from './collision'
 import { DRY } from './condomina'
 import { gardenLamps, inGarden } from './floridablanca'
+import { FLORES_LAMPS, onFlores } from './flowersquare'
 import { noLamps } from './gardens'
 import { GLORIETA_LAMPS, onGlorieta } from './glorieta'
 import type { Navigation } from './navigation'
@@ -48,7 +49,7 @@ export class Lights {
     const add = (x: number, z: number, turn: number, reach: number) => {
       const cx = Math.floor(x / 18), cz = Math.floor(z / 18)
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (grid.get(`${cx + a},${cz + b}`)?.some(q => Math.hypot(q[0] - x, q[1] - z) < 17)) return
-      if (!world.isFree(x, z, 0.3) || world.onBridge(x, z) || (!city.sample && (noPosts(x, z) || noLamps(x, z) || inGarden(x, z) || onGlorieta(x, z)))) return
+      if (!world.isFree(x, z, 0.3) || world.onBridge(x, z) || (!city.sample && (noPosts(x, z) || noLamps(x, z) || inGarden(x, z) || onGlorieta(x, z) || onFlores(x, z)))) return
       const key = `${cx},${cz}`, l = grid.get(key)
       if (l) l.push([x, z])
       else grid.set(key, [[x, z]])
@@ -74,6 +75,8 @@ export class Lights {
       }
     }
     if (!city.sample) for (const [x, z] of [...gardenLamps(city), ...GLORIETA_LAMPS]) if (world.isFree(x, z, 0.2)) spots.push([x, z, 0, 0])
+    const acorns: typeof spots = [] // black posts with a glass like an acorn, around Plaza de las Flores
+    if (!city.sample) for (const [x, z] of FLORES_LAMPS) if (world.isFree(x, z, 0.2) && !net.onRoad(x, z, 0.3)) { const s: (typeof spots)[0] = [x, z, 0, 0]; spots.push(s); acorns.push(s) }
     const iron = '#23312d'
     const post = join([tinted(new THREE.CylinderGeometry(0.045, 0.07, 4.2, 7).translate(0, 2.1, 0), iron), tinted(new THREE.CylinderGeometry(0.13, 0.17, 0.6, 8).translate(0, 0.3, 0), iron),
       tinted(new THREE.CylinderGeometry(0.03, 0.2, 0.2, 6).translate(0, 4.92, 0), iron), tinted(new THREE.CylinderGeometry(0.05, 0.12, 0.12, 6).translate(0, 4.24, 0), iron)])
@@ -104,7 +107,11 @@ export class Lights {
         make(new THREE.PlaneGeometry(1, 1), halos, this.pool).renderOrder = 3
       }
     }
-    stand(spots.filter(s => s[1] >= DRY), post, bulb, new THREE.Vector3(0, 4.56, 0), 15, 3.4, false)
+    stand(spots.filter(s => s[1] >= DRY && !acorns.includes(s)), post, bulb, new THREE.Vector3(0, 4.56, 0), 15, 3.4, false)
+    if (acorns.length) {
+      const C = '#24272a', turned = (p: [number, number][], c?: string, n = 12) => tinted(new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), n), c)
+      stand(acorns, join([turned([[0.24, 0], [0.24, 0.14], [0.19, 0.2], [0.19, 0.3], [0.13, 0.36], [0.115, 1.02], [0.14, 1.06], [0.14, 1.12], [0.08, 1.18], [0.052, 3.86], [0.09, 3.9], [0.07, 3.98], [0.15, 4.1], [0.15, 4.14]], C), turned([[0.225, 4.56], [0.2, 4.64], [0.11, 4.72], [0.04, 4.76], [0.055, 4.82], [0, 4.9]], C)]), turned([[0.13, 4.12], [0.2, 4.2], [0.235, 4.32], [0.24, 4.44], [0.215, 4.57]]), new THREE.Vector3(0, 4.36, 0), 15, 3.4, false)
+    }
     // The avenues and car parks in the north have tall grey ones, on the car parks with two arms.
     const grey = '#9aa0a3', arm = [tinted(new THREE.CylinderGeometry(0.045, 0.06, 1.9, 6).rotateX(Math.PI / 2 - 0.16).translate(0, 8.75, 0.95), grey), tinted(new THREE.BoxGeometry(0.3, 0.12, 0.72).rotateX(-0.1).translate(0, 8.92, 2.05), grey)]
     const mast = join([tinted(new THREE.CylinderGeometry(0.07, 0.13, 8.7, 8).translate(0, 4.35, 0), grey), tinted(new THREE.CylinderGeometry(0.16, 0.2, 0.9, 8).translate(0, 0.45, 0), grey), ...arm])

@@ -34,6 +34,7 @@ import { Squares, tables } from './squares'
 import { Florida, plantGarden } from './floridablanca'
 import { Gardens, plantSquares } from './gardens'
 import { Glorieta, plantGlorieta } from './glorieta'
+import { floresTables, FlowerSquare, plantFlores } from './flowersquare'
 import { settle } from './quay'
 import { plantBanks, River } from './river'
 import { loadHill } from './hill'
@@ -102,7 +103,7 @@ async function start() {
   /** Height of the ground above the streets: only the rock of Monteagudo is not level. */
   const rise = (p: { x: number; z: number }) => rock?.at(p.x, p.z) ?? 0
   const hasGround = addStadium(city), hasRing = addBullring(city) && addRingside(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), isOld = addOldTown(city), hasPit = isOld && addRampart(city)
-  if (isOld) { plantSquares(city); plantGarden(city); plantGlorieta(city); plantBanks(city) }
+  if (isOld) { plantSquares(city); plantGarden(city); plantGlorieta(city); plantBanks(city); plantFlores(city) }
   const world = new Collision(city)
   if (hasPlaza) wallOff(city, world)
   if (rock) { rock.join(city, world); rock.plant(city) }
@@ -134,11 +135,12 @@ async function start() {
   const scenery = new Scenery(city, bays, reflections), motorway = new Motorway(city, seeded(5)), tram = new Tram(city, world)
   scene.add(motorway.group, tram.group)
   scene.add(sun, sun.target, scenery.group, furniture(city, roads, world, isChristmas(new Date())))
-  const solids = new Solids(city, world), squares = isOld ? new Squares(world) : null, gardens = isOld ? new Gardens(world) : null, florida = isOld ? new Florida(world, city) : null, glorieta = isOld ? new Glorieta(world) : null, segura = isOld ? new River(world) : null, toros = hasRing ? new Bullring(world) : null, around = hasRing ? new Ringside(world) : null, rampart = hasPit ? new Rampart(world) : null
+  const solids = new Solids(city, world), squares = isOld ? new Squares(world) : null, gardens = isOld ? new Gardens(world) : null, florida = isOld ? new Florida(world, city) : null, glorieta = isOld ? new Glorieta(world) : null, flores = isOld ? new FlowerSquare(world) : null, segura = isOld ? new River(world) : null, toros = hasRing ? new Bullring(world) : null, around = hasRing ? new Ringside(world) : null, rampart = hasPit ? new Rampart(world) : null
   const carvings = hasPit ? new Carvings() : null
   if (rampart && carvings) scene.add(rampart.group, carvings.group)
   if (toros && around) scene.add(toros.group, around.group)
   if (squares && gardens && florida && glorieta && segura) scene.add(squares.group, gardens.group, florida.group, glorieta.group, segura.group)
+  if (flores) scene.add(flores.group)
   for (const m of scenery.standOut) cut(world, m.geometry.getAttribute('position').array, m.geometry.index?.array ?? null)
   const lights = new Lights(scene, city, world, roads)
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700)
@@ -223,7 +225,7 @@ async function start() {
     ...tram.stops.map(p => [p.x, p.z, 4] as [number, number, number]), ...(['stops', 'taxis', 'benches', 'fountains', 'signals'] as const).flatMap(k => city.street[k].map(p => [p[0], p[1], k === 'stops' ? 5 : 3] as [number, number, number])),
     ...signals.junctions.map(j => [j.x, j.z, 9] as [number, number, number]), ...MISSIONS.flatMap(q => q.steps.flatMap(s => (s.at ? [[s.at[0], s.at[1], 5] as [number, number, number]] : []))),
     [story.home.x, story.home.z, 3], [story.home.road.x, story.home.road.z, 3], [city.spawn[0], city.spawn[1], 4], [arenaDoor.x, arenaDoor.z, 9],
-  ], isChristmas(new Date()), isOld ? tables() : [])
+  ], isChristmas(new Date()), isOld ? [...tables(), ...floresTables()] : [])
   const terraces = new Terraces(clutter, world), dogs = new Dogs(scene, world, roads), riders = new Riders(scene, roads, world, signals, dice, e => traffic.leads(e))
   riders.taken = (n, last, h) => traffic.taken(n, last, h)
   const beacons = new Beacons(scene)
@@ -1729,6 +1731,7 @@ async function start() {
     gardens?.draw(eye)
     florida?.draw(eye, now / 1000)
     glorieta?.draw(eye, now / 1000)
+    flores?.draw(eye, driving ?? player, now / 1000)
     segura?.draw(eye, now / 1000)
     toros?.draw(eye); around?.draw(eye); rampart?.draw(eye); carvings?.draw(eye)
     if (!interiors.inside && !seat) { clutter.draw(eye, driving ?? player); dogs.draw(eye); riders.draw(eye) }

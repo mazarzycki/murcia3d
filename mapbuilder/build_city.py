@@ -35,6 +35,7 @@ from floridablanca import GARDEN, ground as garden_ground
 from glorieta import SQUARE, ground as square_ground
 from condomina import ground as ring_ground
 from plano import PARKING, ground as plano_ground
+from flores import ground as flores_ground
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
@@ -585,6 +586,7 @@ def build(sample: bool = False) -> dict:
         real += square_ground(bounds, road)
         real += ring_ground(bounds, unary_union([road, lot, park]))
         real += plano_ground(bounds, unary_union([road, lot, park, gone, there]))
+        real += flores_ground(bounds, unary_union([road, lot, park, gone, there]))
         there = unary_union([shape for _, stones, _, shape in real if stones != "under"])
     ground = [(name, geom.difference(there) if real and name in ("road", "path", "pave") else geom) for name, geom in (
         ("road", road), ("path", path), ("park", park), ("pave", pave), ("water", river), ("tram", track), ("lot", lot), ("field", field))]

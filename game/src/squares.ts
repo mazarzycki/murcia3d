@@ -38,6 +38,20 @@ const spots = () => ROWS.flatMap(r => Array.from({ length: r.n }, (_, i) => { co
 /** Tables under the awnings. */
 export const tables = (): Seat[] => spots().flatMap(s => { const c = Math.cos(s.a), n = Math.sin(s.a), rows = s.deep > 4 ? [-1.45, 1.3] : [0]; return [-1.25, 1.25].flatMap(u => rows.map(v => ({ x: s.x + c * u + n * v, z: s.z - n * u + c * v, a: s.a }))) })
 
+/** Cloth above a terrace. It fades where it would hide you. */
+export function canopy(you: { value: THREE.Vector3 }) {
+  const thin = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
+  thin.onBeforeCompile = s => {
+    s.uniforms.you = you; s.uniforms.night = dark.night
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPlace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPlace;\nuniform vec3 you;\nuniform float night;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.7, 0.4) * night * 0.55; // small lamps below').replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 way = you - cameraPosition; float t = clamp(dot(vPlace - cameraPosition, way) / max(dot(way, way), 0.01), 0.0, 1.0), off = distance(vPlace, cameraPosition + way * t);
+        float veil = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
+        if (off < 1.0 + veil * 0.9 && t < 0.98) discard; }`)
+  }
+  return thin
+}
+
 export class Squares {
   readonly group = new THREE.Group()
   private you = { value: new THREE.Vector3() }
@@ -94,16 +108,7 @@ export class Squares {
       hard.push(set(join([cyl(0.42, 0.28, 0.62, 0, '#6b5a4c', 16), cyl(0.46, 0.46, 0.08, 0.58, '#7a6858', 16), cyl(0.04, 0.05, 0.5, 0.6, '#6f5c46', 6), ...leaf]), x, z)); world.addPost(x, z, 0.32)
     }
     const stone = new THREE.Mesh(join(hard), mat)
-    // The cloth fades where it would hide you.
-    const thin = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
-    thin.onBeforeCompile = s => {
-      s.uniforms.you = this.you; s.uniforms.night = dark.night
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPlace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position;')
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPlace;\nuniform vec3 you;\nuniform float night;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.7, 0.4) * night * 0.55; // small lamps below').replace('#include <color_fragment>', `#include <color_fragment>
-        { vec3 way = you - cameraPosition; float t = clamp(dot(vPlace - cameraPosition, way) / max(dot(way, way), 0.01), 0.0, 1.0), off = distance(vPlace, cameraPosition + way * t);
-          float veil = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
-          if (off < 1.0 + veil * 0.9 && t < 0.98) discard; }`)
-    }
+    const thin = canopy(this.you)
     const roof = new THREE.Mesh(join(cloth), thin)
     for (const m of [stone, roof]) { m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false }
     this.group.add(stone, roof, this.jets)
