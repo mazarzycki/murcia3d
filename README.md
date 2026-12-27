@@ -75,6 +75,8 @@ python mapbuilder/build_city.py build
 | Old stadium La Condomina | `game/src/stadium.ts` |
 | Bullring | `game/src/bullring.ts` |
 | Fence, car park entrance and trees around them | `game/src/ringside.ts`, paving in `mapbuilder/condomina.py` |
+| Market of Verónicas, Almudí, church and houses beside them | `game/src/veronicas.ts`, reliefs in `game/src/carvings.ts`, paving in `mapbuilder/plano.py` |
+| Old city wall in its pit | `game/src/rampart.ts` |
 | Church of El Carmen and the museum beside it | `game/src/carmen.ts` |
 | Flower beds, pergola, kiosks, monuments and lamps on those two squares | `game/src/gardens.ts`, paving in `mapbuilder/santo_domingo.py` |
 | Paving, awnings and the cross on those squares | `mapbuilder/old_town.py`, `STONES` in `game/src/chunk.ts`, `game/src/squares.ts` |

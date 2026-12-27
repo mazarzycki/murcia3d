@@ -10,7 +10,7 @@ const CARDS: [find: string, title: string, fact: string][] = [
   ['Puente Viejo', 'Puente Viejo', 'The oldest bridge in the city, finished in 1742. It is also called Puente de los Peligros, after the Virgin in its small shrine.'],
   ['Puente Nuevo', 'Puente Nuevo', 'An iron bridge finished in 1903, also called Puente de Hierro. In spite of its name, it is the second oldest bridge in the city.'],
   ['Mercado de Verónicas', 'Mercado de Verónicas', 'A market hall by the architect Pedro Cerdán, finished in 1916. The vegetables of the huerta and the fish of the coast meet here.'],
-  ['Centro de Arte Palacio Almudí', 'Palacio Almudí', 'Once the public grain store of the city. Today its hall of columns holds exhibitions.'],
+  ['Centro de Arte Palacio Almudí', 'Palacio Almudí', 'Once the public grain store of the city. The relief of 1575 on its front shows the Matron of Murcia with her children. Today its hall of columns holds exhibitions.'],
   ['Plaza de las Flores', 'Plaza de las Flores', 'Butchers had their stalls here from the Middle Ages, and later flower sellers. Now it is a favourite square for tapas.'],
   ['Jardín de Floridablanca', 'Jardín de Floridablanca', 'It is thought to be one of the first public gardens in Spain. It honours José Moñino, Count of Floridablanca, a statesman from Murcia.'],
   ['Monasterio de Santa Clara la Real', 'Santa Clara la Real', 'A convent since 1365. It was built on a 13th-century Islamic palace, the Alcázar Seguir, and part of it is now a museum.'],

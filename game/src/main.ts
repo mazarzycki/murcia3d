@@ -50,6 +50,8 @@ import { GUESTS, HOME as MURCIA, type Kept, League } from './league'
 import { cut, Solids } from './solid'
 import { addBullring, Bullring, ringCeiling } from './bullring'
 import { addRingside, Ringside } from './ringside'
+import { addRampart, Rampart } from './rampart'
+import { Carvings } from './carvings'
 import { addStadium, gate, headingOf, keepFree, NAME as GROUND, PITCH, Stadium, toLocal, toWorld } from './stadium'
 import { MISSIONS, Story } from './story'
 import { FIRST_MONEY, euro, Wallet } from './wallet'
@@ -99,7 +101,7 @@ async function start() {
   await bar.breathe()
   /** Height of the ground above the streets: only the rock of Monteagudo is not level. */
   const rise = (p: { x: number; z: number }) => rock?.at(p.x, p.z) ?? 0
-  const hasGround = addStadium(city), hasRing = addBullring(city) && addRingside(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), isOld = addOldTown(city)
+  const hasGround = addStadium(city), hasRing = addBullring(city) && addRingside(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), isOld = addOldTown(city), hasPit = isOld && addRampart(city)
   if (isOld) { plantSquares(city); plantGarden(city); plantGlorieta(city); plantBanks(city) }
   const world = new Collision(city)
   if (hasPlaza) wallOff(city, world)
@@ -132,7 +134,9 @@ async function start() {
   const scenery = new Scenery(city, bays, reflections), motorway = new Motorway(city, seeded(5)), tram = new Tram(city, world)
   scene.add(motorway.group, tram.group)
   scene.add(sun, sun.target, scenery.group, furniture(city, roads, world, isChristmas(new Date())))
-  const solids = new Solids(city, world), squares = isOld ? new Squares(world) : null, gardens = isOld ? new Gardens(world) : null, florida = isOld ? new Florida(world, city) : null, glorieta = isOld ? new Glorieta(world) : null, segura = isOld ? new River(world) : null, toros = hasRing ? new Bullring(world) : null, around = hasRing ? new Ringside(world) : null
+  const solids = new Solids(city, world), squares = isOld ? new Squares(world) : null, gardens = isOld ? new Gardens(world) : null, florida = isOld ? new Florida(world, city) : null, glorieta = isOld ? new Glorieta(world) : null, segura = isOld ? new River(world) : null, toros = hasRing ? new Bullring(world) : null, around = hasRing ? new Ringside(world) : null, rampart = hasPit ? new Rampart(world) : null
+  const carvings = hasPit ? new Carvings() : null
+  if (rampart && carvings) scene.add(rampart.group, carvings.group)
   if (toros && around) scene.add(toros.group, around.group)
   if (squares && gardens && florida && glorieta && segura) scene.add(squares.group, gardens.group, florida.group, glorieta.group, segura.group)
   for (const m of scenery.standOut) cut(world, m.geometry.getAttribute('position').array, m.geometry.index?.array ?? null)
@@ -1726,7 +1730,7 @@ async function start() {
     florida?.draw(eye, now / 1000)
     glorieta?.draw(eye, now / 1000)
     segura?.draw(eye, now / 1000)
-    toros?.draw(eye); around?.draw(eye)
+    toros?.draw(eye); around?.draw(eye); rampart?.draw(eye); carvings?.draw(eye)
     if (!interiors.inside && !seat) { clutter.draw(eye, driving ?? player); dogs.draw(eye); riders.draw(eye) }
     wind.time.value = (now / 1000) % 3600
     grass.mesh.visible = !interiors.inside && !seat && grass.count > 0
@@ -1973,6 +1977,8 @@ function parkCars(city: City, world: Collision, roads: Navigation, bays: number[
     if (dry) far++; else n++
     cars.push(new Vehicle(bays[i], bays[i + 1], bays[i + 2] + (rnd() < 0.4 ? Math.PI : 0), PAINT[Math.floor(rnd() * PAINT.length)], Math.floor(rnd() * STREET_KINDS)))
   }
+  // White vans of the stallholders in front of the market
+  if (!city.sample) for (let i = 0, k = 0; i < bays.length; i += 3) { const [x, z] = [bays[i], bays[i + 1]]; if (x > -458 && x < -424 && z > 36 && z < 60 && k++ % 3 !== 2 && cars.every(c => Math.hypot(c.x - x, c.z - z) > 2.3)) cars.push(new Vehicle(x, z, bays[i + 2] + (k % 4 ? 0 : Math.PI), 0xf1f1ee, k % 5 === 1 ? 0 : 3)) }
   if (!cars.length) cars.push(new Vehicle(city.spawn[0], city.spawn[1], 0, PAINT[0]))
   return cars
 }

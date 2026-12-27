@@ -34,6 +34,7 @@ from santo_domingo import paving as paving_north
 from floridablanca import GARDEN, ground as garden_ground
 from glorieta import SQUARE, ground as square_ground
 from condomina import ground as ring_ground
+from plano import PARKING, ground as plano_ground
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
@@ -486,6 +487,9 @@ def build(sample: bool = False) -> dict:
             footprints = [f for i, f in enumerate(footprints) if i not in set(inside)] + [(whole, height)]
             owners = [o for i, o in enumerate(owners) if i not in set(inside)] + [owner]
 
+    if not sample:
+        lots.append(PARKING)
+
     # A street without a bridge tag that crosses the river is still a bridge.
     for line, width, cars in lines:
         if line.intersection(river).length > 10:
@@ -580,6 +584,7 @@ def build(sample: bool = False) -> dict:
         real += garden_ground(bounds, solid, road)
         real += square_ground(bounds, road)
         real += ring_ground(bounds, unary_union([road, lot, park]))
+        real += plano_ground(bounds, unary_union([road, lot, park, gone, there]))
         there = unary_union([shape for _, stones, _, shape in real if stones != "under"])
     ground = [(name, geom.difference(there) if real and name in ("road", "path", "pave") else geom) for name, geom in (
         ("road", road), ("path", path), ("park", park), ("pave", pave), ("water", river), ("tram", track), ("lot", lot), ("field", field))]
@@ -594,7 +599,7 @@ def build(sample: bool = False) -> dict:
                     if poly.area > 0.3:
                         surfaces.append({"k": name, "r": rings(poly)})
             for name, stones, lie, geom in real:
-                if geom.intersects(cell):
+                if stones != "pit" and geom.intersects(cell):
                     surfaces += [{"k": name, "m": stones, **({"t": lie} if lie else {}), "r": rings(poly)} for poly in simple_pieces(geom.intersection(cell)) if poly.area > 0.02]
 
     # Trees: mapped ones, plus a fixed scatter in parks that have none.

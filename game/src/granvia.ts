@@ -152,11 +152,11 @@ export class Draw {
       t.idx.push(at, at + 1, at + 2, at, at + 2, at + 3)
     }
   }
-  /** Glass with its frame. Each has its own number, so blinds and lights differ. */
-  glass(a: number, b: number, y0: number, y1: number, d: number, frame: string, many = 1) {
+  /** Glass with its frame. Each has its own number, so blinds and lights differ. clear: never a blind. */
+  glass(a: number, b: number, y0: number, y1: number, d: number, frame: string, many = 1, clear = false) {
     const k = colour(frame), t = this.body
     for (let w = 0; w < many; w++) {
-      const f0 = a + ((b - a) * w) / many, e0 = a + ((b - a) * (w + 1)) / many, u0 = 1 + ((this.cell * 7) % 89), v0 = this.cell++ % 61, layer = ((e0 - f0) / (y1 - y0) > 1.15 ? L.pane3 : L.pane2) + (((this.cell * 5) % 44) + 0.5) / 100 // the rest says which lights are on
+      const f0 = a + ((b - a) * w) / many, e0 = a + ((b - a) * (w + 1)) / many, u0 = 1 + ((this.cell * 7) % 89), v0 = (this.cell++ % 61) + (clear ? 100 : 0), layer = ((e0 - f0) / (y1 - y0) > 1.15 ? L.pane3 : L.pane2) + (((this.cell * 5) % 44) + 0.5) / 100 // the rest says which lights are on
       for (const [f, e, i] of this.row.pieces(f0, e0)) {
         const p = this.row.point(f, d, i), q = this.row.point(e, d, i), m = this.row.normal(f, i), n = this.row.normal(e, i), at = t.count, u = u0 + ((f - f0) / (e0 - f0)) * 0.998 + 0.001, w1 = u0 + ((e - f0) / (e0 - f0)) * 0.998 + 0.001
         t.vert(p[0], y0, p[1], m[0], 0, m[1], k, u, v0 + 0.001, layer); t.vert(q[0], y0, q[1], n[0], 0, n[1], k, w1, v0 + 0.001, layer)

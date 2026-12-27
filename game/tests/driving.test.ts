@@ -45,6 +45,8 @@ import { Penalties, SHOTS } from '../src/penalties'
 import { addStadium, gate, GATE_Z, INNER, keepFree, NET, OUTER, parkGate, PITCH, toLocal, toWorld, closeGate, closeGoals } from '../src/stadium'
 import { addBullring, closeRing, ringCeiling, ringGate, ringMiddle } from '../src/bullring'
 import { addRingside } from '../src/ringside'
+import { addRampart, Rampart } from '../src/rampart'
+import { MARKET_GATE, PILLARS, PLANO } from '../src/veronicas'
 import { follow } from '../src/follow'
 import { advance, Daylight } from '../src/daylight'
 import { missing, translate } from '../src/i18n'
@@ -1350,4 +1352,26 @@ test('the landing stage in the Segura: stairs down, solid floors, boats to stand
   // Nothing of it stands on a footpath, and people in the street do not notice the floors.
   expect(quay.floor(at(-7.85, -3.5))).toBeNull()
   for (let u = -12; u < 6; u += 0.5) expect(w.isFree(at(u, -4).x, at(u, -4).z, 0.4), `path ${u}`).toBe(true)
+}, 60000)
+
+test('the market of Verónicas, the Almudí and the old city wall: real houses, a gate towards the square, and a pit nobody falls into', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  if (c.sample) return
+  expect(addOldTown(c)).toBe(true); expect(addRampart(c)).toBe(true)
+  // Every house of the square is found, with its fronts, and the hall has its real height.
+  const first = HOUSES.indexOf(PLANO[0])
+  PLANO.forEach((o, i) => { const mine = c.buildings.filter(b => b.own === first + i); expect([o.name, mine.length > 0, mine.filter(b => b.f !== undefined).length]).toEqual([o.name, true, 1]); expect(mine.flatMap(b => b.e).filter(e => e === -2).length).toBeGreaterThanOrEqual(o.fronts.length) })
+  const hall = c.buildings.find(b => b.own === first)!, r = hall.r[0]
+  expect(hall.h).toBeCloseTo(7.2, 1); expect(Math.hypot(r[0] - r[2], r[1] - r[3])).toBeCloseTo(108.7, 0)
+  const w = new Collision(c); new Rampart(w)
+  // The gate looks at the square: you come up to it from the street, and the pillars beside it do not stand in the way.
+  for (let k = 0; k <= 20; k++) { const t = (k / 20) * 5.2, dx = MARKET_GATE.to[0] - MARKET_GATE.at[0], dz = MARKET_GATE.to[1] - MARKET_GATE.at[1], l = Math.hypot(dx, dz), x = MARKET_GATE.at[0] + (dx / l) * t, z = MARKET_GATE.at[1] + (dz / l) * t; expect([k, w.isFree(x, z, 0.35)]).toEqual([k, true]) }
+  expect(PILLARS.length).toBe(44 + 8 + 4)
+  // From all sides the railing of the pit stops you, and the ways around it stay open.
+  for (const [a, b] of [[[-449, 22], [-462, 8]], [[-444, 6], [-455, 9]], [[-466, 16], [-470, 4]], [[-470, -6], [-468, 3]]]) { const p = { x: a[0], z: a[1] }, d = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let i = 0; i < d / 0.05 + 60; i++) { p.x += ((b[0] - a[0]) / d) * 0.05; p.z += ((b[1] - a[1]) / d) * 0.05; w.push(p, 0.35) } expect(Math.hypot(p.x - b[0], p.z - b[1])).toBeGreaterThan(2) }
+  for (const line of [[[-449, 24.6], [-466, 16.6], [-486, 7.2]], [[-442, 7], [-446, 4.8], [-462, -1.9], [-474, -9]]]) for (let i = 0; i + 1 < line.length; i++) for (let k = 0; k <= 30; k++) { const x = line[i][0] + ((line[i + 1][0] - line[i][0]) * k) / 30, z = line[i][1] + ((line[i + 1][1] - line[i][1]) * k) / 30; expect([x, z, w.isFree(x, z, 0.35)]).toEqual([x, z, true]) }
+  // There is no ground above the pit, and there is ground all around it.
+  const covered = (x: number, z: number) => c.surfaces.some(s => s.r.reduce((n, q) => { let inside = false; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if (q[i + 1] > z !== q[j + 1] > z && x < ((q[j] - q[i]) * (z - q[i + 1])) / (q[j + 1] - q[i + 1]) + q[i]) inside = !inside; return n !== inside }, false))
+  for (const [x, z] of [[-465, 6], [-475, -2], [-456, 13], [-450, 10]]) expect([x, z, covered(x, z)]).toEqual([x, z, false])
+  for (const [x, z] of [[-470, 13.5], [-448, 22], [-444, 5], [-462, -2.5], [-440, 46], [-452, 36]]) expect([x, z, covered(x, z)]).toEqual([x, z, true])
 }, 60000)
