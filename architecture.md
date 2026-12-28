@@ -170,6 +170,11 @@ murcia-open-world/
     │   ├── eulaliasquare.ts      Visitor centre of cedar boards, monument to Salzillo, trees and benches
     │   ├── visitcentre.ts        Visitor centre of Monteagudo: steel boxes, concrete walls, courtyard
     │   ├── cayetano.ts           Chapel of San Cayetano beside it, as a real house
+    │   ├── sanjuan.ts            Church of San Juan de Dios with its dome and two towers, offices beside it
+    │   ├── sanesteban.ts         Palace and church of San Esteban, forecourt with its fence
+    │   ├── dig.ts                Excavation of San Esteban: pit, about 170 walls, roofs, fence, trees
+    │   ├── mubam.ts              Museo de Bellas Artes, the gate from the silk exchange, the school beside it
+    │   ├── prison.ts             Cárcel Vieja: front building, cell blocks, outer wall, watchtowers, square
     │   ├── places.ts             Squares that have their own furniture
     │   ├── carvings.ts           Reliefs on the Almudí: the Matron, the royal arms, two shields
     │   ├── rampart.ts            The pit with the old city wall beside the market, posts in front of the gate
@@ -327,6 +332,8 @@ This is not legal advice.
 - `flores.ts` and `sanpedro.ts` use the same tools for Plaza de las Flores. The church is one house of the height of its chapels; the nave, the transept, the drum and the tower are free fronts on top of it (`loose`), the roofs and the dome come from `roof`. `flowersquare.ts` draws what stands on the square and is hidden from far away. `onFlores` keeps other furniture and lamps out, `floresTables` gives the tables to the terraces, and `FENCE` has the same corners as `PLOT` in `mapbuilder/flores.py`.
 - `puentes.ts`: `bridgeStone` puts arches, piers, pedestals and river walls into the mesh of the banks (`cityMesh.ts`), so they have the same stone as the houses; `Bridges` draws everything of iron and makes it solid. `widenBridge` runs before the collisions, because Puente Nuevo is twice as wide as in the map. `nuevo(s, w)` and `beside(side, m, out)` turn metres along and across a bridge into places on the map. The lamps of Puente Viejo are drawn by `lamps.ts` (`BRIDGE_LAMPS`).
 - `catalina.ts`, `clara.ts`, `eulalia.ts`, `cayetano.ts`: more entries of `HOUSES`. `catalinasquare.ts`, `clarasquare.ts` and `eulaliasquare.ts` draw what stands in front of them. `visitcentre.ts` lays the plans of the architects over the map (`up` and `low` turn a point of the plan into metres); its steel boxes hang over the ground, and only the concrete blocks and the fences are solid.
+- `sanjuan.ts`, `sanesteban.ts`, `mubam.ts` and `prison.ts` are more entries of `HOUSES`, with everything that stands around them in `loose`. The prison is drawn in metres of its own plan; `jail(u, v)` in `places.ts` turns them into the map. `addMuseum` runs before the houses and the footpaths: it adds the gate, which the map does not have, and a path through the courtyard. Each file has a `guard…` function with the walls, fences and posts that stop you.
+- `dig.ts`: the excavation. `SHEETS` holds the walls as they were traced on the aerial photograph. `four_places.py` lowers the ground to `DEEP` there (material `dug`, drawn at that depth by `chunk.ts`), and `addDig` closes the pit for people and cars with the same corners (`DIG` in `places.ts`).
 - `jets.ts`: streams of water as ribbons along the path of the drops, and the surface of basins.
 - The paving of these squares comes with the map: `old_town.py`, `santo_domingo.py` and `floridablanca.py` cut it into shapes that do not overlap, `m` names the stone (`STONES` in `chunk.ts`), `t` says how its pattern lies. Streets with `m` have no kerbs.
 - `cathedral.ts`: the outside of the Cathedral. x runs from the main front to the east end, z to the south, in metres from the middle of the front.

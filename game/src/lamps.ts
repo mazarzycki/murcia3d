@@ -4,13 +4,17 @@ import type { Collision } from './collision'
 import { DRY } from './condomina'
 import { gardenLamps, inGarden } from './floridablanca'
 import { CATALINA_LAMPS } from './catalinasquare'
+import { DIG_LAMPS } from './dig'
 import { EULALIA_LAMPS } from './eulaliasquare'
 import { FLORES_LAMPS } from './flowersquare'
 import { noLamps } from './gardens'
 import { GLORIETA_LAMPS, onGlorieta } from './glorieta'
 import type { Navigation } from './navigation'
 import { Copies, join, tinted } from './shapes'
-import { furnished } from './places'
+import { MUSEUM_LAMPS } from './mubam'
+import { furnished, jail } from './places'
+import { JAIL_LAMPS } from './prison'
+import { JUAN_LAMPS } from './sanjuan'
 import { BRIDGE_LAMPS, bridgeLamp } from './puentes'
 import { noPosts } from './squares'
 import type { Vehicle } from './vehicle'
@@ -78,9 +82,9 @@ export class Lights {
         next -= len
       }
     }
-    if (!city.sample) for (const [x, z] of [...gardenLamps(city), ...GLORIETA_LAMPS]) if (world.isFree(x, z, 0.2)) spots.push([x, z, 0, 0])
+    if (!city.sample) for (const [x, z] of [...gardenLamps(city), ...GLORIETA_LAMPS, ...DIG_LAMPS]) if (world.isFree(x, z, 0.2)) spots.push([x, z, 0, 0])
     const acorns: typeof spots = [] // black posts with a glass like an acorn, around Plaza de las Flores
-    if (!city.sample) for (const [x, z] of [...FLORES_LAMPS, ...CATALINA_LAMPS, ...EULALIA_LAMPS]) if (world.isFree(x, z, 0.2) && !net.onRoad(x, z, 0.3)) { const s: (typeof spots)[0] = [x, z, 0, 0]; spots.push(s); acorns.push(s) }
+    if (!city.sample) for (const [x, z] of [...FLORES_LAMPS, ...CATALINA_LAMPS, ...EULALIA_LAMPS, ...JUAN_LAMPS]) if (world.isFree(x, z, 0.2) && !net.onRoad(x, z, 0.3)) { const s: (typeof spots)[0] = [x, z, 0, 0]; spots.push(s); acorns.push(s) }
     const iron = '#23312d'
     const post = join([tinted(new THREE.CylinderGeometry(0.045, 0.07, 4.2, 7).translate(0, 2.1, 0), iron), tinted(new THREE.CylinderGeometry(0.13, 0.17, 0.6, 8).translate(0, 0.3, 0), iron),
       tinted(new THREE.CylinderGeometry(0.03, 0.2, 0.2, 6).translate(0, 4.92, 0), iron), tinted(new THREE.CylinderGeometry(0.05, 0.12, 0.12, 6).translate(0, 4.24, 0), iron)])
@@ -117,6 +121,10 @@ export class Lights {
       stand(acorns, join([turned([[0.24, 0], [0.24, 0.14], [0.19, 0.2], [0.19, 0.3], [0.13, 0.36], [0.115, 1.02], [0.14, 1.06], [0.14, 1.12], [0.08, 1.18], [0.052, 3.86], [0.09, 3.9], [0.07, 3.98], [0.15, 4.1], [0.15, 4.14]], C), turned([[0.225, 4.56], [0.2, 4.64], [0.11, 4.72], [0.04, 4.76], [0.055, 4.82], [0, 4.9]], C)]), turned([[0.13, 4.12], [0.2, 4.2], [0.235, 4.32], [0.24, 4.44], [0.215, 4.57]]), new THREE.Vector3(0, 4.36, 0), 15, 3.4, false)
     }
     if (!city.sample) { const [post, glass] = bridgeLamp(); stand(BRIDGE_LAMPS.map(([x, z]): typeof spots[0] => [x, z, 0.28, 0]), post, glass, new THREE.Vector3(0, 4.05, 0), 13, 3.6, true) }
+    if (!city.sample) { // dark steel posts with a glass on top, around the old prison and in the courtyard of the museum
+      const steel = '#39434a', list = JAIL_LAMPS.map(([u, v]) => jail(u, v)).concat(MUSEUM_LAMPS).filter(([x, z]) => world.isFree(x, z, 0.15) && !net.onRoad(x, z, 0.3)).map(([x, z]): typeof spots[0] => [x, z, 0, 0])
+      stand(list, join([tinted(new THREE.CylinderGeometry(0.09, 0.11, 6.3, 10).translate(0, 3.15, 0), steel), tinted(new THREE.CylinderGeometry(0.1, 0.1, 0.12, 10).translate(0, 6.98, 0), steel)]), tinted(new THREE.CylinderGeometry(0.075, 0.075, 0.62, 10).translate(0, 6.62, 0)), new THREE.Vector3(0, 6.62, 0), 17, 3.4, false)
+    }
     // The avenues and car parks in the north have tall grey ones, on the car parks with two arms.
     const grey = '#9aa0a3', arm = [tinted(new THREE.CylinderGeometry(0.045, 0.06, 1.9, 6).rotateX(Math.PI / 2 - 0.16).translate(0, 8.75, 0.95), grey), tinted(new THREE.BoxGeometry(0.3, 0.12, 0.72).rotateX(-0.1).translate(0, 8.92, 2.05), grey)]
     const mast = join([tinted(new THREE.CylinderGeometry(0.07, 0.13, 8.7, 8).translate(0, 4.35, 0), grey), tinted(new THREE.CylinderGeometry(0.16, 0.2, 0.9, 8).translate(0, 0.45, 0), grey), ...arm])

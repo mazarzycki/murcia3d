@@ -37,6 +37,7 @@ from condomina import ground as ring_ground
 from plano import PARKING, ground as plano_ground
 from flores import ground as flores_ground
 from old_squares import ground as squares_ground
+from four_places import DIG, ground as places_ground
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
@@ -591,6 +592,8 @@ def build(sample: bool = False) -> dict:
         there = unary_union([shape for _, stones, _, shape in real if stones != "under"])
         real += squares_ground(bounds.difference(unary_union([lot, park, gone, there])), road)
         there = unary_union([shape for _, stones, _, shape in real if stones != "under"])
+        real += places_ground(bounds.difference(unary_union([lot, gone, there])), road)
+        there = unary_union([shape for _, stones, _, shape in real if stones != "under"])
     ground = [(name, geom.difference(there) if real and name in ("road", "path", "pave") else geom) for name, geom in (
         ("road", road), ("path", path), ("park", park), ("pave", pave), ("water", river), ("tram", track), ("lot", lot), ("field", field))]
 
@@ -835,6 +838,8 @@ def scenery(bounds, osm, all_water, river_lines, parks, lines, solid, sample, fo
     park = unary_union(parks).intersection(ring).difference(drive).difference(walk).difference(water).difference(cut_open)
     lot = unary_union(lots).intersection(ring).difference(unary_union([drive, walk, water, park, cut_open]))
     pave = ring.difference(unary_union([water, drive, walk, park, lot, cut_open]))
+    pit = Polygon() if sample else DIG.intersection(ring)  # the western end of the excavation of San Esteban
+    drive, walk, park, lot, pave = (g.difference(pit) for g in (drive, walk, park, lot, pave))
     field = Polygon()
     if footprints:
         town = unary_union([unary_union(urban).intersection(box(-9999, -9999, 9999, DENSE)), drive.buffer(3), box(-9999, -9999, 9999, OLD_TOWN)] + [f.buffer(9) for f, _ in footprints if ring.intersects(f)])
@@ -847,6 +852,7 @@ def scenery(bounds, osm, all_water, river_lines, parks, lines, solid, sample, fo
             cell = box(i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE)
             for name, geom in (("road", drive), ("path", walk), ("park", park), ("pave", pave), ("water", water), ("lot", lot), ("field", field)):
                 surfaces += [{"k": name, "r": rings(p)} for p in simple_pieces(geom.intersection(cell).simplify(0.2)) if p.area > 1]
+            surfaces += [{"k": "pave", "m": "dug", "r": rings(p)} for p in simple_pieces(pit.intersection(cell)) if p.area > 0.02]
 
     buildings, shapes, trees = [], [], []
     keep_out = unary_union([drive.buffer(-0.5), water])

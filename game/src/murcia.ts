@@ -30,13 +30,18 @@ const CARDS: [find: string, title: string, fact: string, /** For sights that the
   ['Centro de Visitantes de Monteagudo', 'Monteagudo', 'The rock rises to 149 metres above the sea, with an Islamic castle on top. Remains of Bronze Age houses were found at its foot, and the visitor centre shows them.', [2602.6, -3972.6]],
   ['Plaza Circular', 'Plaza Circular', 'People call this square La Redonda. The fountain was inaugurated in 1970, and the red letters came with the renovation of 2021.'],
   ['Muralla de Santa Eulalia', 'Muralla de Santa Eulalia', 'A piece of the city wall of the 12th century, with the remains of a gate from the 15th. The visitor centre of cedar wood was built around them.', [308.8, -136.2]],
+  ['Iglesia San Juan de Dios', 'San Juan de Dios', 'An oval church by Martín Solera, begun in 1764. Below its floor lie 30 metres of the wall of the Alcázar Mayor, the fortress of Islamic Murcia. Now it is a museum of religious sculpture.', [28.9, 49.4]],
+  ['Palacio de San Esteban', 'San Esteban', 'A Jesuit college founded in 1555, now the seat of the regional government. Beside it lies the Arrixaca, a quarter of Islamic Murcia. It was found in 2009, during work on an underground car park.', [-424, -469.4]],
+  ['Museo de Bellas Artes de Murcia', 'Museo de Bellas Artes', 'The building by Pedro Cerdán opened in 1910 where a convent had stood. The two old portals in its courtyard come from the Contraste de la Seda, which stood on Plaza de Santa Catalina.', [404, -361.4]],
+  ['Centro de Cultura Contemporánea Cárcel Vieja', 'Cárcel Vieja', 'The old provincial prison, in use from 1929 to 1981. After the Civil War thousands of people were held here, and hundreds were shot. Since 2025 it has been a Place of Democratic Memory. Today it shows contemporary art.', [-335.2, -908.7]],
 ]
 /** The tour as the About page lists it. Every postcard belongs to one walk. */
 export const WALKS: [title: string, ids: string[]][] = [
-  ['Around the Cathedral', ['Cathedral', 'Palacio Episcopal', 'Town Hall', 'Real Casino', 'Calle Trapería']],
-  ['Squares of the old town', ['Plaza de las Flores', 'Museo Ramón Gaya', 'Plaza de Santo Domingo', 'Casa Cerdá', 'Teatro Romea']],
+  ['Around the Cathedral', ['Cathedral', 'Palacio Episcopal', 'San Juan de Dios', 'Town Hall', 'Real Casino', 'Calle Trapería']],
+  ['Squares of the old town', ['Plaza de las Flores', 'Plaza de Santo Domingo', 'Casa Cerdá', 'Teatro Romea']],
   ['Along the Segura', ['Puente Viejo', 'Entierro de la Sardina', 'Molinos del Río', 'Puente Nuevo', 'Jardín de Floridablanca', 'Palacio Almudí', 'Mercado de Verónicas']],
-  ['Medieval walls and Monteagudo', ['Muralla de Verónicas', 'Muralla de Santa Eulalia', 'Santa Clara la Real', 'Monteagudo', 'Cristo de Monteagudo']],
+  ['Medieval walls and Monteagudo', ['Muralla de Verónicas', 'Muralla de Santa Eulalia', 'San Esteban', 'Santa Clara la Real', 'Monteagudo', 'Cristo de Monteagudo']],
+  ['Art and memory', ['Museo de Bellas Artes', 'Museo Ramón Gaya', 'Cárcel Vieja']],
   ['Sport and the newer city', ['Plaza de Toros', 'La Condomina', 'Plaza Circular', 'Nueva Condomina']],
 ]
 export interface Dish { id: string; name: string; price: number; about: string }
