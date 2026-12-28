@@ -1,0 +1,317 @@
+# Roadmap
+
+What we can build next in Murcia Open World, in the order we recommend.
+
+**Updated:** 28 December 2026. What the game can do today is in [architecture.md](architecture.md). Sources for real places are in [FACTS.md](FACTS.md).
+
+## How we work
+
+- Everything new goes to the test version first. It moves to the normal game only after a yes from Marek.
+- One step at a time. The next step starts after a question, never by itself.
+- Facts about real places are checked and get a source. What we guess, we write down as guessed.
+- No real logos, no crest and no sponsors.
+
+Sizes are the working time of Claude, without waiting for answers. They come from earlier steps: Calle Trapería, Avenida Alfonso X and the guided walks took between one and two hours each, six places together almost three.
+
+| Size | Working time |
+|---|---|
+| S | Up to one hour |
+| M | One to three hours |
+| L | Several sessions, so we split it |
+
+## Overview
+
+| # | Step | Size | Needs from Marek |
+|---|---|---|---|
+| 1 | [Speed on real phones](#1-speed-on-real-phones) | M | Frame rate on the avenue, one older phone |
+| 2 | [A finder for glitches](#2-a-finder-for-glitches) | M | Nothing |
+| 3 | [Map to the west: Museo Salzillo and Malecón](#3-map-to-the-west) | L | Nothing |
+| 4 | [Seven more places on today's map](#4-seven-more-places-on-todays-map) | L | Nothing |
+| 5 | [Spring festivals](#5-spring-festivals) | L | Decide how Holy Week is shown |
+| 6 | [Story, chapter two](#6-story-chapter-two) | L | Approve the story |
+| 7 | [Safe progress](#7-safe-progress) | S | Nothing |
+| 8 | [Home Screen and offline](#8-home-screen-and-offline) | M | Test in flight mode, one iPhone |
+| 9 | [Photo mode](#9-photo-mode) | S | Nothing |
+| 10 | [Rain and weather](#10-rain-and-weather) | M | Nothing |
+| 11 | [Reasons to come back](#11-reasons-to-come-back) | M | Decide about an online ranking |
+| 12 | [Streets between the finished places](#12-streets-between-the-finished-places) | L | Choose the first street |
+| 13 | [Inside the Cathedral](#13-inside-the-cathedral) | L | Photos |
+| 14 | [Map to the south and east](#14-map-to-the-south-and-east) | L | Nothing |
+| 15 | [Places far outside](#15-places-far-outside) | L | Decide if we want them |
+
+Small things we can do between two steps are in [Small fixes](#small-fixes).
+
+## Dates that do not move
+
+| Date | What | What it means for the game |
+|---|---|---|
+| 6 January 2027 | Last day of the Christmas lights | Nothing to do: from the 7th they are gone by themselves (`isChristmas` in `murcia.ts`) |
+| 19 to 28 March 2027 | [Holy Week](https://itrem.carm.es/en/event/semana-santa-de-murcia--M425244/) | Step 5 should be in the normal game before the 19th |
+| 30 March 2027 | [Bando de la Huerta](https://itrem.carm.es/en/celebration?ficha=460) | The best day of the year to share the game |
+| 3 April 2027 | [Entierro de la Sardina](https://www.turismoregiondemurcia.es/en/event/entierro-de-la-sardina-M424175/) | The same |
+
+If time gets short, move step 5 forward and do step 4 afterwards.
+
+## 1. Speed on real phones
+
+**Why now:** every tweet brings people with phones we have never tried. We only know the Galaxy S25 Ultra (69 to 109 pictures per second).
+
+- [ ] Measure Avenida Alfonso X, Gran Vía, Plaza de Santo Domingo and Nueva Condomina on the S25 Ultra
+- [ ] The same on one older or cheaper Android phone and on one iPhone. The game was never tested on an iPhone
+- [ ] Count, without names or cookies, how often the game had to go down to Low, and how often the 3D view was lost. Add this to the privacy text on the About page
+- [ ] Draw the big plane trees and the ficus with fewer triangles when they are far away
+- [ ] Make the first download smaller. Today it is about 10.2 MB packed: 2.7 MB map, 1.8 MB sounds, 1.4 MB people. Idea: load the north and Monteagudo only when you go there
+
+**Done when:** an ordinary phone from the last four years holds 30 pictures per second on the avenue, and the game starts with less than 7 MB.
+
+## 2. A finder for glitches
+
+**Why now:** most reports from players were of one kind: walls you can walk through, walls you cannot see, walking in the air, benches in the way, missing stairs. A program can look for these before we publish.
+
+- [ ] Send a test player along every pavement, square and stair, and note where it gets stuck, floats or sinks
+- [ ] Compare what is drawn with what is solid, on all fronts we built by hand
+- [ ] Check that no bench, lamp, tree or sign stands on a crossing, a door or a walking line
+- [ ] Check that no parasol or tree covers a shop name
+- [ ] Take the same 30 pictures of the city before and after a change and show the differences
+- [ ] Run it before every test version and write the result into the run on GitHub
+
+**Done when:** the list is empty for the whole old town, and a wall we remove on purpose is found.
+
+## 3. Map to the west
+
+**Why:** the Museo Salzillo, one of the best-known museums of the city, is 320 m outside the map, and the procession of Good Friday morning [starts from the church beside it](https://www.festivalesdeespana.com/festival/semana-santa-de-murcia-murcia). The map data is already here: streets from OpenStreetMap and about 2,500 building shapes from the land registry, saved in the branch `map-monteagudo`. No new download is needed.
+
+- [ ] Move the western edge from x = -537 to about x = -1100, between the river and Jardín de la Seda
+- [ ] Traffic, pedestrians, taxi and delivery in the new streets, and new surroundings behind them
+- [ ] Museo Salzillo and the church of Nuestro Padre Jesús beside it, on Plaza de San Agustín
+- [ ] Paseo del Malecón with its wall, palms and garden
+- [ ] Jardín de la Seda with the old factory chimney
+- [ ] Casa Díaz Cassou and the church of San Nicolás, which are now a few metres outside
+- [ ] Four or five postcards and a seventh guided walk
+- [ ] Speed measured again, because the map file grows
+
+**Done when:** you walk from Plaza de las Flores to the Museo Salzillo without a border, and all new texts have a source.
+
+**Split:** first the plain streets, then the museum and the Malecón, then the garden and the house.
+
+## 4. Seven more places on today's map
+
+Each one needs a real look, a checked text in two languages, a postcard and a place in a walk.
+
+| Part | Places | Idea for a walk |
+|---|---|---|
+| A, north | Teatro Circo, Universidad (Campus de la Merced) | Evening walk past two theatres |
+| B, south | Iglesia del Carmen with the Museo de la Sangre, Cuartel de Artillería, Museo de la Ciencia y el Agua | Barrio del Carmen |
+| C, river | Puente del Hospital, the lost Arab baths of Gran Vía (only a story and a sign) | Added to the river walk and to Islamic Murcia |
+
+**Done when:** the album has 37 postcards and none of them stands in front of a plain house.
+
+## 5. Spring festivals
+
+**Why:** for people from Murcia this is the week of the year. Between Holy Week and the Sardine the game can look different by itself, like at Christmas.
+
+- [ ] A calendar in the code with start and end of every festival, and a switch in the settings to see one at any time
+- [ ] **Bando de la Huerta:** people in traditional clothes, food huts on the squares with dishes from the album, flowers on the balconies, a parade with floats
+- [ ] **Entierro de la Sardina:** evening parade, whistles and toys thrown from the floats, the sardine burns by the river, fireworks you can see from the Cathedral
+- [ ] **Holy Week:** the streets of the processions, closed for cars, with candles and drums. See the decision below
+- [ ] One small job per festival: bring food to a hut, collect the toys
+- [ ] Clothes for the people we already have. This is the hardest part, because the free models have no traditional clothes
+
+**Decide first:** Holy Week is a religious celebration. We can show a quiet procession, only the decorated streets, or leave it out.
+
+**Done when:** each festival turns on and off on its date, and looks right on Low graphics too.
+
+## 6. Story, chapter two
+
+**Why:** seven missions are finished quickly. The new places have no story yet.
+
+A first idea. The people are invented, the places are real:
+
+| # | Mission | Where | What you do |
+|---|---|---|---|
+| 8 | Grandmother's photographs | Casa Lola, Plaza de Toros | Five old photos fall out of the recipe book. Find the place where the first was taken |
+| 9 | Below the ground | San Esteban | A riddle leads to a house that is only a wall today |
+| 10 | The last tram | Plaza Circular, Nueva Condomina | Follow somebody by tram and not by car |
+| 11 | A letter | Cárcel Vieja | A quiet mission on foot. The prison has a hard past, so there are no jokes here |
+| 12 | Up to the Christ | Monteagudo | Reach the top before sunset and take the last photo yourself |
+
+- [ ] Marek approves or changes the story
+- [ ] New kinds of tasks: find the spot of a photo, follow somebody by tram, climb against the sun
+- [ ] Progress inside a mission is saved. Today a closed page starts the mission again
+- [ ] Texts in English and Spanish, checked so that they fit any player
+
+**Done when:** a new player can finish chapter two without help, and an old saved game goes on after mission seven.
+
+## 7. Safe progress
+
+**Why:** money, cars and postcards live in one browser. A new phone or cleared data deletes everything. It is also needed for step 8: on an iPhone, a game on the Home Screen [has its own storage](https://dzone.com/articles/ios-pwa-installation) and starts from zero.
+
+- [ ] Settings > Copy my progress: a short text or a file, without an account
+- [ ] Settings > Bring my progress: checks the text, shows what is inside, asks before it replaces anything
+- [ ] Ask the browser to keep the saved game (`navigator.storage.persist`)
+
+**Done when:** a game moves from a phone to a computer and back, and a broken text does no harm.
+
+## 8. Home Screen and offline
+
+**Why:** the first wish of this project was to play without internet. On an iPhone it is also the only way to get rid of the bars of the browser, because Safari does not give [full screen](https://caniuse.com/mdn-api_element_requestfullscreen) to games on web pages.
+
+- [ ] Icon, name and colours for the Home Screen (web app manifest and the tags for Apple)
+- [ ] A service worker that keeps the game on the phone, about 10 MB
+- [ ] A clear message when a new version is ready, and no mix of old and new files
+- [ ] The test version keeps its own copy
+- [ ] The counter stays quiet without internet
+
+**Done when:** the game starts in flight mode on the S25 Ultra, and an update arrives after the next start with internet.
+
+## 9. Photo mode
+
+**Why:** good pictures are the best advertising, and today a screenshot shows all buttons.
+
+- [ ] Hide the buttons, move the camera freely, choose the hour and the zoom
+- [ ] Save or share the picture with a small line "Murcia Open World" and the name of the street
+- [ ] Hide the player if you want
+- [ ] A link that opens the game at a place, for example at the Cathedral
+
+**Done when:** a picture goes from the game to WhatsApp or Twitter with three taps.
+
+## 10. Rain and weather
+
+- [ ] Rain with wet streets, puddles, umbrellas and the sound of it
+- [ ] Rare, as in the real city, and never during the first minutes of a new player
+- [ ] Cars slide a little more, fewer people on the terraces
+- [ ] Hot summer light and haze; the orange trees flower in spring
+- [ ] Off on Low graphics if it costs too much
+
+**Done when:** rain costs less than five pictures per second on the S25 Ultra.
+
+## 11. Reasons to come back
+
+- [ ] Three small tasks every day: a dish, a ride, a place
+- [ ] Two or three new races, one of them by scooter in the old town, one on the road to Monteagudo
+- [ ] A rowing boat on the Segura from the landing stage
+- [ ] A reward for the full album and for all walks, for example a special car and a view from the Cathedral tower
+- [ ] Hidden things to find: ten small sardines all over the city
+- [ ] A voice that reads the texts of the walks, with the voices the phone already has
+- [ ] An online ranking for races and penalties. This needs a small server, rules against cheating and a new privacy text, so it is a decision of its own
+
+**Done when:** there is something new to do after the last mission, without a server.
+
+## 12. Streets between the finished places
+
+The finished places are islands. Between them stand houses drawn by rules. In this order, because visitors walk here:
+
+1. Calle Platería, between Calle Trapería and Plaza de Santa Catalina
+2. Alameda de Colón and Calle de los Molinos, from the bridges to the Jardín de Floridablanca
+3. Calle Jabonerías and the lanes around Teatro Romea
+4. Calle San José and Ronda de Garay, between the city wall and the bullring
+5. Avenida de la Constitución, from Plaza de la Fuensanta towards Plaza Circular
+
+**Done when:** each street was compared with photos, like Calle Trapería. One street is one step.
+
+## 13. Inside the Cathedral
+
+It stays simple until we can show it as it really is. Waits for photos from Marek: the main nave from the door, the high altar, the choir with the organ, the way around the altar, the Capilla de los Vélez inside and outside, the floor, the vaults, one picture per chapel.
+
+**Done when:** every part follows a photo, and nothing is invented.
+
+## 14. Map to the south and east
+
+The map data for both sides is here as well.
+
+| Side | Place | Distance from the map today | Worth it because |
+|---|---|---|---|
+| South | Estación del Carmen and its museum | 280 m | Arrive in Murcia by train: a good new start of the game |
+| East | Auditorio Víctor Villegas and the park by the river | 510 m | Concerts, and more river |
+| North-east | Castillejo de Monteagudo | 180 m | Palace of the Wolf King, belongs to the walk Islamic Murcia |
+
+**Done when:** each side has its own test version, one after the other.
+
+## 15. Places far outside
+
+- Santuario de la Fuensanta, 5 km south, in the hills
+- Monasterio de los Jerónimos and the water wheel of La Ñora, 5 to 7 km west
+- Another city with the same tools. For another city in Spain the map builder mostly needs a new border and middle point. The landmarks are the real work
+
+For hills with roads we need a new way of driving, because cars in the game only know level ground.
+
+## Small fixes
+
+Each of them is short. We can do a few together between two steps.
+
+- [ ] The body of the player hides the green arrows when you walk exactly on them
+- [ ] The text under the shared link only speaks about the taxi. It should also mention the walks
+- [ ] Zoom with two fingers in menus and long texts, for people who need bigger letters
+- [ ] Play with a controller on a computer
+- [ ] New preview picture with the walks
+- [ ] A page for the press: five pictures, ten sentences, one contact
+
+## Details that are still guessed or simplified
+
+They are honest gaps, listed in [FACTS.md](FACTS.md). A photo of any of these from somebody in Murcia helps at once.
+
+| Place | What we do not know |
+|---|---|
+| Plaza de Santo Domingo | Parts of the west front of the church, the walls inside Calle Arco de Santo Domingo |
+| Palacio Episcopal | West side |
+| Plaza de las Flores | Most fronts in the side streets, exact places of tables and lamps |
+| Santa Clara la Real | Inner sides and most windows |
+| San Esteban | Sides of the palace, the eastern end of the church, the depth of the ruins |
+| Cárcel Vieja | Which parts of the outer wall still stand |
+| Mercado de Verónicas | Side doors and the long wall towards the convent |
+| Molinos del Río | Windows and door of the old stables, and the stairs, because the game has level streets |
+| Calle Trapería 34 and 36 | The front, hidden by nets on all photos |
+| Avenida Alfonso X | Two white stones on dark platforms: we do not know what they remember |
+| La Condomina | Floodlights, gate in Calle Amberes, inside of the passages |
+
+## Behind the scenes
+
+- [ ] Split `main.ts` (more than 2,100 lines) into the parts work, food, walks and menus
+- [ ] Split the 86 game tests into files by subject
+- [ ] Check old saved games in the tests: one real file for each month
+- [ ] Tidy the old branches. `map-wide`, `map-east`, the `map-area` ones and `texture-candidates` look finished; `map-monteagudo` (today's map), `map-data` (map of the version before) and `texture-data` stay
+- [ ] Choose a licence for the code. Without one, nobody may reuse it, although everybody can read it
+- [ ] Look at the visit counter once a month: how many press Play, finish a walk, start the story. Build what people use
+- [ ] Our own address, for example a page of nubecode.eu, if the visits grow
+
+## Risks
+
+| Risk | What we do |
+|---|---|
+| Too many visitors at once | GitHub Pages has a [soft limit of 100 GB a month](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits), about 9,800 first visits today. A smaller download helps, or another host |
+| The map gets too big for phones | Load far parts only when needed (step 1) before the map grows (steps 3 and 14) |
+| Real names | Real Murcia and the museums are named, but never as partners. Before anything is sold, ask the club and a lawyer |
+| Map licences | OpenStreetMap (ODbL) and the land registry stay named on the page |
+| Wrong facts | One source for every text, and corrections from people in Murcia are welcome |
+
+## Decisions for Marek
+
+1. Is this order right, or do the festivals come first?
+2. How do we show Holy Week?
+3. Does the game stay free and without accounts? An online ranking would need a small server.
+4. Which licence does the code get?
+
+## Finished
+
+Food in the whole city, the city side of the Molinos del Río, the postcard at Teatro Romea, six guided walks and the Real Murcia posters: 28 December 2026. Everything before that is in [architecture.md](architecture.md).
+
+## Sources for the new places
+
+| Place | Why it is interesting | Source |
+|---|---|---|
+| Teatro Circo | Theatre and circus of 1892 by Justo Millán, closed for 27 years, open again since 2011 | [Murcia Today](https://murciatoday.com/teatro-circo-murcia_13616-a.html), [My Murcia](https://mymurcia.com/en/murcia/info/1313-what-to-see/circus-theatre) |
+| Universidad, Campus de la Merced | Cloister designed by Pedro Montero around 1600, in a former convent | [Heritage office of the Region](https://patrimoniocultural.carm.es/documents/1806272/1814999/30LAMERC.pdf/2b4a5422-b376-48cc-9303-35ea03b084c3) |
+| Iglesia del Carmen and Museo de la Sangre | Cristo de la Sangre by Nicolás de Bussy, 1693, and the procession of the Coloraos | [Murcia Today](https://murciatoday.com/iglesia-arciprestal-de-nuestra-señora-del-carmen-murcia_24910-a.html) |
+| Cuartel de Artillería | Barracks of 1921 to 1926, now music, city and university | [Spain Film Commission](https://spainfilmcommission.com/en/?p=11141) |
+| Museo de la Ciencia y el Agua | In the old water tanks of the city, since 1996 | [Guía Repsol](https://www.guiarepsol.com/es/fichas/museo/museo-de-la-ciencia-y-el-agua-179950/) |
+| Puente del Hospital | Widened by Santiago Calatrava, 1993 to 1999 | [Calatrava](https://calatrava.com/projects/puente-hospital-murcia.html) |
+| Lost Arab baths, Gran Vía | Only a story: they were pulled down for the street | [Biblio 3W](https://www.ub.edu/geocrit/b3w-1085.htm) |
+| Museo Salzillo | The figures of Good Friday and a nativity scene with 556 figures | [Tourist office of the Region](https://itrem.carm.es/en/museum?ficha=45) |
+| Paseo del Malecón and its garden | A wall against floods that became a promenade | [University of Murcia](https://digitum.um.es/digitum/bitstream/10201/58660/1/TFM%20AMANDA%20ESCLAPEZ%20TORRES_signed.pdf) |
+| Jardín de la Seda | Park of 1990 with the chimney of a silk factory | [City brochure](https://www.turismoregiondemurcia.es/catalogos/OTMURCIA33708291JARDINES%20DE%20MURCIA.pdf) |
+| Casa Díaz Cassou | The best-known modernist house of the city, begun in 1900 | [Tourist office of the Region](https://www.murciaturistica.es/en/monument/casa-diaz-cassou-272/) |
+| Estación del Carmen | Railway station and its museum | [City brochure](https://www.turismoregiondemurcia.es/catalogos/OTMURCIA36827211poliptico_barrio_del_carmen_esp.pdf) |
+| Auditorio Víctor Villegas | First building by José María García de Paredes, opened in 1995; the congress centre beside it by Paredes Pedrosa, 1998 to 2002 | [Murcia Daily Photo](https://murciadailyphoto.blogspot.com/2025/10/auditorium-and-congress-centre-region.html), [Arquitectura Viva](https://arquitecturaviva.com/works/centro-de-congresos-murcia-5) |
+| Castillejo de Monteagudo | Palace of the Wolf King, 12th century | [Archnet](https://archnet.org/sites/20878) |
+| Santuario de la Fuensanta | Home of the patron saint, begun in 1694 | [Cathedral of Murcia](https://catedralmurcia.org/?p=967) |
+| Monasterio de los Jerónimos, wheel of La Ñora | Iron water wheel of 1936 in place of a wooden one | [Heritage office of the Region](https://patrimoniocultural.carm.es/documents/1806272/1815032/noriayacueductodelanora.pdf/5b1a5c7e-dd5f-43e8-b364-938633c91938) |

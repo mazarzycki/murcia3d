@@ -33,6 +33,10 @@ python mapbuilder/build_city.py build
 
 `npm run dev` also prints a network address you can open on a phone on the same Wi-Fi.
 
+## What comes next
+
+The next steps, in order, are in [ROADMAP.md](ROADMAP.md).
+
 ## Where to change things
 
 | What | Where |

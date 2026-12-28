@@ -2,7 +2,7 @@
 
 **Goal now:** a web app that anyone can open from a link
 **Later:** offline install on Android
-**Updated:** 25 December 2026
+**Updated:** 28 December 2026
 
 ## 1. Status
 
@@ -35,7 +35,7 @@
 | Graphics setting: high or low | Built, in the menu |
 | Sound: engine, traffic, steps, crashes, horn, river, birds, Cathedral bells | Built from 63 public domain recordings (CC0) |
 | Tram, Nueva Condomina with league matches, Plaza Circular, your own flat | Built |
-| Frame rate on a real phone | 73 to 109 per second on a Galaxy S25 Ultra. Older phones not measured |
+| Frame rate on a real phone | 69 to 109 per second on a Galaxy S25 Ultra. Older phones not measured |
 
 ## 2. What changed from the first plan
 
@@ -83,6 +83,7 @@ If Catastro doesn't answer, the build uses OpenStreetMap buildings and shows a w
 murcia-open-world/
 ├── README.md                     How to publish and run
 ├── architecture.md               This document
+├── ROADMAP.md                    What comes next, in order
 ├── .github/workflows/deploy.yml  Test, download map, build, publish
 ├── mapbuilder/
 │   ├── build_city.py             fetch, build and sample commands
@@ -258,45 +259,7 @@ Saves belong to one browser. The game starts at the normal spawn point if a new 
 
 ### What comes next
 
-The order agreed on 28 December 2026. Each step is built in the test version first, and moves to the normal game after a yes.
-
-| # | Step | Done when |
-|---|---|---|
-| 1 | Done: food in bars and restaurants across the city, more typical dishes | You can taste all 18 dishes without a spot on Plaza del Cardenal Belluga |
-| 2 | Done: Molinos del Río, the side towards the city | It is drawn after photos and no longer guessed |
-| 3 | Done: Teatro Romea, postcard in front of the theatre | The light stands on the square before the main front |
-| 4 | Speed on real phones | Frame rate on Avenida Alfonso X measured on the Galaxy S25 Ultra and on one older phone, trees lighter if needed |
-| 5 | Done: guided walks, and Real Murcia posters in the whole city | You choose a walk, the game shows the way and the postcards tell the story |
-| 6 | New story chapter | Missions at the bullring, San Esteban, the Cárcel Vieja and Monteagudo |
-| 7 | Offline install | Milestone 8 |
-| 8 | Inside of the Cathedral, as it really is | Waits for photos |
-
-### Places we could add
-
-A list from 28 December 2026. Nothing is decided yet. Each place needs its postcard, a checked text and a real look, and can then join a guided walk.
-
-| Where | Place | Why it is interesting | Source |
-|---|---|---|---|
-| On the map | Teatro Circo | Theatre and circus of 1892 by Justo Millán, closed for 27 years, open again since 2011 | [Murcia Today](https://murciatoday.com/teatro-circo-murcia_13616-a.html), [My Murcia](https://mymurcia.com/en/murcia/info/1313-what-to-see/circus-theatre) |
-| On the map | Universidad, Campus de la Merced | Cloister designed by Pedro Montero around 1600, in a former convent | [Heritage office of the Region](https://patrimoniocultural.carm.es/documents/1806272/1814999/30LAMERC.pdf/2b4a5422-b376-48cc-9303-35ea03b084c3) |
-| On the map | Iglesia del Carmen and Museo de la Sangre | Cristo de la Sangre by Nicolás de Bussy, 1693, and the procession of the Coloraos | [Murcia Today](https://murciatoday.com/iglesia-arciprestal-de-nuestra-señora-del-carmen-murcia_24910-a.html) |
-| On the map | Cuartel de Artillería | Barracks of 1921 to 1926, now music, city and university | [Spain Film Commission](https://spainfilmcommission.com/en/?p=11141) |
-| On the map | Museo de la Ciencia y el Agua | In the old water tanks of the city, since 1996 | [Guía Repsol](https://www.guiarepsol.com/es/fichas/museo/museo-de-la-ciencia-y-el-agua-179950/) |
-| On the map | Puente del Hospital | Widened by Santiago Calatrava, 1993 to 1999 | [Calatrava](https://calatrava.com/projects/puente-hospital-murcia.html) |
-| On the map | Casa Díaz Cassou | The best-known modernist house of the city, begun in 1900 | [Tourist office of the Region](https://www.murciaturistica.es/en/monument/casa-diaz-cassou-272/) |
-| On the map | Lost Arab baths, Gran Vía | Only a story: they were pulled down for the street | [Biblio 3W](https://www.ub.edu/geocrit/b3w-1085.htm) |
-| 400 m west | Museo Salzillo | The figures of Good Friday and a nativity scene with 556 figures | [Tourist office of the Region](https://itrem.carm.es/en/museum?ficha=45) |
-| West edge | Paseo del Malecón and its garden | A wall against floods that became a promenade | [University of Murcia](https://digitum.um.es/digitum/bitstream/10201/58660/1/TFM%20AMANDA%20ESCLAPEZ%20TORRES_signed.pdf) |
-| 200 m west | Jardín de la Seda | Park of 1990 with the chimney of a silk factory | [City brochure](https://www.turismoregiondemurcia.es/catalogos/OTMURCIA33708291JARDINES%20DE%20MURCIA.pdf) |
-| 250 m south | Estación del Carmen | Railway station and its museum | [City brochure](https://www.turismoregiondemurcia.es/catalogos/OTMURCIA36827211poliptico_barrio_del_carmen_esp.pdf) |
-| 450 m east | Auditorio Víctor Villegas | Concert hall in a park by the river | not checked yet |
-| Near Monteagudo | Castillejo | Palace of the Wolf King, 12th century | [Archnet](https://archnet.org/sites/20878) |
-| 5 km south | Santuario de la Fuensanta | Home of the patron saint, begun in 1694 | [Cathedral of Murcia](https://catedralmurcia.org/?p=967) |
-| 5 to 7 km west | Monasterio de los Jerónimos, wheel of La Ñora | Iron water wheel of 1936 in place of a wooden one | [Heritage office of the Region](https://patrimoniocultural.carm.es/documents/1806272/1815032/noriayacueductodelanora.pdf/5b1a5c7e-dd5f-43e8-b364-938633c91938) |
-
-The first extension of the map should go to the west: one step brings the Museo Salzillo, the Malecón and the Jardín de la Seda.
-
-Later, without an order: more real streets between the finished places (Calle Platería, around Puente Nuevo), rain, rowing boats on the Segura, an online ranking for the races (needs a small server).
+All next steps, their order, fixed dates and the places we could add are in [ROADMAP.md](ROADMAP.md).
 
 ## 8. Risks
 
