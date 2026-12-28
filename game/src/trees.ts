@@ -133,6 +133,13 @@ function cypress() {
   return joined([trunk(0.14, 0.18, 1.2, '#6a5642'), solid(new THREE.IcosahedronGeometry(1, 2).scale(0.62, 3.1, 0.62).translate(0, 4.1, 0), '#263c25'), geometry(p)])
 }
 
+/** A stone pine: a bare reddish stem that forks, and dark cushions of needles in a wide crown. */
+function pine() {
+  const p = part(), rnd = seeded(97), bark = '#8a6250', wood = [limb([0, 0, 0], [0.25, 4.3, 0.1], 0.26, 0.2, bark, 9)]
+  const blobs: [[number, number, number], [number, number, number], number][] = [[[0.2, 8.4, 0.1], [1.9, 0.95, 1.9], 46], [[2.1, 7.5, 0.6], [1.5, 0.8, 1.5], 30], [[-1.8, 7.7, 0.9], [1.6, 0.85, 1.6], 32], [[0.4, 7.3, -2.1], [1.6, 0.8, 1.6], 30], [[-0.9, 7.1, -1.5], [1.3, 0.7, 1.3], 22], [[0.9, 6.9, 2.1], [1.4, 0.75, 1.4], 26]]
+  for (const [at, r, n] of blobs) { wood.push(limb([0.25, 4.1 + (n % 7) * 0.12, 0.1], [at[0] * 0.85, at[1] - 0.45, at[2] * 0.85], 0.13, 0.05, bark, 6)); crown(p, n, at, r, 0.5, '#7f9660', '#33482c', rnd) }
+  return joined([...wood, ...blobs.map(([at, r]) => heart([r[0] * 0.86, r[1] * 0.8, r[2] * 0.86], at, '#2c3f26')), geometry(p)])
+}
 /** A clipped garden bush. */
 function bush() {
   const p = part(), rnd = seeded(41), at: [number, number, number] = [0, 0.55, 0], r: [number, number, number] = [0.8, 0.62, 0.8]
@@ -265,7 +272,7 @@ function rose() {
 /** A sago palm: a short shaggy trunk and a wide ring of stiff fronds. */
 function cycad() {
   const p = part(), rnd = seeded(81), a = new THREE.Color('#8fae5c'), b = new THREE.Color('#47662f'), c = new THREE.Color(), wood: THREE.BufferGeometry[] = []
-  for (let i = 0; i < 4; i++) wood.push(solid(new THREE.CylinderGeometry(0.27, 0.35, 0.32, 9, 1, true).rotateY(i * 0.4).translate(0, 0.16 + i * 0.29, 0), i % 2 ? '#6b5846' : '#5c4a3a'))
+  for (let i = 0; i < 7; i++) wood.push(solid(new THREE.CylinderGeometry(0.2, 0.225, 0.19, 9, 1, true).rotateY(i * 0.4).translate(0, 0.09 + i * 0.172, 0), i % 2 ? '#7a6550' : '#66533f'))
   for (let i = 0; i < 34; i++) {
     const turn = i * 2.39996 + rnd() * 0.3, age = i / 34, len = 1.55 + rnd() * 0.35, cs = Math.cos(turn), sn = Math.sin(turn), S = 4
     let r = 0.06, y = 1.2, angle = 1.15 - age * 1.25
@@ -345,7 +352,7 @@ const REACH: Record<number, number> = { 5: 230, 6: 130, 8: 260, 14: 75, 15: 95, 
 
 /** Streets keep one kind of tree, like in the real city. Returned per block, so unseen ones cost nothing. */
 export function buildTrees(city: City): THREE.InstancedMesh[] {
-  const kinds = [orange(), palm(), plane(), cypress(), bush(), reeds(), scrub(), ball(), wild(), ficus(), clipped(), yucca(), drooping(), plane('#eff0b4', '#93aa5e', '#6d8445'), straps(), rose(), cycad(), fanPalm(), egg(), flowers(84, 42, 0.52, 0.42, '#5b1f2c', '#b8304c'), flowers(85, 12, 0.3, 0.4, '#3f6a2f', '#7ba04c', ['#f4f1ea', '#f4f1ea', '#e88fb0', '#d9457d'], 13), flowers(86, 12, 0.3, 0.4, '#3b6530', '#769b48', ['#f6f3ee', '#f6f3ee', '#cf2038', '#c02a74', '#6a3a9a'], 13), flowers(87, 20, 0.34, 0.42, '#6d8f33', '#c3d65c', ['#ecd84a'], 5), jacaranda()], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
+  const kinds = [orange(), palm(), plane(), cypress(), bush(), reeds(), scrub(), ball(), wild(), ficus(), clipped(), yucca(), drooping(), plane('#eff0b4', '#93aa5e', '#6d8445'), straps(), rose(), cycad(), fanPalm(), egg(), flowers(84, 42, 0.52, 0.42, '#5b1f2c', '#b8304c'), flowers(85, 12, 0.3, 0.4, '#3f6a2f', '#7ba04c', ['#f4f1ea', '#f4f1ea', '#e88fb0', '#d9457d'], 13), flowers(86, 12, 0.3, 0.4, '#3b6530', '#769b48', ['#f6f3ee', '#f6f3ee', '#cf2038', '#c02a74', '#6a3a9a'], 13), flowers(87, 20, 0.34, 0.42, '#6d8f33', '#c3d65c', ['#ecd84a'], 5), jacaranda(), pine()], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
   const mat = new THREE.MeshLambertMaterial({ map: foliage(), vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.38, alphaToCoverage: true }), rnd = seeded(7)
   // Leaves are lit the same from both sides, and move in the wind: tall trees bend a little, every twig trembles on its own.
   mat.onBeforeCompile = s => {

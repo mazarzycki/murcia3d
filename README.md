@@ -86,6 +86,7 @@ python mapbuilder/build_city.py build
 | San Esteban | palace and church in `game/src/sanesteban.ts`, excavation in `game/src/dig.ts` |
 | Museo de Bellas Artes, its courtyard and the school beside it | `game/src/mubam.ts` |
 | Cárcel Vieja | `game/src/prison.ts` |
+| Plaza Circular | fountain and letters in `game/src/plaza.ts`, plants, lamps, shades and wires in `game/src/redonda.ts`, houses, old station, café and walls in `game/src/circular.ts`, paving in `mapbuilder/redonda.py` |
 | Paving of these places | `mapbuilder/old_squares.py`, `mapbuilder/four_places.py` |
 | Squares with their own furniture | `game/src/places.ts` |
 | Old city wall in its pit | `game/src/rampart.ts` |

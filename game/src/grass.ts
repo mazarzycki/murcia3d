@@ -60,13 +60,14 @@ export class Grass {
         if (flower > 0.5 && kind.z < 1.5) size_ = 0.0;
         vec2 turned = mat2(cos(place.z), sin(place.z), -sin(place.z), cos(place.z)) * position.xz * (0.55 + place.w * 2.4);
         vec3 transformed = vec3(place.x + turned.x, position.y * size_, place.y + turned.y);
+        transformed.y += step(distance(place.xy, vec2(-198.2, -937.6)), 57.5) * 0.33; // the raised lawns of Plaza Circular
         if (size_ <= 0.0) transformed = vec3(place.x, -1.0, place.y);
         float free_ = position.y * position.y;
         transformed.xz += gust(place.xy) * free_ * size_ * 0.75;
         vec2 away = transformed.xz - me.xy; // it bends away from feet and wheels
         float near_ = 1.0 - smoothstep(me.z * 0.45, me.z, length(away));
         transformed.xz += away / max(length(away), 0.05) * near_ * position.y * size_ * 0.8;
-        transformed.y *= 1.0 - near_ * 0.6;
+        transformed.y *= 1.0 - near_ * 0.6 * step(57.5, distance(place.xy, vec2(-198.2, -937.6)));
         vec3 low_ = mix(vec3(0.19, 0.3, 0.075), vec3(0.4, 0.31, 0.15), step(0.5, kind.z) * step(kind.z, 1.5)), high_ = mix(vec3(0.4, 0.55, 0.15), vec3(0.78, 0.63, 0.33), step(0.5, kind.z) * step(kind.z, 1.5));
         if (place.y < ${DRY.toFixed(1)} && kind.z > 0.5 && kind.z < 1.5) { low_ = vec3(0.27, 0.235, 0.17); high_ = vec3(0.52, 0.475, 0.36); } // paler on the dry hills
         vTint = mix(low_, high_, position.y) * kind.x;

@@ -9,7 +9,9 @@ import { Florida, gardenLamps, gardenSeats, inGarden, plantGarden } from '../src
 import { BEDS, Glorieta, GLORIETA_LAMPS, GLORIETA_SEATS, plantGlorieta } from '../src/glorieta'
 import { plantBanks, River as Segura } from '../src/river'
 import { settle, type Diver } from '../src/quay'
-import { wallOff } from '../src/plaza'
+import { addPlaza, wallOff } from '../src/plaza'
+import { CIRCULAR, inside as within, LAWNS, near } from '../src/circular'
+import { guardRedonda, Redonda, redondaTables, RING_LAMPS } from '../src/redonda'
 import { Hill, SUMMIT } from '../src/hill'
 import { cut, Solids } from '../src/solid'
 import { Cab } from '../src/cab'
@@ -49,7 +51,7 @@ import { addRampart, Rampart } from '../src/rampart'
 import { MARKET_GATE, PILLARS, PLANO } from '../src/veronicas'
 import { FLORES } from '../src/flores'
 import { FLORES_FOUNTAIN, FLORES_LAMPS, floresTables, FlowerSquare, plantFlores } from '../src/flowersquare'
-import { furnished, jail, onFlores } from '../src/places'
+import { alongRedonda, furnished, jail, LAWN, onFlores } from '../src/places'
 import { BRIDGE_LAMPS, Bridges, nuevo, widenBridge } from '../src/puentes'
 import { CATALINA_LAMPS, CatalinaSquare, catalinaTables, plantCatalina, VIRGIN } from '../src/catalinasquare'
 import { CATALINA } from '../src/catalina'
@@ -978,7 +980,7 @@ test('the real fronts of Gran Vía stand on their own buildings and have no hole
     }
   }
   expect(walls).toBeGreaterThan(100000)
-  expect(walls).toBeLessThan(1150000) // all tiles with such houses together; what is close by is far less
+  expect(walls).toBeLessThan(1300000) // all tiles with such houses together; what is close by is far less
 })
 test('the land around Nueva Condomina has car parks instead of halls, and nothing grows on a street', () => {
   const { c: shared } = life(), town = structuredClone(shared) as City
@@ -1216,7 +1218,7 @@ test('the real houses around the Cathedral stand on their own buildings, and you
       walls += a.idx.length / 3
     }
   }
-  expect(walls).toBeLessThan(1150000) // all tiles with such houses together; what is close by is far less
+  expect(walls).toBeLessThan(1300000) // all tiles with such houses together; what is close by is far less
   // Awnings, cross, fountain and pots: nobody walks into them, and the player gets around them.
   const w = new Collision(c), before = new Collision(c), squares = new Squares(w), clear = (x: number, z: number) => w.isFree(x, z, 0.4)
   expect(squares.group.children.length).toBe(3)
@@ -1462,4 +1464,31 @@ test('San Juan de Dios, San Esteban, the museum and the old prison: solid where 
   // Prison: over the square, through both gates behind the front building, not in at the front door
   free([jail(40, -2), jail(40, 20), jail(42.5, 22), jail(42.1, 25.3), jail(27, 25.5), jail(9.9, 25.3), jail(-4.2, 24.6)]); free([jail(-10.6, 26), jail(-10.6, 34.2), jail(-21, 34.1)]); expect(walk(jail(18.6, -3), jail(18.6, 8))).toBeGreaterThan(4); expect(walk(jail(-20, 60), jail(-10, 60))).toBeGreaterThan(5)
   for (const [x, z] of [...JUAN_LAMPS, ...DIG_LAMPS, ...MUSEUM_LAMPS, ...JAIL_LAMPS.map(([u, v]) => jail(u, v))]) expect([x, z, w.isFree(x, z, 0.15)]).toEqual([x, z, true])
+}, 60000)
+
+test('Plaza Circular: the paths, the café and the wires are free, the lawns are not, and nobody walks on the rails', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  if (!addOldTown(c)) return
+  for (const o of CIRCULAR) { const n = HOUSES.indexOf(o); expect([o.name, c.buildings.filter(b => b.f === n).length]).toEqual([o.name, 1]) }
+  const ways = c.roads.length; expect(addPlaza(c)).toBe(true); expect(c.roads.length).toBe(ways + 3) // four new paths, one old one is gone
+  const R = (x: number, z: number) => Math.hypot(x + 198.2, z + 937.6), w = new Collision(c); wallOff(c, w); guardRedonda(w)
+  for (const m of new Redonda(new Collision(c), c).group.children as Mesh[]) expect(m.geometry.getAttribute('position').array.every(Number.isFinite)).toBe(true)
+  // Every footpath stays free along its middle line, and none crosses a lawn.
+  let checked = 0; const bad: number[][] = []
+  for (const o of c.roads) if (!o.c) for (let i = 0; i + 3 < o.p.length; i += 2) { const [a, b, p, q] = o.p.slice(i, i + 4), n = Math.ceil(Math.hypot(p - a, q - b) / 0.5); for (let k = 0; k <= n; k++) { const x = a + ((p - a) * k) / n, z = b + ((q - b) * k) / n; if (R(x, z) > 66) continue; checked++; if (!w.isFree(x, z, 0.4) || LAWNS.some(l => within(l, x + 198.2, z + 937.6))) bad.push([x, z]) } }
+  expect(bad).toEqual([]); expect(checked).toBeGreaterThan(1000)
+  // From the fountain you reach the café, the benches on the sand, the shades and all four sides, but not the grass.
+  const seen = new Set<string>(), todo: [number, number][] = [[-14, 14]], key = (x: number, z: number) => `${Math.round(x * 2)},${Math.round(z * 2)}`
+  while (todo.length) { const [x, z] = todo.pop()!, k = key(x, z); if (seen.has(k) || Math.hypot(x, z) > 60 || !w.isFree(...near(x + 0.13, z + 0.07), 0.35)) continue; seen.add(k); todo.push([x + 0.5, z], [x - 0.5, z], [x, z + 0.5], [x, z - 0.5]) }
+  for (const [x, z] of [[42, 17], [36, 20], [-10, 38], [38, -21], [-30, -22], [-57.5, 0], [57.5, 0], [6, 57.5], [-7, -57.5], [1.6, -14.5]]) expect([x, z, seen.has(key(x, z))]).toEqual([x, z, true])
+  for (const [x, z] of [[24, 27], [-28, 24], [30, -32], [-45, 0], [-47, -28], [-24, -48], [45, 13], [-0.5, 0]]) expect([x, z, seen.has(key(x, z))]).toEqual([x, z, false])
+  for (const t of redondaTables()) expect([t.x, t.z, w.isFree(t.x, t.z, 0.7)]).toEqual([t.x, t.z, true])
+  // Plants on the grass stand at its height, and trams fit between the columns.
+  const P = c.planted!; for (let i = 0; i < P.length; i += 6) { const [x, z, kind] = P.slice(i, i + 3); if (kind === 24) expect(P[i + 5]).toBe(LAWN); if (R(x, z) < 57 && LAWNS.some(l => within(l, x + 198.2, z + 937.6))) expect([x, z, P[i + 5] >= LAWN]).toEqual([x, z, true]) }
+  for (const l of c.tram) for (let i = 0; i + 3 < l.length; i += 2) if (R(l[i], l[i + 1]) < 200 && R(l[i + 2], l[i + 3]) < 200) for (let k = 0; k <= 20; k++) { const x = l[i] + ((l[i + 2] - l[i]) * k) / 20, z = l[i + 1] + ((l[i + 3] - l[i + 1]) * k) / 20; if (R(x, z) < 72) expect([x, z, w.isFree(x, z, 1.25)]).toEqual([x, z, true]) }
+  // People cross the rails on the footpaths only, and still get from the fountain to the houses on every side.
+  const walks = new Sidewalks(new Navigation(c), w)
+  for (const e of walks.stretches) { const a = walks.points[e.a], b = walks.points[e.b]; if (alongRedonda(a.x, a.z) && alongRedonda(b.x, b.z)) expect([a.x, a.z, b.x, b.z, Math.abs(R(a.x, a.z) - R(b.x, b.z)) > 0.5 * Math.hypot(a.x - b.x, a.z - b.z)]).toEqual([a.x, a.z, b.x, b.z, true]) }
+  for (const [x, z] of [[-8, -80], [15, 80], [104, 40], [-88, 48], [-70, -82]]) { const [u, v] = near(x, z); expect([x, z, walks.route({ x: near(-15, 18)[0], z: near(-15, 18)[1] }, { x: u, z: v }, 700) !== null]).toEqual([x, z, true]) }
+  expect(RING_LAMPS.length).toBe(24)
 }, 60000)

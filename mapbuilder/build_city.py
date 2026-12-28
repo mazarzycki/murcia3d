@@ -38,6 +38,7 @@ from plano import PARKING, ground as plano_ground
 from flores import ground as flores_ground
 from old_squares import ground as squares_ground
 from four_places import DIG, ground as places_ground
+from redonda import CORE, ground as redonda_ground
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
@@ -580,6 +581,8 @@ def build(sample: bool = False) -> dict:
     if not sample:  # Jardín de Floridablanca and Glorieta de España have their own ground
         own = GARDEN.union(SQUARE)
         path, park, pave = path.difference(own), park.difference(own), pave.difference(own)
+        rails, track = track, track.difference(CORE)
+        path, park, pave = path.difference(CORE), park.difference(CORE), pave.difference(CORE)
     real = [] if sample else paving(bounds, solid, road, unary_union([gone, track, park]), [(r["n"], [(r["p"][i], -r["p"][i + 1]) for i in range(0, len(r["p"]), 2)]) for r in roads])
     if real:  # these squares have their own stones
         there = unary_union([shape for _, stones, _, shape in real if stones != "under"])
@@ -593,6 +596,10 @@ def build(sample: bool = False) -> dict:
         real += squares_ground(bounds.difference(unary_union([lot, park, gone, there])), road)
         there = unary_union([shape for _, stones, _, shape in real if stones != "under"])
         real += places_ground(bounds.difference(unary_union([lot, gone, there])), road)
+        there = unary_union([shape for _, stones, _, shape in real if stones != "under"])
+        redonda = redonda_ground(bounds.difference(unary_union([lot, gone, there])), road, solid, park, rails)
+        track = track.difference(unary_union([shape for kind, _, _, shape in redonda if kind == "tram"]))
+        real += redonda
         there = unary_union([shape for _, stones, _, shape in real if stones != "under"])
     ground = [(name, geom.difference(there) if real and name in ("road", "path", "pave") else geom) for name, geom in (
         ("road", road), ("path", path), ("park", park), ("pave", pave), ("water", river), ("tram", track), ("lot", lot), ("field", field))]

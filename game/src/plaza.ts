@@ -3,61 +3,35 @@ import * as THREE from 'three'
 import { seeded, type City } from './city'
 import type { Collision } from './collision'
 import { Kit } from './landmarks'
+import { plantRedonda } from './redonda'
 import { join, tinted } from './shapes'
 
 /**
  * Plaza Circular, which people call La Redonda: the big fountain and the red letters "Murcia".
- * The basin comes from the map, the place of the letters, the wall and the trees from the official aerial photograph, the shapes from
- * photographs. Angles run from the east over the south.
+ * The basin comes from the map, the place of the letters from the official aerial photograph, the shapes from photographs.
+ * Everything around them is in redonda.ts and circular.ts. Angles run from the east over the south.
  */
 const CX = -198.2, CZ = -937.6, WATER = 0.6
 export const PLAZA = 'Plaza Circular'
 /** Radius of the edge of the basin. */
 const RIM = 12.45
-/** The low wall in front of the letters, and the raised bed behind it. */
-const BED = { from: 0.255, to: 1.16, wall: 27.6, front: 28.1, flat: 32.6, back: 35.8, high: 0.62 }
+/** The letters stand on white gravel behind the low wall. */
+const GRAVEL = 0.5
 const SIGN = { x: 21.9, z: 19.2, turn: 0.873, size: 2.62, deep: 0.78, leg: 0.36 }
 const at = (r: number, a: number): [number, number] => [CX + Math.cos(a) * r, CZ + Math.sin(a) * r]
 
-// Palm trees, and the big crowns of the gardens with their radius, seen from the fountain.
-const PALMS = [[-31.4, -27.5], [-7.2, -28.9], [6.5, -28.6], [-47, 20.2], [-49.9, 0], [-52.7, 4.3], [-35.4, 14.5], [23.8, -15], [2.3, 47.7], [-2.9, 41.2], [33.2, 14.4], [29, 24.4], [24.9, 27.4], [16.9, 35.5]]
-const CROWNS = [[12.3, -37.6, 6], [23.1, -46.2, 6], [39.7, -32.5, 8], [24.6, -30.3, 5], [35.4, -8.7, 6], [-34, 21.7, 6], [-24.6, 23.8, 6], [-34, 33.2, 6], [-15.9, 31.8, 5], [-27.5, 41.9, 6], [21.7, 37.4, 6], [33.2, 33.2, 7], [44.1, 31.8, 5], [-35.4, -0.7, 5], [-35.8, -37.6, 4]]
-
-/** Puts the real trees, paving and names on the square. Only for the real city. */
+/** Puts the fountain and the name of the square into the city. Only for the real city. */
 export function addPlaza(city: City) {
   const here = (x: number, z: number, r: number) => Math.hypot(x - CX, z - CZ) < r
-  if (city.sample || !city.surfaces.some(s => s.k === 'path' && here(s.r[0][0], s.r[0][1], 60))) return false
-  for (const s of city.surfaces) if ((s.k === 'path' || s.k === 'pave') && s.r[0].every((_, i, r) => i % 2 || here(r[i], r[i + 1], 68))) s.k = 'slab'
+  if (city.sample || !city.surfaces.some(s => s.m === 'redonda' && here(s.r[0][0], s.r[0][1], 70))) return false
   city.surfaces.push({ k: 'pool', r: [Array.from({ length: 48 }, (_, i) => at(RIM, (i / 48) * Math.PI * 2)).flat()] })
-  city.trees = city.trees.filter((_, i, t) => !here(t[i - (i % 2)], t[i - (i % 2) + 1], 60))
-  const paths = city.roads.flatMap(o => o.p.slice(0, -2).flatMap((_, i) => (i % 2 === 0 && here(o.p[i], o.p[i + 1], 75) ? [[...o.p.slice(i, i + 4), o.w / 2 + 0.5]] : [])))
-  const onPath = (x: number, z: number) => paths.some(([ax, az, bx, bz, w]) => {
-    const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)))
-    return Math.hypot(x - ax - dx * t, z - az - dz * t) < w
-  })
-  const r = seeded(17), plant = (x: number, z: number, kind: number, size: number, tall = 1, y = 0) => {
-    for (let i = 0; i < 12 && !y && onPath(CX + x, CZ + z); i++) { const d = Math.hypot(x, z); x += (x / d) * 0.5; z += (z / d) * 0.5 } // a step outwards
-    city.planted!.push(CX + x, CZ + z, kind, size, tall, y)
-  }
-  city.planted ??= []
-  for (const [x, z] of PALMS) plant(x, z, 1, 1.05 + r() * 0.2, 1.05 + r() * 0.25)
-  for (const [x, z, wide] of CROWNS) { // one crown in the photograph is more than one of ours
-    const n = wide > 5 ? 3 : 2, a = r() * 6
-    for (let i = 0; i < n; i++) plant(x + Math.cos(a + (i * 6.283) / n) * wide * 0.42, z + Math.sin(a + (i * 6.283) / n) * wide * 0.42, 2, 1.25 + wide * 0.05 + r() * 0.15, 1.05 + r() * 0.2)
-  }
-  // Around the letters: cut bushes on the left, small sago palms on the right, tall trees behind.
-  const bed = (rad: number, a: number, kind: number, size: number, tall = 1, y = BED.high - 0.05) => plant(Math.cos(a) * rad, Math.sin(a) * rad, kind, size, tall, y)
-  for (const [d, a, s] of [[29.3, 0.3, 1.1], [29.6, 0.36, 1.35], [30.8, 0.42, 1.2], [29.2, 0.45, 0.95]]) bed(d, a, 4, s)
-  for (const [d, a, s] of [[29.3, 0.985, 0.5], [29.9, 1.04, 0.56], [29, 1.09, 0.44], [31.6, 0.97, 0.52]]) bed(d, a, 1, s, 1, BED.high + 0.75 - 8.05 * s)
-  for (const [x, z] of [[27.5, 32], [22.4, 31.6]]) plant(x, z, 3, 1.5, 1.35)
+  plantRedonda(city)
   city.places.push({ n: PLAZA, x: Math.round(CX + 7), z: Math.round(CZ + 23), k: 1 })
   return true
 }
 /** Nobody walks through the basin, the letters and the trunks. */
 export function wallOff(city: City, world: Collision) {
   world.addRoom(Array.from({ length: 40 }, (_, i) => at(RIM + 0.12, (i / 40) * Math.PI * 2)).flat(), 0.8)
-  const arc = (r: number, a: number, b: number) => Array.from({ length: 13 }, (_, i) => at(r, a + ((b - a) * i) / 12)).flat()
-  world.addRoom([...arc(BED.wall, BED.from, BED.to), ...arc(BED.back - 1, BED.to, BED.from)], 0.7)
   const c = Math.cos(SIGN.turn), s = Math.sin(SIGN.turn), half = SIGN.size * 2
   world.addRoom([[-half, 0], [half, 0], [half, -SIGN.deep], [-half, -SIGN.deep]].flatMap(([u, w]) => [CX + SIGN.x - s * u - c * w, CZ + SIGN.z + c * u - s * w]), 3.6)
   const t = city.planted ?? []
@@ -85,11 +59,11 @@ function letters() {
     parts.push(tinted(new THREE.ExtrudeGeometry(s, { depth: SIGN.deep, bevelEnabled: false }).translate(0, SIGN.leg, -SIGN.deep), red))
   }
   for (const x of LEGS) for (const z of [-0.16, -SIGN.deep + 0.16]) parts.push(tinted(new THREE.CylinderGeometry(0.05, 0.05, SIGN.leg + 0.1, 8).translate(x * S, SIGN.leg / 2, z), '#a81a26'))
-  const g = join(parts).translate((-WIDE * S) / 2, BED.high, 0), c = Math.cos(SIGN.turn), s = Math.sin(SIGN.turn)
+  const g = join(parts).translate((-WIDE * S) / 2, GRAVEL, 0), c = Math.cos(SIGN.turn), s = Math.sin(SIGN.turn)
   return g.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(-s, 0, c), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-c, 0, -s)).setPosition(CX + SIGN.x, 0, CZ + SIGN.z))
 }
 
-/** The basin of sandstone and the grey wall. */
+/** The basin of sandstone. */
 function stones() {
   const k = new Kit(), r = seeded(5), V = (x: number, y: number) => new THREE.Vector2(x, y), BLOCKS = 58, step = (Math.PI * 2) / BLOCKS
   k.frame.makeTranslation(CX, 0, CZ)
@@ -105,26 +79,8 @@ function stones() {
     ringed(body, (i + 0.5) * step + gap, step - gap * 2, 2, tone('#c6b08c', (r() - 0.5) * 0.06))
     ringed(edge, i * step + gap, step - gap * 2, 2, tone('#d3c0a0', (r() - 0.5) * 0.04))
   }
-  // A quarter turn, because lathes start in the south and run the other way.
-  const N = 26, A = (i: number) => BED.from + ((BED.to - BED.from) * i) / N
-  for (let i = 0; i < N; i++) {
-    const wide = (BED.to - BED.from) / N, from = Math.PI / 2 - A(i + 1)
-    ringed([V(BED.front, 0), V(BED.front, 0.7), V(BED.wall, 0.7), V(BED.wall, 0)], from, wide, 1, tone('#97989a', (r() - 0.5) * 0.07))
-  }
   return k.mesh(0.22)
 }
-/** Grass on the raised bed, falling away at the back and the ends. */
-function bed() {
-  const R = [BED.front - 0.1, 29.5, 31, BED.flat, 33.6, 34.6, BED.back], N = 28, pos: number[] = []
-  const y = (r: number, a: number) => BED.high * Math.min(1, Math.max(0, (BED.back - r) / (BED.back - BED.flat))) * Math.min(1, Math.min(a - BED.from, BED.to - a) / 0.035)
-  const p = (i: number, j: number) => { const a = BED.from + ((BED.to - BED.from) * j) / N, [x, z] = at(R[i], a); return [x, y(R[i], a) + 0.02, z] }
-  for (let i = 0; i + 1 < R.length; i++) for (let j = 0; j < N; j++) pos.push(...p(i, j), ...p(i + 1, j + 1), ...p(i + 1, j), ...p(i, j), ...p(i, j + 1), ...p(i + 1, j + 1))
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  g.computeVertexNormals()
-  return tinted(g, '#7d9a56')
-}
-
 const NOISE = `
   float dot_(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
   float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(dot_(i), dot_(i + vec2(1, 0)), f.x), mix(dot_(i + vec2(0, 1)), dot_(i + vec2(1, 1)), f.x), f.y); }`
@@ -142,18 +98,21 @@ function jets(): Jet[] {
   return l
 }
 
+/** Colours of the lamps in the fountain. */
+const HUES = ['#e8a3dc', '#b8dcff', '#ffd9a0', '#9fc4ff', '#f3a6b8', '#b5f0d8'], MIX = new THREE.Color()
+
 export class Plaza {
   private group = new THREE.Group()
   private red: THREE.MeshStandardMaterial
   private wet: THREE.Object3D[]
-  private u = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), time: { value: 0 }, night: { value: 0 }, force: { value: [1, 1, 1, 1, 1] } }
+  private u = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), time: { value: 0 }, night: { value: 0 }, hue: { value: new THREE.Color('#ffffff') }, force: { value: [1, 1, 1, 1, 1] } }
 
   constructor(scene: THREE.Scene, reflections: THREE.Texture) {
     this.red = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0, envMap: reflections, envMapIntensity: 0.55, emissive: '#c4202d', emissiveIntensity: 0 })
-    const sign = new THREE.Mesh(letters(), this.red), lawn = new THREE.Mesh(bed(), new THREE.MeshLambertMaterial({ vertexColors: true }))
-    sign.castShadow = sign.receiveShadow = lawn.receiveShadow = true
+    const sign = new THREE.Mesh(letters(), this.red)
+    sign.castShadow = sign.receiveShadow = true
     this.wet = [this.pool(), this.nozzles(), this.streams()]
-    this.group.add(stones(), sign, lawn, ...this.wet)
+    this.group.add(stones(), sign, ...this.wet)
     this.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false })
     scene.add(this.group)
   }
@@ -165,7 +124,7 @@ export class Plaza {
     const mat = new THREE.ShaderMaterial({
       uniforms: this.u, fog: true,
       vertexShader: 'varying vec3 vAt;\n#include <fog_pars_vertex>\nvoid main(){ vAt = position; vec4 mvPosition = viewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
-      fragmentShader: `uniform float time, night; varying vec3 vAt;
+      fragmentShader: `uniform float time, night; uniform vec3 hue; varying vec3 vAt;
         #include <common>
         #include <fog_pars_fragment>
         ${NOISE}
@@ -179,7 +138,7 @@ export class Plaza {
           float foam = 0.95 * exp(-pow(r / 3.1, 4.0)) + 0.55 * exp(-pow((r - 5.0) / 1.0, 2.0)) + 0.3 * exp(-pow((r - 6.3) / 0.7, 2.0));
           foam *= smoothstep(0.38, 0.74, noise(p * 4.0 + time * vec2(1.3, -0.8)) * 0.6 + noise(p * 11.0 - time * 2.0) * 0.4);
           c = mix(c, vec3(0.86, 0.9, 0.9) * (1.0 - night * 0.45), min(foam, 0.92));
-          c += vec3(0.72, 0.86, 1.0) * night * (0.12 + 0.3 * w) * (0.35 + 0.65 * exp(-pow((r - 6.3) / 2.2, 2.0)) + 0.9 * exp(-r * r / 9.0));
+          c += hue * night * (0.12 + 0.3 * w) * (0.35 + 0.65 * exp(-pow((r - 6.3) / 2.2, 2.0)) + 0.9 * exp(-r * r / 9.0));
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -222,7 +181,7 @@ export class Plaza {
           gl_Position = projectionMatrix * mvPosition;
           #include <fog_vertex>
         }`,
-      fragmentShader: `uniform float night, time; varying vec4 vDrop; varying float vHigh;
+      fragmentShader: `uniform float night, time; uniform vec3 hue; varying vec4 vDrop; varying float vHigh;
         #include <common>
         #include <fog_pars_fragment>
         ${NOISE}
@@ -237,7 +196,7 @@ export class Plaza {
           a = mix(a, edge * edge * smoothstep(0.25, 0.8, long_ * 0.6 + fine * 0.4) * 0.5 * sin(3.1416 * clamp(age * 0.9 + 0.1, 0.0, 1.0)), mist);
           if (a < 0.02) discard;
           vec3 c = mix(pow(fogColor, vec3(2.2)), vec3(1.0), 0.72) * (0.86 + 0.2 * fine);
-          vec3 lit = vec3(0.8, 0.9, 1.0) * (0.24 + 0.72 * exp(-vHigh * 0.24)) * (0.8 + 0.3 * fine); // lamps under the water
+          vec3 lit = mix(vec3(0.85, 0.9, 1.0), hue, 0.65) * (0.24 + 0.72 * exp(-vHigh * 0.24)) * (0.8 + 0.3 * fine); // lamps under the water
           gl_FragColor = vec4(mix(c, lit, night), a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -257,9 +216,11 @@ export class Plaza {
     if (!this.group.visible) return
     this.wet[1].visible = d < 60
     this.wet[2].visible = d < 420
-    this.red.emissiveIntensity = night * 0.3
+    this.red.emissiveIntensity = night * 0.62
     this.u.night.value = night
     const t = (this.u.time.value = seconds % 600)
+    // In the evening the lamps below the water change their colour slowly
+    if (night) { const p = (t / 14) % HUES.length, i = Math.floor(p); this.u.hue.value.set(HUES[i]).lerp(MIX.set(HUES[(i + 1) % HUES.length]), Math.max(0, (p % 1) * 4 - 3)) }
     // The fountain plays: the rings rise and fall slowly, one after the other.
     this.u.force.value = [1 + Math.sin(t * 0.31) * 0.08, 0.86 + Math.sin(t * 0.43 + 1) * 0.3, 0.9 + Math.sin(t * 0.37 + 2.4) * 0.22, 0.88 + Math.sin(t * 0.26) * 0.24, 1]
   }
