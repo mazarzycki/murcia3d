@@ -260,8 +260,8 @@ The order agreed on 28 December 2026. Each step is built in the test version fir
 | # | Step | Done when |
 |---|---|---|
 | 1 | Done: food in bars and restaurants across the city, more typical dishes | You can taste all 18 dishes without a spot on Plaza del Cardenal Belluga |
-| 2 | Built, in the test version: Molinos del Río, the side towards the city | It is drawn after photos and no longer guessed |
-| 3 | Built, in the test version: Teatro Romea, postcard in front of the theatre | The light stands on the square before the main front |
+| 2 | Done: Molinos del Río, the side towards the city | It is drawn after photos and no longer guessed |
+| 3 | Done: Teatro Romea, postcard in front of the theatre | The light stands on the square before the main front |
 | 4 | Speed on real phones | Frame rate on Avenida Alfonso X measured on the Galaxy S25 Ultra and on one older phone, trees lighter if needed |
 | 5 | Guided walks | You choose a walk, the game shows the way and the postcards tell the story |
 | 6 | New story chapter | Missions at the bullring, San Esteban, the Cárcel Vieja and Monteagudo |
