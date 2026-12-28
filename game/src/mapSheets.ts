@@ -15,7 +15,7 @@ export class MapSheets {
       const from = key === 'far' ? city.outer : city
       for (const s of from.surfaces) this.file(key, { r: s.r, c: COLOURS[s.k] })
       if (key === 'near' && city.hill) { for (const r of city.hill.low) this.file(key, { r: [r], c: '#c6b07f' }); for (const r of city.hill.high) this.file(key, { r: [r], c: '#b2986c' }) }
-      for (const b of from.buildings) this.file(key, { r: b.r, c: b.s === -2 ? '#b5483a' : '#b98f6c' })
+      for (const b of from.buildings) this.file(key, { r: b.r, c: b.s !== -2 ? '#b98f6c' : b.h < 2 ? '#cfb27f' : '#b5483a' })
     }
     this.extra = [...city.motorway.map(line => ({ line, c: '#e39a5a', w: 11 })), ...city.tram.map(line => ({ line, c: '#3f9b4f', w: 1.6 })), ...(city.hill?.paths ?? []).map(q => ({ line: q.p, c: '#f1e4c8', w: q.w }))]
     const [x0, z0, x1, z1] = city.outer.bounds

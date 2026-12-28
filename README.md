@@ -82,7 +82,11 @@ python mapbuilder/build_city.py build
 | Santa Clara la Real | `game/src/clara.ts`, its small garden in `game/src/clarasquare.ts` |
 | Plaza de Santa Eulalia | church and houses in `game/src/eulalia.ts`, visitor centre and monument in `game/src/eulaliasquare.ts` |
 | Visitor centre of Monteagudo | `game/src/visitcentre.ts`, the chapel in `game/src/cayetano.ts` |
-| Paving of these places | `mapbuilder/old_squares.py` |
+| San Juan de Dios | `game/src/sanjuan.ts` |
+| San Esteban | palace and church in `game/src/sanesteban.ts`, excavation in `game/src/dig.ts` |
+| Museo de Bellas Artes, its courtyard and the school beside it | `game/src/mubam.ts` |
+| Cárcel Vieja | `game/src/prison.ts` |
+| Paving of these places | `mapbuilder/old_squares.py`, `mapbuilder/four_places.py` |
 | Squares with their own furniture | `game/src/places.ts` |
 | Old city wall in its pit | `game/src/rampart.ts` |
 | Church of El Carmen and the museum beside it | `game/src/carmen.ts` |

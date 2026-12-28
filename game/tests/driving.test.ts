@@ -49,7 +49,7 @@ import { addRampart, Rampart } from '../src/rampart'
 import { MARKET_GATE, PILLARS, PLANO } from '../src/veronicas'
 import { FLORES } from '../src/flores'
 import { FLORES_FOUNTAIN, FLORES_LAMPS, floresTables, FlowerSquare, plantFlores } from '../src/flowersquare'
-import { furnished, onFlores } from '../src/places'
+import { furnished, jail, onFlores } from '../src/places'
 import { BRIDGE_LAMPS, Bridges, nuevo, widenBridge } from '../src/puentes'
 import { CATALINA_LAMPS, CatalinaSquare, catalinaTables, plantCatalina, VIRGIN } from '../src/catalinasquare'
 import { CATALINA } from '../src/catalina'
@@ -58,6 +58,11 @@ import { ClaraSquare, plantClara } from '../src/clarasquare'
 import { EULALIA } from '../src/eulalia'
 import { EULALIA_LAMPS, EulaliaSquare, plantEulalia } from '../src/eulaliasquare'
 import { plantCentre, VisitCentre } from '../src/visitcentre'
+import { guardJuan, JUAN_LAMPS, SANJUAN } from '../src/sanjuan'
+import { ESTEBAN, guardEsteban } from '../src/sanesteban'
+import { addDig, Dig, DIG_LAMPS } from '../src/dig'
+import { addMuseum, guardMuseum, MUBAM, MUSEUM_LAMPS, plantMuseum } from '../src/mubam'
+import { guardPrison, JAIL_LAMPS, plantPrison, PRISON } from '../src/prison'
 import { follow } from '../src/follow'
 import { advance, Daylight } from '../src/daylight'
 import { missing, translate } from '../src/i18n'
@@ -269,14 +274,14 @@ test('lights never show green to crossing streets at the same time', () => {
 test('every postcard, bar and garage can be reached on foot', () => {
   const { c, w, net } = life(), all = [...cards(c, net), ...spots(c, net)]
   for (const p of all) expect([p, w.isFree(p.x, p.z, 0.4)]).toEqual([p, true])
-  if (!c.sample) { expect(cards(c, net).length).toBe(24); expect(spots(c, net).length).toBeGreaterThanOrEqual(6) }
+  if (!c.sample) { expect(cards(c, net).length).toBe(28); expect(spots(c, net).length).toBeGreaterThanOrEqual(6) }
 })
 test('the tour lists every postcard once, and the signs on the map do not cover each other', () => {
   const { c, net } = life(), all = cards(c, net), ids = WALKS.flatMap(([, l]) => l)
   expect(new Set(ids).size).toBe(ids.length)
-  expect(ids.length).toBe(26) // two of them come with the stadiums
+  expect(ids.length).toBe(30) // two of them come with the stadiums
   for (const p of all) expect(ids).toContain(p.id)
-  for (const t of [...WALKS.map(([n]) => n), '7 found', '19 to discover', 'You have found 7 of 26 postcards.']) translate(t)
+  for (const t of [...WALKS.map(([n]) => n), '7 found', '23 to discover', 'You have found 7 of 30 postcards.']) translate(t)
   expect([...missing]).toEqual(expect.not.arrayContaining(WALKS.map(([n]) => n)))
   if (!c.sample) for (const a of all) for (const b of all) if (a !== b) expect([a.id, b.id, Math.hypot(a.x - b.x, a.z - b.z) > 25]).toEqual([a.id, b.id, true])
 })
@@ -307,7 +312,7 @@ test('Spanish texts keep every changing part and never fall back for known sente
   expect(translate('“To Teatro Romea, please!”')).toBe('«¡A Teatro Romea, por favor!»')
   expect(translate('Your small classic')).toBe('Tu pequeño clásico')
   expect(translate('Fare €12, tip €6. “Great ride!”')).toBe('Carrera €12, propina €6. «¡Qué buen viaje!»')
-  expect(translate('Postcard 3 of 26, +€15')).toBe('Postal 3 de 26, +€15')
+  expect(translate('Postcard 3 of 30, +€15')).toBe('Postal 3 de 30, +€15')
   for (const d of DISHES) translate(d.about)
   const { c, net } = life()
   for (const k of cards(c, net)) translate(k.fact)
@@ -973,7 +978,7 @@ test('the real fronts of Gran Vía stand on their own buildings and have no hole
     }
   }
   expect(walls).toBeGreaterThan(100000)
-  expect(walls).toBeLessThan(1050000) // all tiles with such houses together; what is close by is far less
+  expect(walls).toBeLessThan(1150000) // all tiles with such houses together; what is close by is far less
 })
 test('the land around Nueva Condomina has car parks instead of halls, and nothing grows on a street', () => {
   const { c: shared } = life(), town = structuredClone(shared) as City
@@ -1187,6 +1192,7 @@ test('the loading bar follows the download', async () => {
 
 test('the real houses around the Cathedral stand on their own buildings, and you can still walk everywhere', () => {
   const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  addMuseum(c) // the gate in its courtyard is not in the map
   expect(addOldTown(c)).toBe(!c.sample)
   if (c.sample) return // the small test city has no Cathedral square
   expect(HOUSES.filter((_, i) => !c.buildings.some(b => b.f === i)).map(h => h.name)).toEqual([])
@@ -1210,7 +1216,7 @@ test('the real houses around the Cathedral stand on their own buildings, and you
       walls += a.idx.length / 3
     }
   }
-  expect(walls).toBeLessThan(1050000) // all tiles with such houses together; what is close by is far less
+  expect(walls).toBeLessThan(1150000) // all tiles with such houses together; what is close by is far less
   // Awnings, cross, fountain and pots: nobody walks into them, and the player gets around them.
   const w = new Collision(c), before = new Collision(c), squares = new Squares(w), clear = (x: number, z: number) => w.isFree(x, z, 0.4)
   expect(squares.group.children.length).toBe(3)
@@ -1436,4 +1442,24 @@ test('the two old bridges, Santa Catalina, Santa Clara, Santa Eulalia and the ce
   // Monteagudo: from the street below the steel boxes into the courtyard
   free([[2587.6, -3966.4], [2594, -3966.6], [2600.5, -3966.6], [2603, -3968], [2604.6, -3974.4], [2603.5, -3982], [2597, -3988.6]]); expect(walk([2600, -3946.6], [2601, -3954])).toBeGreaterThan(3)
   for (const [x, z] of [...CATALINA_LAMPS, ...EULALIA_LAMPS]) expect([x, z, w.isFree(x, z, 0.2)]).toEqual([x, z, true]); expect(BRIDGE_LAMPS.length).toBe(6)
+}, 60000)
+test('San Juan de Dios, San Esteban, the museum and the old prison: solid where they should be, open where you walk', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  addMuseum(c); if (!addOldTown(c)) return
+  for (const list of [SANJUAN, ESTEBAN, MUBAM, PRISON]) list.forEach(o => { const n = HOUSES.indexOf(o); expect([o.name, c.buildings.filter(b => b.own === n && b.f !== undefined).length]).toEqual([o.name, 1]) })
+  const before = c.buildings.length; addDig(c); expect(before - c.buildings.length).toBeGreaterThan(0) // two old buildings are gone, the pit is new
+  plantMuseum(c); plantPrison(c)
+  const w = new Collision(c); for (const m of new Dig(w).group.children as Mesh[]) if (m.geometry) expect(m.geometry.getAttribute('position').array.every(Number.isFinite)).toBe(true)
+  for (const guard of [guardJuan, guardEsteban, guardMuseum, guardPrison]) guard(w)
+  const free = (line: number[][], r = 0.35) => { for (let i = 0; i + 1 < line.length; i++) for (let k = 0; k <= 40; k++) { const x = line[i][0] + ((line[i + 1][0] - line[i][0]) * k) / 40, z = line[i][1] + ((line[i + 1][1] - line[i][1]) * k) / 40; expect([x, z, w.isFree(x, z, r)]).toEqual([x, z, true]) } }
+  const walk = (a: number[], b: number[]) => { const p = { x: a[0], z: a[1] }, d = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let i = 0; i < d / 0.05 + 40; i++) { const l = Math.hypot(b[0] - p.x, b[1] - p.z) || 1; p.x += ((b[0] - p.x) / l) * 0.05; p.z += ((b[1] - p.z) / l) * 0.05; w.push(p, 0.35) } return Math.hypot(p.x - b[0], p.z - b[1]) }
+  // San Juan de Dios: along its front, not through the gate
+  free([[14, 54], [28.9, 49.4], [41, 43]]); expect(walk([28.9, 49.4], [33, 60])).toBeGreaterThan(3)
+  // San Esteban: along the fence, in through its gate, around the pit but not into it
+  free([[-450.8, -429], [-450.4, -434.6]]); free([[-436, -470.5], [-424, -469.4], [-410, -466]]); free([[-392.6, -484], [-392.9, -504]], 0.25); expect(walk([-424, -469.4], [-426, -490])).toBeGreaterThan(9); expect(walk([-443, -431], [-444, -436])).toBeGreaterThan(2)
+  // Museum: from the street through the courtyard and the gate to the square
+  free([[370.2, -359], [372.7, -354.6], [374, -351.1], [376.6, -350.3], [381.2, -353.6], [403.4, -361.6], [412.4, -357.8], [420.2, -348.6]]); expect(walk([412.4, -357.8], [426, -355])).toBeGreaterThan(2)
+  // Prison: over the square, through both gates behind the front building, not in at the front door
+  free([jail(40, -2), jail(40, 20), jail(42.5, 22), jail(42.1, 25.3), jail(27, 25.5), jail(9.9, 25.3), jail(-4.2, 24.6)]); free([jail(-10.6, 26), jail(-10.6, 34.2), jail(-21, 34.1)]); expect(walk(jail(18.6, -3), jail(18.6, 8))).toBeGreaterThan(4); expect(walk(jail(-20, 60), jail(-10, 60))).toBeGreaterThan(5)
+  for (const [x, z] of [...JUAN_LAMPS, ...DIG_LAMPS, ...MUSEUM_LAMPS, ...JAIL_LAMPS.map(([u, v]) => jail(u, v))]) expect([x, z, w.isFree(x, z, 0.15)]).toEqual([x, z, true])
 }, 60000)

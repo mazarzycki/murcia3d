@@ -10,7 +10,7 @@ export const L = {
   shopAwning: 8, shopGlass: 9, portal: 10, cafe: 11, garage: 12,
   asphalt: 13, paving: 14, grass: 15, roof: 16, stone: 17, side: 18, tiles: 19,
   brickwork: 20, pane2: 21, pane3: 22, // walls without windows, and windows without a wall, for fronts with real depth
-  setts: 23, planks: 24, scroll: 25, slabs: 26, // the squares of the old town, see STONES in chunk.ts
+  setts: 23, planks: 24, scroll: 25, slabs: 26, rubble: 27, // the squares of the old town, see STONES in chunk.ts
 }
 const SIZE = 512, DRAWN = 256 // painted on a 256 grid, at twice the resolution
 const FLAT = 128 // height of the wall in the relief map: lower is set back, higher stands out
@@ -187,6 +187,19 @@ function paint(): Record<number, (p: Painter) => void> {
       const r = seeded(64), kinds = ['#a9b0b6', '#b9bdc0', '#c9c7c2', '#d6d1c8', '#bab3aa', '#9ea6ae', '#c8bba9', '#c3c6c8']; p.wall('#8e8f90', 3, 38)
       for (let y = 0; y < 8; y++) { const o = r() * 60; let x = -o; while (x < 256) { const w = 34 + r() * 44, c = kinds[Math.floor(r() * kinds.length)], e = Math.min(w, 256 - x); p.r(x, y * 32 + 0.5, x + w > 250 ? 256 - x : e - 0.9, 31, c, true); for (let k = 0; k < 5; k++) p.r(x + r() * w * 0.8, y * 32 + 2 + r() * 26, 6 + r() * 18, 0.6 + r() * 1.2, 'rgba(90,96,104,.12)'); x += w } p.r(-o + 256, y * 32, 0.9, 32, '#8e8f90', true) }
     },
+    // Rough stones of all shapes in mortar, 2.1 metres wide: old walls and the paving made of them
+    [L.rubble]: p => {
+      const r = seeded(65), N = 9, cells: [number, number, number, number, number][] = [], q = p.a.createImageData(SIZE, SIZE), h = p.n.createImageData(SIZE, SIZE); p.wall('#fff', 4, 39)
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const v = 196 + r() * 52, warm = r(); cells.push([(i + 0.14 + r() * 0.72) / N, (j + 0.14 + r() * 0.72) / N, v + warm * 16, v + warm * 3, v - warm * 22 + 4]) }
+      for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+        const u = x / SIZE, v = y / SIZE, ci = Math.floor(u * N), cj = Math.floor(v * N); let a = 9, b = 9, at = 0
+        for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const k = ((cj + dj + N) % N) * N + ((ci + di + N) % N), c = cells[k]; let dx = Math.abs(u - c[0]), dy = Math.abs(v - c[1]); dx = Math.min(dx, 1 - dx); dy = Math.min(dy, 1 - dy); const d = Math.hypot(dx, dy * 1.25); if (d < a) { b = a; a = d; at = k } else if (d < b) b = d }
+        const e = (b - a) * N, m = Math.min(1, Math.max(0, (e - 0.06) / 0.09)), c = cells[at], s = (y * SIZE + x) * 4, tone = 0.9 + 0.1 * Math.min(1, e * 1.6)
+        for (let k = 0; k < 3; k++) q.data[s + k] = [196, 187, 172][k] * (1 - m) + c[2 + k] * tone * m
+        q.data[s + 3] = 255; h.data[s] = 0; h.data[s + 1] = 0; h.data[s + 2] = 104 + m * 40; h.data[s + 3] = 255
+      }
+      p.a.putImageData(q, 0, 0); p.n.putImageData(h, 0, 0)
+    },
     // Dark curls in a field of pebbles, along a border
     [L.scroll]: p => {
       const r = seeded(63), g = p.a, dark = '#4b4a4c'; p.wall('#f4f0e6', 9, 37)
@@ -335,7 +348,8 @@ export function cityMaterial() {
             }
           }
         }
-        vec4 look = textureGrad(layers, vec3(uv, sheet), ux, uy);
+        vec2 rough_ = onSurface(vec3(vPlan.x, vHigh, vPlan.y), normalize(vWorldUp)) * 0.47, rx_ = dFdx(rough_), ry_ = dFdy(rough_);
+        vec4 look = sheet > 26.5 ? textureGrad(layers, vec3(rough_, sheet), rx_, ry_) : textureGrad(layers, vec3(uv, sheet), ux, uy);
         if (sheet == 8.0 || sheet == 9.0 || sheet == 11.0) { // the name of the shop
           vec4 sign_ = plateOf(sheet);
           vec2 size_ = sign_.zw - sign_.xy, at_ = (fract(vSurface.xy) - sign_.xy) / size_;

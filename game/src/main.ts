@@ -38,6 +38,11 @@ import { floresTables, FlowerSquare, plantFlores } from './flowersquare'
 import { CatalinaSquare, catalinaTables, plantCatalina } from './catalinasquare'
 import { ClaraSquare, plantClara } from './clarasquare'
 import { EulaliaSquare, plantEulalia } from './eulaliasquare'
+import { addDig, Dig } from './dig'
+import { addMuseum, guardMuseum, plantMuseum } from './mubam'
+import { guardPrison, plantPrison } from './prison'
+import { guardJuan } from './sanjuan'
+import { guardEsteban } from './sanesteban'
 import { plantCentre, VisitCentre } from './visitcentre'
 import { Bridges, widenBridge } from './puentes'
 import { settle } from './quay'
@@ -107,8 +112,8 @@ async function start() {
   await bar.breathe()
   /** Height of the ground above the streets: only the rock of Monteagudo is not level. */
   const rise = (p: { x: number; z: number }) => rock?.at(p.x, p.z) ?? 0
-  const hasGround = addStadium(city), hasRing = addBullring(city) && addRingside(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), isOld = addOldTown(city), hasPit = isOld && addRampart(city)
-  if (isOld) { plantSquares(city); plantGarden(city); plantGlorieta(city); plantBanks(city); plantFlores(city); plantCatalina(city); plantClara(city); plantEulalia(city); plantCentre(city); widenBridge(city) }
+  const hasGround = addStadium(city), hasRing = addBullring(city) && addRingside(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), isOld = (addMuseum(city), addOldTown(city)), hasPit = isOld && addRampart(city)
+  if (isOld) { plantSquares(city); plantGarden(city); plantGlorieta(city); plantBanks(city); plantFlores(city); plantCatalina(city); plantClara(city); plantEulalia(city); plantCentre(city); addDig(city); plantMuseum(city); plantPrison(city); widenBridge(city) }
   const world = new Collision(city)
   if (hasPlaza) wallOff(city, world)
   if (rock) { rock.join(city, world); rock.plant(city) }
@@ -140,13 +145,14 @@ async function start() {
   const scenery = new Scenery(city, bays, reflections), motorway = new Motorway(city, seeded(5)), tram = new Tram(city, world)
   scene.add(motorway.group, tram.group)
   scene.add(sun, sun.target, scenery.group, furniture(city, roads, world, isChristmas(new Date())))
-  const solids = new Solids(city, world), squares = isOld ? new Squares(world) : null, gardens = isOld ? new Gardens(world) : null, florida = isOld ? new Florida(world, city) : null, glorieta = isOld ? new Glorieta(world) : null, flores = isOld ? new FlowerSquare(world) : null, puentes = isOld ? new Bridges(world) : null, catalina = isOld ? new CatalinaSquare(world) : null, clara = isOld ? new ClaraSquare(world) : null, eulalia = isOld ? new EulaliaSquare(world) : null, centre = isOld ? new VisitCentre(world) : null, segura = isOld ? new River(world) : null, toros = hasRing ? new Bullring(world) : null, around = hasRing ? new Ringside(world) : null, rampart = hasPit ? new Rampart(world) : null
+  const solids = new Solids(city, world), squares = isOld ? new Squares(world) : null, gardens = isOld ? new Gardens(world) : null, florida = isOld ? new Florida(world, city) : null, glorieta = isOld ? new Glorieta(world) : null, flores = isOld ? new FlowerSquare(world) : null, puentes = isOld ? new Bridges(world) : null, catalina = isOld ? new CatalinaSquare(world) : null, clara = isOld ? new ClaraSquare(world) : null, eulalia = isOld ? new EulaliaSquare(world) : null, centre = isOld ? new VisitCentre(world) : null, dig = isOld ? new Dig(world) : null, segura = isOld ? new River(world) : null, toros = hasRing ? new Bullring(world) : null, around = hasRing ? new Ringside(world) : null, rampart = hasPit ? new Rampart(world) : null
   const carvings = hasPit ? new Carvings() : null
   if (rampart && carvings) scene.add(rampart.group, carvings.group)
   if (toros && around) scene.add(toros.group, around.group)
   if (squares && gardens && florida && glorieta && segura) scene.add(squares.group, gardens.group, florida.group, glorieta.group, segura.group)
   if (flores) scene.add(flores.group)
   if (puentes && catalina && clara && eulalia && centre) scene.add(puentes.group, catalina.group, clara.group, eulalia.group, centre.group)
+  if (dig) { scene.add(dig.group); guardJuan(world); guardEsteban(world); guardMuseum(world); guardPrison(world) }
   for (const m of scenery.standOut) cut(world, m.geometry.getAttribute('position').array, m.geometry.index?.array ?? null)
   const lights = new Lights(scene, city, world, roads)
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700)
@@ -1789,7 +1795,7 @@ async function start() {
     florida?.draw(eye, now / 1000)
     glorieta?.draw(eye, now / 1000)
     flores?.draw(eye, driving ?? player, now / 1000)
-    puentes?.draw(eye); catalina?.draw(eye, driving ?? player); clara?.draw(eye); eulalia?.draw(eye); centre?.draw(eye)
+    puentes?.draw(eye); catalina?.draw(eye, driving ?? player); clara?.draw(eye); eulalia?.draw(eye); centre?.draw(eye); dig?.draw(eye)
     segura?.draw(eye, now / 1000)
     toros?.draw(eye); around?.draw(eye); rampart?.draw(eye); carvings?.draw(eye)
     if (!interiors.inside && !seat) { clutter.draw(eye, driving ?? player); dogs.draw(eye); riders.draw(eye) }

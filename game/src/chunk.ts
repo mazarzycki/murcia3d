@@ -5,6 +5,7 @@ import { isCathedral } from './cathedral'
 import { drawHall, hallOf } from './condomina'
 import { drawFronts, heightOf, lookOf, SPLIT } from './granvia'
 import { drawHouse } from './oldtown'
+import { DEEP } from './places'
 import { hipRoof } from './roofs'
 import { frontOf } from './shopList'
 import { L } from './textures'
@@ -29,6 +30,7 @@ const STONES: Record<string, [colour: string, layer: number, along?: number, acr
   pavers: ['#aaa59d', L.paving, 3, 3], slabs: ['#b3b3b1', L.slabs, 4.8, 4.8], marble: ['#e2dfd7', L.paving, 3, 3], soil: ['#6b5540', L.asphalt],
   walk: ['#a7acad', L.paving, 4.2, 3], sand: ['#d3bd93', L.asphalt, 5, 5], bed: ['#76675a', L.asphalt, 2.2, 2.2], rubber: ['#d3aa98', L.plain], edging: ['#cbbfa8', L.plain],
   light: ['#a19e97', L.paving, 4.4, 3], field: ['#87776d', L.paving, 2.6, 2.6], rose: ['#a88a80', L.paving, 5, 5], clay: ['#a17a6b', L.paving, 1.7, 1.7],
+  rubble: ['#b7b7b3', L.rubble], ochre: ['#c4a277', L.asphalt, 5, 5], dug: ['#c9b391', L.asphalt, 7, 7],
 }
 
 export interface Arrays { pos: Float32Array; nor: Int8Array; col: Float32Array; sur: Float32Array; idx: Uint32Array }
@@ -342,7 +344,7 @@ export function buildChunk(o: ChunkData): Chunk {
     if (s.k === 'water') water.flat(s.r, WATER_Y, tint.set('#fff'), 0)
     else if (s.m && STONES[s.m]) {
       const [c, layer, along = 4, across = 4] = STONES[s.m], [x0, z0, a] = s.t ?? [0, 0, 0], cos = Math.cos(a), sin = Math.sin(a)
-      t.flat(s.r, s.m === 'under' ? -0.04 : 0, tint.set(c), layer, false, (x, z) => [((x - x0) * cos + (z - z0) * sin) / along, ((z - z0) * cos - (x - x0) * sin) / across])
+      t.flat(s.r, s.m === 'under' ? -0.04 : s.m === 'dug' ? DEEP : 0, tint.set(c), layer, false, (x, z) => [((x - x0) * cos + (z - z0) * sin) / along, ((z - z0) * cos - (x - x0) * sin) / across])
     }
     else t.flat(s.r, 0, tint.set(GROUND[s.k]), GROUND_LAYER[s.k] + (s.k === 'field' ? 0.2 : 0))
   }
