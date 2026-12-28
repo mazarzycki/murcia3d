@@ -575,5 +575,5 @@ function wishes(b: Building) {
   drawHouse(b, sink(), sink(), sink(), sink(), shopping)
   return shopping.asked
 }
-/** The shops of these houses, so that others with the same name keep away. */
-export const houseShops = (city: City): [number, number, number][] => city.buildings.flatMap(b => (b.f === undefined ? [] : wishes(b).map(([x, z], i) => [x, z, b.ids![i]] as [number, number, number])))
+/** The shops of these houses: door, number of the shop, and the way out into the street. Others with the same name keep away from them. */
+export const houseShops = (city: City): [x: number, z: number, id: number, nx: number, nz: number][] => city.buildings.flatMap(b => (b.f === undefined ? [] : wishes(b).map(([x, z, , nx, nz], i) => [x, z, b.ids![i], nx, nz] as [number, number, number, number, number])))

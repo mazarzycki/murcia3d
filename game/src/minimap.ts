@@ -2,6 +2,7 @@ import type { City } from './city'
 import { arrow, badge, drawRoute, pin, type Sight } from './bigmap'
 import { MapSheets } from './mapSheets'
 import type { Vec } from './collision'
+import type { Food } from './food'
 import type { Route } from './navigation'
 import type { Vehicle } from './vehicle'
 
@@ -9,7 +10,7 @@ import type { Vehicle } from './vehicle'
 export class Minimap {
   readonly sheets: MapSheets
   private g: CanvasRenderingContext2D
-  constructor(private view: HTMLCanvasElement, city: City, private sights: Sight[]) {
+  constructor(private view: HTMLCanvasElement, city: City, private sights: Sight[], private food: Food) {
     this.sheets = new MapSheets(city)
     this.g = view.getContext('2d')!
   }
@@ -32,6 +33,7 @@ export class Minimap {
       const dx = (c.x - x) * k, dz = (c.z - z) * k
       if ((dx || dz) && dx * dx + dz * dz < (s * s) / 4) { g.fillStyle = c.kind === 5 ? '#1d4fff' : c.kind === 4 ? '#e0a526' : '#5f7f9c'; g.beginPath(); g.arc(dx, dz, c.kind === 5 ? 5 : 3, 0, 7); g.fill() }
     }
+    for (const e of this.food.around({ x, z }, s / 2 / k)) { g.fillStyle = '#fff'; g.beginPath(); g.arc((e.x - x) * k, (e.z - z) * k, 4.2, 0, 7); g.fill(); g.fillStyle = '#f08a1d'; g.beginPath(); g.arc((e.x - x) * k, (e.z - z) * k, 3, 0, 7); g.fill() } // places to eat
     for (const p of this.sights) { // upright, however the map turns
       const dx = (p.x - x) * k, dz = (p.z - z) * k
       if (dx * dx + dz * dz > (s * s) / 2) continue
