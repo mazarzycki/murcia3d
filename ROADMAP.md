@@ -23,7 +23,7 @@ Sizes are the working time of Claude, without waiting for answers. They come fro
 
 | # | Step | Size | Needs from Marek |
 |---|---|---|---|
-| 1 | [Speed on real phones](#1-speed-on-real-phones) | M | Frame rate on the avenue, one older phone |
+| 1 | [Speed on real phones](#1-speed-on-real-phones) | L | Test on the iPhone 15 and the Linux PC |
 | 2 | [A finder for glitches](#2-a-finder-for-glitches) | M | Nothing |
 | 3 | [Map to the west: Museo Salzillo and Malecón](#3-map-to-the-west) | L | Nothing |
 | 4 | [Seven more places on today's map](#4-seven-more-places-on-todays-map) | L | Nothing |
@@ -56,13 +56,22 @@ If time gets short, move step 5 forward and do step 4 afterwards.
 
 **Why now:** every tweet brings people with phones we have never tried. We only know the Galaxy S25 Ultra (69 to 109 pictures per second).
 
+**First: the game crashes on an iPhone 15** (Chrome, 28 December 2026): it loads the city and the browser closes the page. The likely reason is memory. In Chromium the page takes about 1.2 GB in the menu and 1.3 GB in the street, 600 MB of it JavaScript, and Low saves only about 70 MB (`python3 tools/memory.py`). The real limit of the iPhone was not measured.
+
+- [ ] Find what fills the memory: the parsed map, collisions, ways for people and cars, finished pieces of the city
+- [ ] Keep only the part of the map around the player, or pack it into typed arrays. Goal: less than half of today
+- [ ] Start on Low when the browser does not tell the memory of the device (`main.ts` assumes 8 GB then, which is wrong for iPhones)
+- [ ] Until it works: a friendly message on iPhones instead of a crash
+
+**Slow computers:** a Linux PC with Intel UHD Graphics (Jasper Lake) gets 19 pictures per second on Low in full screen and 25 in a small window. So pixels are not the main cost there. Goal: 30 in full screen.
+
 - [ ] Measure Avenida Alfonso X, Gran Vía, Plaza de Santo Domingo and Nueva Condomina on the S25 Ultra
-- [ ] The same on one older or cheaper Android phone and on one iPhone. The game was never tested on an iPhone
+- [ ] The same on one older or cheaper Android phone
 - [ ] Count, without names or cookies, how often the game had to go down to Low, and how often the 3D view was lost. Add this to the privacy text on the About page
 - [ ] Draw the big plane trees and the ficus with fewer triangles when they are far away
 - [ ] Make the first download smaller. Today it is about 10.2 MB packed: 2.7 MB map, 1.8 MB sounds, 1.4 MB people. Idea: load the north and Monteagudo only when you go there
 
-**Done when:** an ordinary phone from the last four years holds 30 pictures per second on the avenue, and the game starts with less than 7 MB.
+**Done when:** the game runs for ten minutes on an iPhone 15 without a crash, an ordinary phone from the last four years holds 30 pictures per second on the avenue, and the game starts with less than 7 MB.
 
 ## 2. A finder for glitches
 
