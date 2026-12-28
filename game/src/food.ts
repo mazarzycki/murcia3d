@@ -21,7 +21,7 @@ export const DISHES: Dish[] = [
   { id: 'cierva', name: 'Pastel de Cierva', price: 4, about: 'A pie from the Mar Menor, sweet outside and salty inside, with chicken. People say it is named after a guest: Juan de la Cierva.' },
   { id: 'queso', name: 'Queso de Murcia al vino', price: 5, about: 'Goat’s cheese bathed in red wine. Its name is protected.' },
   { id: 'paparajote', name: 'Paparajote', price: 2.5, about: 'A lemon leaf fried in batter with sugar and cinnamon. Do not eat the leaf!' },
-  { id: 'torta', name: 'Torta de Pascua', price: 2, about: 'A Christmas cake with olive oil, almonds, aniseed and orange.' },
+  { id: 'torta', name: 'Torta de Pascua', price: 2, about: 'A Christmas cake with olive oil, almonds, aniseed and orange. In Murcia, “Pascua” also means Christmas.' },
   { id: 'cordial', name: 'Cordial', price: 1.5, about: 'An almond cake for Christmas, filled with sweet pumpkin threads called cabello de ángel.' },
   { id: 'tocino', name: 'Tocino de cielo', price: 3, about: 'A soft pudding of egg yolks and syrup. In Murcia the syrup gets lemon and cinnamon.' },
   { id: 'asiatico', name: 'Café asiático', price: 3, about: 'The coffee of Cartagena, with condensed milk, brandy, a sweet liqueur and cinnamon. Leave the car, it is strong!' },

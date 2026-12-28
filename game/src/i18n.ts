@@ -137,7 +137,7 @@ const ES: Record<string, string> = {
   'A stew of chickpeas, pumpkin, green beans, pear and mint.': 'Guiso de garbanzos, calabaza, judías verdes, pera y hierbabuena.',
   'A pie from the Mar Menor, sweet outside and salty inside, with chicken. People say it is named after a guest: Juan de la Cierva.': 'Un pastel del Mar Menor, dulce por fuera y salado por dentro, con pollo. Dicen que lleva el nombre de un comensal: Juan de la Cierva.',
   'Goat’s cheese bathed in red wine. Its name is protected.': 'Queso de cabra bañado en vino tinto. Tiene denominación de origen.',
-  'A Christmas cake with olive oil, almonds, aniseed and orange.': 'Una torta de Navidad con aceite de oliva, almendra, anís y naranja.',
+  'A Christmas cake with olive oil, almonds, aniseed and orange. In Murcia, “Pascua” also means Christmas.': 'Una torta de Navidad con aceite de oliva, almendra, anís y naranja. En Murcia, «Pascua» también es la Navidad.',
   'An almond cake for Christmas, filled with sweet pumpkin threads called cabello de ángel.': 'Un dulce navideño de almendra, relleno de cabello de ángel.',
   'A soft pudding of egg yolks and syrup. In Murcia the syrup gets lemon and cinnamon.': 'Un dulce suave de yemas y almíbar. En Murcia el almíbar lleva limón y canela.',
   'The coffee of Cartagena, with condensed milk, brandy, a sweet liqueur and cinnamon. Leave the car, it is strong!': 'El café de Cartagena, con leche condensada, brandy, un licor dulce y canela. ¡Deja el coche, que es fuerte!',
