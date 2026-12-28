@@ -34,8 +34,8 @@ export interface Win {
 }
 export interface Lit { ax: number; az: number; bx: number; bz: number; id: number; u: number; front: number }
 
-/** Shops of one house: windows drawn, what was asked for (x, z, shop), and the shops it got so that no name is close to the same name. */
-export interface Shops { lit: Lit[]; asked: [number, number, number][]; got?: number[] }
+/** Shops of one house: windows drawn, what was asked for (x, z, shop, and the way out of the door), and the shops it got so that no name is close to the same name. */
+export interface Shops { lit: Lit[]; asked: [x: number, z: number, wish: number, nx: number, nz: number][]; got?: number[] }
 
 export class Front extends Draw {
   constructor(p: P2[], body: Batch, mid: Batch, fine: Batch, rails: Batch, dice: () => number, readonly shopping: Shops, readonly H = 0) { super(new Row(p, p.map(() => false)), body, mid, fine, rails, dice); this.cell = Math.floor(dice() * 400) }
@@ -190,7 +190,7 @@ export class Front extends Draw {
   /** Ground floor with a shop window, 8 awning, 9 glass, 11 café. */
   shop(a: number, b: number, y1: number, wish: number, front = 9, d = 0, c = '#cfc8ba') {
     const { asked, got, lit } = this.shopping, id = got?.[asked.length] ?? wish, middle = this.row.point((a + b) / 2, d, this.row.wall((a + b) / 2))
-    asked.push([middle[0], middle[1], wish])
+    const way = this.row.normal((a + b) / 2, this.row.wall((a + b) / 2)); asked.push([middle[0], middle[1], wish, way[0], way[1]])
     const k = colour(c), u = ((this.cell++ * 5) % 16) + 0.001
     for (const [f, e, i] of this.row.pieces(a, b)) {
       const p = this.row.point(f, d, i), q = this.row.point(e, d, i), n = this.row.normal(f, i), t = this.body, at = t.count, v0 = u + ((f - a) / (b - a)) * 0.998, v1 = u + ((e - a) / (b - a)) * 0.998, l = front + (id + 0.5) / 1000

@@ -44,16 +44,8 @@ export const WALKS: [title: string, ids: string[]][] = [
   ['Art and memory', ['Museo de Bellas Artes', 'Museo Ramón Gaya', 'Cárcel Vieja']],
   ['Sport and the newer city', ['Plaza de Toros', 'La Condomina', 'Plaza Circular', 'Nueva Condomina']],
 ]
-export interface Dish { id: string; name: string; price: number; about: string }
-export const DISHES: Dish[] = [
-  { id: 'marinera', name: 'Marinera', price: 3, about: 'Russian salad on a crunchy bread ring, with an anchovy on top. With a boquerón instead it is a marinero.' },
-  { id: 'pastel', name: 'Pastel de carne', price: 3.5, about: 'Puff pastry filled with meat, egg and spices.' },
-  { id: 'zarangollo', name: 'Zarangollo', price: 5, about: 'Scrambled egg with courgette and onion.' },
-  { id: 'michirones', name: 'Michirones', price: 4.5, about: 'Dried broad beans stewed with chorizo and ham.' },
-  { id: 'paparajote', name: 'Paparajote', price: 2.5, about: 'A lemon leaf fried in batter with sugar and cinnamon. Do not eat the leaf!' },
-]
 export interface Card extends Vec { id: string; fact: string; /** Its name in the map data. */ place: string }
-export interface Spot extends Vec { name: string; kind: 'garage' | 'food' | 'delivery' | 'race'; id?: string }
+export interface Spot extends Vec { name: string; kind: 'garage' | 'delivery' | 'race'; id?: string }
 
 /** The terrace below the castle, at the end of the steps. */
 export const VIEW = { x: 2597, z: -4057 }
@@ -74,13 +66,9 @@ export function cards(city: City, net: Navigation): Card[] {
   return result
 }
 
-/** Bars at real food squares, garages at invented spots by the road. */
+/** Kitchens with orders for the delivery job, garages at invented spots by the road. */
 export function spots(city: City, net: Navigation): Spot[] {
   const list: Spot[] = []
-  for (const [find, name] of [['Plaza de las Flores', 'Tapas, Plaza de las Flores'], ['Mercado de Verónicas', 'Bar at Verónicas'], ['Catedral de Murcia', 'Terrace by the Cathedral'], ['Plaza de Abastos El Carmen', 'Bar at El Carmen market'], ['Plaza Mayor', 'Tapas, Plaza Mayor']]) {
-    const p = city.places.find(o => o.n === find)
-    if (p) { const s = find.startsWith('Catedral') ? { x: city.spawn[0] - 12, z: city.spawn[1] + 3 } : net.spot(p, false); list.push({ name, kind: 'food', x: s.x, z: s.z }) }
-  }
   // Orders are loaded at the kerb closest to the real kitchens.
   for (const find of ['Mercado de Verónicas', 'Plaza de las Flores', 'Plaza de Abastos El Carmen', 'Plaza Mayor']) {
     const p = city.places.find(o => o.n === find)
@@ -95,6 +83,6 @@ export function spots(city: City, net: Navigation): Spot[] {
   }
   return list
 }
-export const asPlaces = (s: Spot[]): Place[] => s.map(p => ({ n: p.name, x: Math.round(p.x), z: Math.round(p.z), k: p.kind === 'food' ? 2 : 1, shop: true }))
+export const asPlaces = (s: Spot[]): Place[] => s.map(p => ({ n: p.name, x: Math.round(p.x), z: Math.round(p.z), k: 1, shop: true }))
 /** The city hangs its Christmas lights from December until Epiphany. */
 export const isChristmas = (d: Date) => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6)

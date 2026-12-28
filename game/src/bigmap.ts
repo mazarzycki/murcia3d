@@ -1,6 +1,7 @@
 import type { City, Place } from './city'
 import { tr } from './i18n'
 import type { Vec } from './collision'
+import type { Food } from './food'
 import type { Minimap } from './minimap'
 import type { Route } from './navigation'
 import type { Vehicle } from './vehicle'
@@ -23,7 +24,7 @@ export class BigMap {
   state: MapState = { me: { x: 0, z: 0, heading: 0 }, cars: [], goal: null, route: null }
   onPick = (_: Goal) => {}
 
-  constructor(private root: HTMLElement, private canvas: HTMLCanvasElement, private city: City, private base: Minimap, private sights: Sight[]) {
+  constructor(private root: HTMLElement, private canvas: HTMLCanvasElement, private city: City, private base: Minimap, private sights: Sight[], private food: Food) {
     this.g = canvas.getContext('2d')!
     // One label per street, on its longest straight piece.
     const best = new Map<string, { n: string; x: number; z: number; a: number; len: number }>()
@@ -126,6 +127,10 @@ export class BigMap {
     g.fillStyle = '#2f5d8a'
     for (const c of cars) if (c.y === 0) { const [x, y] = at(c.x, c.z); g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill() }
 
+    // Places to eat: orange dots, and their names when you look closely
+    const eat = s < 1.6 ? [] : [...this.food.near({ x: this.x, z: this.z }, Math.hypot(w, h) / 2 / s)]
+    for (const e of eat) { const [x, y] = at(e.x, e.z); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.fillStyle = '#f08a1d'; g.beginPath(); g.arc(x, y, 3.6, 0, 7); g.fill() }
+
     // Labels: the important ones first, each only if there is room.
     const used: [number, number, number, number][] = [[0, 0, w, 72]]
     const fits = (x: number, y: number, hw: number, hh: number) => {
@@ -174,6 +179,11 @@ export class BigMap {
       g.rotate(t.a)
       label(g, t.n, 0, 0, '#4b4038')
       g.restore()
+    }
+    if (s >= 3) for (const e of eat) {
+      const [x, y] = at(e.x, e.z); g.font = '600 12px "Rubik Variable",system-ui,sans-serif'
+      if (!fits(x, y + 14, g.measureText(e.name).width / 2 + 3, 8)) continue
+      this.shown.push({ n: e.name, x: e.x, z: e.z, k: 5 }); label(g, e.name, x, y + 14, '#a4520a')
     }
     for (const { p, at: [x, y] } of signs) badge(g, x, y, R, p.got)
     if (goal) {

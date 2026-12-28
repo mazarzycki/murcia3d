@@ -73,7 +73,8 @@ import { guardPrison, JAIL_LAMPS, plantPrison, PRISON } from '../src/prison'
 import { follow } from '../src/follow'
 import { advance, Daylight } from '../src/daylight'
 import { missing, translate } from '../src/i18n'
-import { cards, DISHES, spots, VIEW, WALKS } from '../src/murcia'
+import { DISHES, eateries, Food, menuOf, serves, whereFor } from '../src/food'
+import { cards, spots, VIEW, WALKS } from '../src/murcia'
 import { streetAt } from '../src/minimap'
 import { Police } from '../src/police'
 import { Signals } from '../src/signals'
@@ -281,7 +282,7 @@ test('lights never show green to crossing streets at the same time', () => {
 test('every postcard, bar and garage can be reached on foot', () => {
   const { c, w, net } = life(), all = [...cards(c, net), ...spots(c, net)]
   for (const p of all) expect([p, w.isFree(p.x, p.z, 0.4)]).toEqual([p, true])
-  if (!c.sample) { expect(cards(c, net).length).toBe(28); expect(spots(c, net).length).toBeGreaterThanOrEqual(6) }
+  if (!c.sample) { expect(cards(c, net).length).toBe(28); expect(spots(c, net).length).toBeGreaterThanOrEqual(5) }
 })
 test('the tour lists every postcard once, and the signs on the map do not cover each other', () => {
   const { c, net } = life(), all = cards(c, net), ids = WALKS.flatMap(([, l]) => l)
@@ -320,7 +321,7 @@ test('Spanish texts keep every changing part and never fall back for known sente
   expect(translate('Your small classic')).toBe('Tu pequeño clásico')
   expect(translate('Fare €12, tip €6. “Great ride!”')).toBe('Carrera €12, propina €6. «¡Qué buen viaje!»')
   expect(translate('Postcard 3 of 30, +€15')).toBe('Postal 3 de 30, +€15')
-  for (const d of DISHES) translate(d.about)
+  for (const d of DISHES) { translate(d.about); translate(whereFor(d.id)) }
   const { c, net } = life()
   for (const k of cards(c, net)) translate(k.fact)
   for (const s of STATS) translate(s.name)
@@ -1530,4 +1531,21 @@ test('Avenida Alfonso X belongs to people on foot, and trees, boxes, benches and
   }
   expect(cars).toEqual([]); expect(bad).toEqual([]); expect(checked).toBeGreaterThan(2500)
   for (const [x, z] of [along(-700, 0), along(-560, -11), along(-480, 5)]) expect(furnished(x, z) || onAvenue(x, z)).toBe(true)
+}, 60000)
+
+test('you can eat all over the city, every dish is easy to find, and every place keeps its menu', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City, real = addOldTown(c), doors = real ? houseShops(c) : []
+  assignShops([...c.buildings, ...c.outer.buildings], c.places.filter(p => LIVELY.includes(p.n)), doors)
+  const w = new Collision(c), all = eateries(c, w, doors), food = new Food(all)
+  expect(all.length).toBeGreaterThan(real ? 500 : 8); expect(new Set(DISHES.map(d => d.id)).size).toBe(DISHES.length)
+  for (const e of all) {
+    expect(w.isFree(e.x, e.z, 0.3)).toBe(true); expect(serves(kindOf(e.id))).toBe(true)
+    const menu = menuOf(e); expect(menu.length).toBeGreaterThan(0); expect(menuOf(e)).toEqual(menu)
+    expect(food.at(e)).not.toBe(null) // standing at the door is enough
+  }
+  if (!real) return
+  for (const d of DISHES) expect([d.id, all.filter(e => menuOf(e).some(q => q.id === d.id)).length > 25]).toEqual([d.id, true])
+  // From every bigger square in the centre there is something to eat within a short walk
+  for (const [x, z] of [[-76, -8], [-57, -361], [-425, -87], [-191, -915], [-73, -239], [-150, -640], [-121, 378], [404, -361]]) expect([x, z, [...food.near({ x, z }, 160)].length > 2]).toEqual([x, z, true])
+  expect(food.fresh({ x: -73, z: -239 }, DISHES.map(d => d.id))).toEqual([]) // no lights when you have tasted everything
 }, 60000)

@@ -103,7 +103,8 @@ python mapbuilder/build_city.py build
 | Speed, grip and price of cars, scooters and motorcycles | `STATS` in `game/src/vehicle.ts` |
 | Number of guests, dogs and cyclists | `QUALITY` in `game/src/main.ts` |
 | Mountains | `game/src/horizon.ts`, made by `mapbuilder/build_horizon.py` |
-| Facts, dishes, garages | `game/src/murcia.ts` |
+| Facts, garages | `game/src/murcia.ts` |
+| Dishes, prices, menus of bars and shops | `game/src/food.ts` |
 | Traffic light timing | top of `game/src/signals.ts` |
 | Sounds and their volume | `game/src/sound.ts` |
 | The recordings themselves | `sounds/make.py`, listed in `sounds/SOURCES.md` |

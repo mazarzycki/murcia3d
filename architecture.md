@@ -30,7 +30,7 @@
 | Main page with city flight, settings, help and About | Built |
 | Day and night, lit windows, street lamps, headlights | Built |
 | English and Spanish | Built |
-| Murcia album: 26 postcards with facts, 5 dishes; signs on both maps, listed as walks on the About page | Built |
+| Murcia album: 30 postcards with facts, 18 dishes that you eat in bars, cafés, restaurants and bakeries all over the city; signs on both maps, listed as walks on the About page | Built |
 | Puente Viejo, Puente Nuevo, bus stops, taxi ranks, Christmas lights | Built, simplified |
 | Graphics setting: high or low | Built, in the menu |
 | Sound: engine, traffic, steps, crashes, horn, river, birds, Cathedral bells | Built from 63 public domain recordings (CC0) |
@@ -195,7 +195,8 @@ murcia-open-world/
     │   ├── races.ts              Race routes on the street network, gates, medal times
     │   ├── police.ts             Wanted level, chases and arrests
     │   ├── wallet.ts             Money, own cars and album, saved
-    │   ├── murcia.ts             Postcards, dishes, bars and garages
+    │   ├── food.ts               Typical dishes, menus of bars, cafés, restaurants and bakeries, and where they are
+    │   ├── murcia.ts             Postcards, delivery kitchens and garages
     │   ├── street.ts             Bus stops, benches, festive lights, light columns
     │   ├── people.ts             Simple figures: you, footballers and swimmers
     │   ├── folk.ts               Real people: joints, movements, drawing
@@ -250,6 +251,23 @@ Saves belong to one browser. The game starts at the normal spawn point if a new 
 | 6 | Living city | **Done:** traffic, pedestrians and sound |
 | 7 | Game | **Done:** taxi job, delivery, races, story, police, money and album |
 | 8 | Offline install | Starts in flight mode on Android |
+
+### What comes next
+
+The order agreed on 28 December 2026. Each step is built in the test version first, and moves to the normal game after a yes.
+
+| # | Step | Done when |
+|---|---|---|
+| 1 | Food in bars and restaurants across the city, more typical dishes | You can taste all 18 dishes without a spot on Plaza del Cardenal Belluga |
+| 2 | Molinos del Río: the side towards the city | It is drawn after photos and no longer guessed |
+| 3 | Teatro Romea: postcard in front of the theatre | The light stands on the square before the main front |
+| 4 | Speed on real phones | Frame rate on Avenida Alfonso X measured on the Galaxy S25 Ultra and on one older phone, trees lighter if needed |
+| 5 | Guided walks | You choose a walk, the game shows the way and the postcards tell the story |
+| 6 | New story chapter | Missions at the bullring, San Esteban, the Cárcel Vieja and Monteagudo |
+| 7 | Offline install | Milestone 8 |
+| 8 | Inside of the Cathedral, as it really is | Waits for photos |
+
+Later, without an order: more real streets between the finished places (Calle Platería, around Puente Nuevo), Museo Salzillo (about 400 m outside the map), rain, rowing boats on the Segura, an online ranking for the races (needs a small server).
 
 ## 8. Risks
 
