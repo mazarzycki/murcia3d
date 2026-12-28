@@ -97,6 +97,7 @@ murcia-open-world/
     │   ├── city.ts               Format of city.json, loading
     │   ├── cityMesh.ts           Buildings, streets, river and trees in 3D
     │   ├── collision.ts          Walls, river edge, camera line of sight
+    │   ├── nooks.ts              Deep entrances you can step into
     │   ├── vehicle.ts            Driving and crashes
     │   ├── input.ts              Touch, mouse and keyboard
     │   ├── minimap.ts            Minimap and street names
@@ -258,9 +259,9 @@ The order agreed on 28 December 2026. Each step is built in the test version fir
 
 | # | Step | Done when |
 |---|---|---|
-| 1 | Food in bars and restaurants across the city, more typical dishes | You can taste all 18 dishes without a spot on Plaza del Cardenal Belluga |
-| 2 | Molinos del Río: the side towards the city | It is drawn after photos and no longer guessed |
-| 3 | Teatro Romea: postcard in front of the theatre | The light stands on the square before the main front |
+| 1 | Done: food in bars and restaurants across the city, more typical dishes | You can taste all 18 dishes without a spot on Plaza del Cardenal Belluga |
+| 2 | Built, in the test version: Molinos del Río, the side towards the city | It is drawn after photos and no longer guessed |
+| 3 | Built, in the test version: Teatro Romea, postcard in front of the theatre | The light stands on the square before the main front |
 | 4 | Speed on real phones | Frame rate on Avenida Alfonso X measured on the Galaxy S25 Ultra and on one older phone, trees lighter if needed |
 | 5 | Guided walks | You choose a walk, the game shows the way and the postcards tell the story |
 | 6 | New story chapter | Missions at the bullring, San Esteban, the Cárcel Vieja and Monteagudo |
@@ -305,6 +306,7 @@ This is not legal advice.
 - `pace.ts`: looks at the time of one picture every few seconds. From Ultra to High, then fewer pixels, then Low. It never leaves High if the player chose it, and it knows phones that save battery with 30 pictures a second.
 - `coach.ts`: six steps (walk, look, get in, drive, map, Lola). Each waits until you did it. `hail` in `main.ts` brings a parked taxi to the nearest kerb. Settings > First steps shows it again.
 - `cab.ts`: the Taxi button on the map. `stop` finds where you get out: the pavement of the nearest street for cars, or a footpath a few steps from the place. `exact` is only for the test version, where a ride is free and goes exactly to the point you tapped, also on the rock. `callCab`, `travel` and `arrive` in `main.ts` do the ride: dark, the clock runs, light again when the streets are loaded. `depart` in `traffic.ts` lets the taxi drive away.
+- `nooks.ts`: the opposite case. An entrance that lies deep in a front needs a line in `NOOKS`, or you bump into air at the outline on the map. `Collision` cuts them out of the walls.
 - `solid.ts`: some fronts stand out from the outline on the map (Cathedral, Teatro Romea, Banco de España, the shopping centre). `cut` slices the drawn model at the height of a hip and makes every line outside the wall solid. These lines, benches, shelters and fountains have the level `THINGS`: they stop you and what you drive, but not the walkers, who keep to their own lines.
 - `hill.ts`: the rock of Monteagudo, the only ground that is not level. `hill.bin` (113 KB) is a grid of heights every 3 m, made by `build_hill.py` from the official heights.
   - `lay` makes one net of triangles, finer beside the paths, and `at` looks up the height in that same net. So the ground you walk on is exactly the ground you see. The player keeps `y = 0` there like on every street; `rise` in `main.ts` adds the height only for the drawing, the camera, the shadows and the light marks. So nothing else in the game has to know about hills.

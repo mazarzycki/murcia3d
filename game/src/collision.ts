@@ -1,4 +1,5 @@
 import type { City, Ring } from './city'
+import { nooked } from './nooks'
 
 export interface Vec { x: number; z: number }
 interface Wall { ax: number; az: number; bx: number; bz: number; h: number; level: number }
@@ -32,7 +33,7 @@ export class Collision {
     this.addLine(city.area, 0, EDGE, true)
     this.river = city.river
     this.deck = city.deck
-    for (const b of city.buildings) for (const r of b.r) this.addLine(r, b.h, STREET | RIVER, true)
+    for (const b of city.buildings) for (const r of b.r) this.addLine(nooked(r), b.h, STREET | RIVER, true)
     for (const r of city.river) this.addLine(r, 0, RIVER, true) // banks: you can fall in, not walk out
     for (const r of city.rails) this.addLine(r, 1, STREET, false)
     const trunks = [...city.trees, ...city.groves, ...(city.palms ?? [])]

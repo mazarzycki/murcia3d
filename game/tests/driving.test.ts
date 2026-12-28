@@ -1,3 +1,4 @@
+import { NOOKS, nooked } from '../src/nooks'
 import { buildCathedral, FEET, inFront, isCathedral } from '../src/cathedral'
 import { DRY, hallOf } from '../src/condomina'
 import { addDryland, plantLots } from '../src/dryland'
@@ -1549,3 +1550,16 @@ test('you can eat all over the city, every dish is easy to find, and every place
   for (const [x, z] of [[-76, -8], [-57, -361], [-425, -87], [-191, -915], [-73, -239], [-150, -640], [-121, 378], [404, -361]]) expect([x, z, [...food.near({ x, z }, 160)].length > 2]).toEqual([x, z, true])
   expect(food.fresh({ x: -73, z: -239 }, DISHES.map(d => d.id))).toEqual([]) // no lights when you have tasted everything
 }, 60000)
+
+test('you can step into a deep entrance, and into no other wall', () => {
+  // A wall of 60 m with the entrance of the museum in it, in both directions around
+  const q = NOOKS[0], dx = q.b[0] - q.a[0], dz = q.b[1] - q.a[1], l = Math.hypot(dx, dz), at = (s: number, d: number) => [q.a[0] + (dx / l) * s + (dz / l) * d, q.a[1] + (dz / l) * s - (dx / l) * d]
+  const house = [...at(-10, 0), ...at(l + 10, 0), ...at(l + 10, 8), ...at(-10, 8)], back = [0, 1, 2, 3].reverse().flatMap(i => house.slice(i * 2, i * 2 + 2))
+  for (const r of [house, back]) {
+    const n = nooked(r)
+    expect(n.length).toBe(r.length + 8)
+    const deep = (s: number, d: number) => { const [x, z] = at(s, d); let hit = false; for (let i = 0, j = n.length - 2; i < n.length; j = i, i += 2) if (n[i + 1] > z !== n[j + 1] > z && x < ((n[j] - n[i]) * (z - n[i + 1])) / (n[j + 1] - n[i + 1]) + n[i]) hit = !hit; return hit }
+    expect([deep(l / 2, 1), deep(l / 2, q.deep + 0.3), deep(-1, 1), deep(l + 1, 1)]).toEqual([false, true, true, true])
+  }
+  expect(nooked([0, 0, 10, 0, 10, 10, 0, 10])).toEqual([0, 0, 10, 0, 10, 10, 0, 10])
+})

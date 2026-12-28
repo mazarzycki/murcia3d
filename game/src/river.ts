@@ -1,13 +1,13 @@
 import * as THREE from 'three'
 import { seeded, type City } from './city'
 import { WATER_Y, type Collision } from './collision'
-import { plain, type Front, type Win } from './fronts'
+import { plain, stone, type Front, type Win } from './fronts'
 import { bar } from './gardens'
 import { Jets, NOISE } from './jets'
-import { gable, type House } from './parts'
+import { gable, letters, type House } from './parts'
 import { Quay } from './quay'
 import { box, join, tinted } from './shapes'
-import { dark } from './textures'
+import { dark, L } from './textures'
 
 /**
  * The Segura between Puente Viejo and the footbridge: the monument to the Burial of the Sardine, the old mills, rowing boats and reeds.
@@ -33,6 +33,10 @@ export function riverWater(reflections: THREE.Texture) {
   return m
 }
 
+/** Boxes with shrubs in front of the museum: metres along its wall from the west. */
+const POTS = [4.6, 11, 20.6, 36.2, 41.2, 46.4], WALL: P2[] = [[-197.76, 169.38], [-180.59, 174.34], [-152.18, 181.57]]
+/** A point of that wall, and the way along it to the east. */
+function before(m: number): [x: number, z: number, dx: number, dz: number] { let i = 0, l = Math.hypot(WALL[1][0] - WALL[0][0], WALL[1][1] - WALL[0][1]); if (m > l) { m -= l; i = 1; l = Math.hypot(WALL[2][0] - WALL[1][0], WALL[2][1] - WALL[1][1]) } const dx = (WALL[i + 1][0] - WALL[i][0]) / l, dz = (WALL[i + 1][1] - WALL[i][1]) / l; return [WALL[i][0] + dx * m, WALL[i][1] + dz * m, dx, dz] }
 /** Outside of the northern bank, from west to east: where reeds and bushes stand in the water. */
 const BANK: P2[] = [[-243, 103.7], [-227.1, 104.6], [-193, 110.8], [-126.4, 127], [-107.5, 132.6], [-88, 137.7]], SOUTH: P2[] = [[-92.5, 181.4], [-102.4, 183.8], [-117.5, 190.3]]
 export function plantBanks(city: City) {
@@ -47,11 +51,62 @@ export function plantBanks(city: City) {
       if (r() < 0.62) own.push(px, pz, 5, (seen ? 0.86 : 1.18) + r() * 0.42, 1, WATER_Y - 0.15); else own.push(px, pz, 8, (seen ? 1.15 : 1.5) + r() * 0.7, 1.15, WATER_Y - 0.25)
     }
   }
+  for (const m of POTS) { const [x, z, dx, dz] = before(m); own.push(x - dz * 0.85, z + dx * 0.85, 4, 0.62, 1.7, 0.45) } // shrubs in the boxes of stone
   for (const [x, z, s] of [[-216, 109.2, 1.7], [-142.5, 126.2, 1.5], [-101.2, 181.2, 1.35]]) own.push(x, z, 2, s, 0.95, WATER_Y - 0.1)
 }
 
 // ---------------------------------------------------------------- the old mills: Museo Hidráulico Los Molinos del Río Segura
 
+/** Joints of large slabs of sandstone: long courses, and upright ones that change from course to course. gaps: windows and doors. */
+function slabs(g: Front, a: number, b: number, y0: number, y1: number, h: number, w: number, line: string, tones: string[], gaps: { a: number; b: number; y0: number; y1: number }[] = []) {
+  const n = Math.max(1, Math.round((y1 - y0) / h)), step = (y1 - y0) / n
+  for (let j = 0; j < n; j++) {
+    const y = y0 + j * step, free = (f: number, e: number) => !gaps.some(q => q.a < e && q.b > f && q.y0 < y + step && q.y1 > y)
+    for (let s = a - ((j * 0.62) % 1) * w; s < b; s += w) { const f = Math.max(a, s), e = Math.min(b, s + w); if (e - f < 0.1 || !free(f, e)) continue; const k = Math.floor(g.dice() * 7); if (k < tones.length) g.panel(f, e, y, y + step, 0.004, tones[k], L.stone, g.mid); if (s > a) g.panel(s - 0.008, s + 0.008, y, y + step, 0.009, line, 0, g.fine) }
+    let from = a; for (const q of [...gaps.filter(q => q.y0 < y + 0.02 && q.y1 > y).sort((p, r) => p.a - r.a), { a: b, b }]) { if (j && q.a > from) g.panel(from, q.a, y - 0.008, y + 0.008, 0.009, line, 0, g.fine); from = Math.max(from, q.b) }
+  }
+}
+const PALE = stone('#d4ccbc'), SAND = stone('#d6c49d'), JOINT = '#a99c82', STEEL = '#3d4a49'
+const PALES = ['#cbc2b0', '#dcd5c6', '#d0c6b0'], SANDS = ['#cfba8e', '#dccca8', '#d2c09a'], hole = (m: number, w: number, y: number, h: number) => ({ a: m - w / 2, b: m + w / 2, y0: y, y1: y + h })
+/** The sides of an opening, as deep as the wall. */
+const sides = (g: Front, o: { a: number; b: number; y0: number; y1: number }, d: number, c: string) => { const w = 0.03; g.box(o.a - w, o.a, o.y0, o.y1, -d, 0, c, g.body); g.box(o.b, o.b + w, o.y0, o.y1, -d, 0, c, g.body); g.box(o.a - w, o.b + w, o.y1, o.y1 + w, -d, 0, c, g.body); if (o.y0 > 0) g.box(o.a - w, o.b + w, o.y0 - w, o.y0, -d, 0, c, g.body) }
+/** Windows without a frame of stone: a hole in the slabs with a thin steel edge and dark glass. */
+const pane = (g: Front, o: { a: number; b: number; y0: number; y1: number }) => { sides(g, o, 0.2, '#b5aa93'); g.glass(o.a, o.b, o.y0, o.y1, -0.16, STEEL, 1, true); g.box(o.a - 0.04, o.b + 0.04, o.y0 - 0.05, o.y0, -0.05, 0.03, STEEL, g.mid) }
+/** The museum towards its square, by Juan Navarro Baldeweg. Seen from here: windows and the café in the west, the deep entrance under a row of windows, and the name in letters of metal. */
+function museum(g: Front) {
+  const E = g.long, H = g.H, S = 2.55, up = [3.2, 8.4, 13.6, 18.4, 26.3, 27.75, 29.2, 30.65, 32.1, 42.9, 45.6].map((m, i) => hole(m, i < 4 ? 0.8 : i < 9 ? 1.05 : 0.8, 2.95, 0.72)), low = [6, 15.8, 39.4, 42.9, 45.6].map(m => hole(m, 0.62, 0.55, 1.55)), door = { a: 25.4, b: 33, y0: 0, y1: 2.45 }
+  g.wall(0, E, 0, S, PALE, [door, ...low]); g.wall(0, E, S, H, SAND, up); slabs(g, 0, E, 0, S, 0.51, 2.3, JOINT, PALES, [door, ...low]); slabs(g, 0, E, S, H, 0.5, 2.1, JOINT, SANDS, up); for (const o of [...up, ...low]) pane(g, o)
+  // The entrance: a hall without a front wall, dark doors at its back
+  const D = -2.4; g.panel(door.a, door.b, 0, door.y1, D, '#b9ae98', L.stone, g.body); g.flat(door.a, door.b, 0.02, D, 0, '#8f8b82', false, g.body); g.flat(door.a, door.b, door.y1, D, 0, '#a89d88', true, g.body); g.box(door.a - 0.02, door.a, 0, door.y1, D, 0, '#bdb29c', g.body); g.box(door.b, door.b + 0.02, 0, door.y1, D, 0, '#bdb29c', g.body)
+  g.glass(door.a + 0.9, door.a + 3.5, 0, 2.2, D + 0.06, STEEL, 2, true); g.panel(door.a + 4.4, door.a + 6.3, 0, 2.15, D + 0.05, '#2f3b3b', L.plain, g.body); g.panel(door.a + 5.33, door.a + 5.37, 0, 2.15, D + 0.07, '#7f8a88', L.plain, g.mid)
+  letters(g, 'MUSEO HIDRAULICO', 33.45, 1.72, 0.05, 0.05, '#8a6f3f')
+  g.box(0, E, H - 0.12, H, -0.1, 0.07, '#8d8f88', g.body)
+  for (const m of POTS) { g.box(m - 0.55, m + 0.55, 0, 0.52, 0.55, 1.15, '#c8b896', g.body, L.stone); g.flat(m - 0.47, m + 0.47, 0.525, 0.63, 1.07, '#5a4636', false, g.mid) }
+}
+/** Its library: a closed box of stone with few windows, a banner, and a brass plate at the corner. */
+function library(g: Front) {
+  const E = g.long, H = g.H, S = 2.9, up = [hole(2.2, 0.85, 5.35, 0.8), hole(2.2, 0.85, 3.65, 0.75)], low = [hole(2.2, 0.62, 0.7, 1.4), hole(E - 1.9, 0.85, 0.6, 1.55)]
+  g.wall(0, E, 0, S, PALE, low); g.wall(0, E, S, H, SAND, up); slabs(g, 0, E, 0, S, 0.48, 2.3, JOINT, PALES, low); slabs(g, 0, E, S, H, 0.47, 2.2, JOINT, SANDS, up); for (const o of [...up, ...low]) pane(g, o)
+  g.box(0, E, H - 0.1, H + 0.04, -0.1, 0.16, STEEL, g.body); g.box(E - 1.2, E - 0.55, 1.45, 1.95, 0.02, 0.06, '#9b8347')
+  g.panel(7.2, 8.25, 2.6, 4.75, 0.05, '#eceae4', L.plain, g.mid); for (const [y, h, w] of [[4.2, 0.18, 0.72], [3.95, 0.1, 0.5], [2.85, 0.07, 0.6]]) g.panel(7.725 - w / 2, 7.725 + w / 2, y, y + h, 0.06, '#7a3d63', L.plain, g.fine)
+}
+/** The narrow end towards the east, with two square windows. */
+function libraryEnd(g: Front) {
+  const E = g.long, H = g.H, up = [hole(E * 0.58, 1, 4.9, 1.05), hole(E * 0.58, 1, 3.05, 0.95)]
+  g.wall(0, E, 0, H, stone('#cfc5af'), up); slabs(g, 0, E, 0, H, 0.48, 2, JOINT, PALES, up); for (const o of up) pane(g, o); g.box(0, E, H - 0.1, H + 0.04, -0.1, 0.16, STEEL, g.body)
+}
+/** The stables of 1776: rubble between corners of cut stone, windows under flat arches of brick. */
+const stable = (kind: 'east' | 'north' | 'plain') => (g: Front) => {
+  const E = g.long, H = g.H, C = '#cdb88f', ms = kind === 'east' ? [3.2, 7.4, 14.6] : kind === 'north' ? [E * 0.3] : [E * 0.5], wins = ms.map(m => hole(m, 0.95, 1.55, 1.15)), door = kind === 'east' ? [hole(11, 1.5, 0, 2.45)] : kind === 'north' ? [hole(E * 0.68, 1.6, 0, 2.45)] : [], all = [...wins, ...door]
+  g.wall(0, E, 0, H, stone('#b7a78a'), all)
+  const xs = [...new Set([0, E, ...all.flatMap(o => [o.a, o.b])])].sort((p, q) => p - q) // rubble around the openings
+  for (let i = 0; i + 1 < xs.length; i++) { let y = 0; for (const o of [...all.filter(q => q.a <= xs[i] + 0.01 && q.b >= xs[i + 1] - 0.01), { y0: H - 0.28, y1: H }]) { if (o.y0 > y + 0.02) g.panel(xs[i], xs[i + 1], y, o.y0, 0.012, '#c3b498', L.rubble, g.body); y = o.y1 } }
+  g.quoins(0, 0, H - 0.3, 1, C, 0.4); g.quoins(E, 0, H - 0.3, -1, C, 0.4); g.box(0, E, H - 0.28, H, -0.1, 0.16, '#c9b48c', g.body, L.stone)
+  for (const o of all) { const m = (o.a + o.b) / 2, w = (o.b - o.a) / 2 + 0.22; for (let i = -4; i <= 4; i++) g.plate([[m + (i - 0.46) * w * 0.222, o.y1], [m + (i + 0.46) * w * 0.222, o.y1], [m + (i + 0.46) * w * 0.25, o.y1 + 0.36], [m + (i - 0.46) * w * 0.25, o.y1 + 0.36]], 0.03, i % 2 ? '#a9583a' : '#b56a48', g.mid) }
+  for (const o of all) sides(g, o, 0.34, '#9c8a68')
+  for (const o of wins) { g.glass(o.a, o.b, o.y0, o.y1, -0.3, '#4b3a2c', 2, true); for (let i = 1; i < 6; i++) { const s = o.a + ((o.b - o.a) * i) / 6; g.box(s - 0.012, s + 0.012, o.y0, o.y1, -0.06, -0.03, '#26282a', g.fine) } g.box(o.a - 0.08, o.b + 0.08, o.y0 - 0.12, o.y0, -0.1, 0.06, C) }
+  for (const o of door) { g.panel(o.a, o.b, 0, o.y1, -0.28, '#5a4029', L.plain, g.body); const m = (o.a + o.b) / 2; g.panel(m - 0.015, m + 0.015, 0, o.y1, -0.26, '#2b1f15', 0, g.mid) }
+}
 const RENDER = plain('#d9cbb2'), OCHRE = '#c08a4e', GREY = '#b3a68e'
 const mill = (small: number) => (g: Front) => {
   const E = g.long, H = g.H, n = Math.max(1, Math.round(E / 4.2)), list: Win[] = []
@@ -76,9 +131,11 @@ const QUAY: P2[] = [[-118.64, 176.62], [-214.85, 151.73]]
 export const RIVERSIDE: House[] = [
   { name: 'old mills', s: 26, at: [-160, 172], far: 28, h: h => (h > 6 ? 6.7 : 4.1), side: '#d3c4a8', bare: true, fit: true,
     fronts: [[[[-132.04, 179.07], [-136.85, 176.57], [-139.08, 175.9], [-142.15, 175.4], [-146.8, 175.53], [-150.28, 174.54]], mill(0.8)], [[[-150.28, 174.54], [-176.36, 167.91]], mill(1.05)], [[[-176.07, 167.03], [-179.84, 166.02], [-180.24, 167.06], [-183.01, 166.31], [-183.73, 168.46], [-188.64, 167.12], [-188.28, 164.92], [-191.13, 164.16], [-190.94, 163.19], [-195.87, 162.02]], mill(0.6)],
-      [[[-197.76, 169.38], [-180.59, 174.34], [-152.18, 181.57]], mill(0.9)], [[[-152.18, 181.57], [-133.95, 186.2]], mill(0.8)], [[[-133.95, 186.2], [-132.04, 179.07]], mill(0.9)], [[[-195.87, 162.02], [-197.76, 169.38]], mill(0.7)]],
+      [WALL, museum], [[[-152.18, 181.57], [-133.95, 186.2]], library], [[[-133.95, 186.2], [-132.04, 179.07]], libraryEnd], [[[-195.87, 162.02], [-197.76, 169.38]], mill(0.7)]],
     loose: f => { millWall(f(QUAY)); const e = f([[-122.33, 182.3], [-118.64, 176.62]]); e.panel(0, e.long, WATER_Y - 0.4, 0.05, 0.08, '#a8987c', 17); e.rail(0.1, e.long - 0.1, 0.05, 1.08, -0.2, { k: 0, c: '#d5d8d6' }) },
     roof: t => { gable(t, [[-131.6, 178.4], [-150.6, 173.6], [-152.6, 182.1], [-133.6, 186.9]], 6.7, 1.7, '#d3b27a', 4); gable(t, [[-176.4, 166.6], [-196.2, 161.4], [-198.2, 169.8], [-180.9, 174.8]], 4.1, 1.5, '#d3b27a', 2.5) } },
+  { name: 'old stables', s: 26, at: [-213, 175], far: 12, h: () => 4.3, side: '#b7a78a', bare: true,
+    fronts: [[[[-206.41, 184.6], [-206.99, 166.72]], stable('east')], [[[-206.99, 166.72], [-219.93, 162.99]], stable('north')], [[[-219.17, 187.12], [-206.41, 184.6]], stable('plain')]] },
 ]
 
 // ---------------------------------------------------------------- the sardine
@@ -159,6 +216,7 @@ export class River {
     const hard: THREE.BufferGeometry[] = [], loose: THREE.BufferGeometry[] = [], flat = (g: THREE.BufferGeometry) => { const q = g.index ? g.toNonIndexed() : g; if (q.getAttribute('uv')) q.deleteAttribute('uv'); return q }
     const place = (to: THREE.BufferGeometry[], g: THREE.BufferGeometry[], x: number, y: number, z: number, a: number) => { to.push(join(g.map(flat)).applyMatrix4(new THREE.Matrix4().makeRotationY(a).setPosition(x, y, z))) }
     this.quay = new Quay(world, hard, loose)
+    for (const m of POTS) { const [x, z, dx, dz] = before(m); world.addRoom([[-0.55, 0.55], [0.55, 0.55], [0.55, 1.15], [-0.55, 1.15]].flatMap(([u, v]) => [x + dx * u - dz * v, z + dz * u + dx * v]), 0.52) }
 
     const fish = sardine(); hard.push(...fish.parts.map(flat)); world.addIsland(fish.head.flat(), -0.8); world.addIsland(fish.tail.flat(), -0.8)
     const [mx, my, mz] = fish.mouth

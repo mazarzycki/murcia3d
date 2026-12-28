@@ -6,7 +6,7 @@ import type { Navigation } from './navigation'
 const CARDS: [find: string, title: string, fact: string, /** For sights that the map does not know, or where another side is nicer. */ at?: [x: number, z: number]][] = [
   ['Catedral de Murcia', 'Cathedral', 'Its bell tower is about 93 metres tall, or 98 with the weather vane. It is known as the second tallest cathedral tower in Spain, after the Giralda in Seville.'],
   ['Real Casino de Murcia', 'Real Casino', 'A social club founded in 1847. More than 20,000 sheets of gold leaf decorate its Arab patio.'],
-  ['Teatro Romea', 'Teatro Romea', 'Opened in 1862 and burned twice, in 1877 and 1899. It is said that one seat is always left empty, to be on the safe side.'],
+  ['Teatro Romea', 'Teatro Romea', 'Opened in 1862 and burned twice, in 1877 and 1899. It is said that one seat is always left empty, to be on the safe side.', [-197, -344]],
   ['', 'Calle Trapería', 'King Jaime I of Aragon had this street opened after he took the city in 1266. It led from the main church to the market, past furriers, money changers and cloth merchants. A chronicler already called it one of the most beautiful streets anywhere. The cream house with white glass bays, at the corner of Calle Platería, is the Alegría de la Huerta, designed in 1920 by the architect of the Casa Cerdá.', [-72.8, -239]],
   ['', 'Plaza de Santo Domingo', 'The market square of the Middle Ages: the first papers about trade here are from 1272. The great ficus was planted in 1893. Part of it collapsed in 2017, but it lives on.', [-58, -366]],
   ['', 'Casa Cerdá', 'One of the best-known houses of Murcia, with a round tower and a dome on its corner. José Antonio Rodríguez designed it, and it went up between 1934 and 1936.', [-86, -405]],
@@ -18,7 +18,7 @@ const CARDS: [find: string, title: string, fact: string, /** For sights that the
   ['Plaza de las Flores', 'Plaza de las Flores', 'Butchers had their stalls here from the Middle Ages, and later flower sellers. The square got its name in 1968, and the bronze flower girl came in 2011. Now it is a favourite place for tapas.'],
   ['Jardín de Floridablanca', 'Jardín de Floridablanca', 'It is thought to be one of the first public gardens in Spain. It honours José Moñino, Count of Floridablanca, a statesman from Murcia.'],
   ['Monasterio de Santa Clara la Real', 'Santa Clara la Real', 'A convent since 1365. It was built on a 13th-century Islamic palace, the Alcázar Seguir, and part of it is now a museum.', [-136.4, -445.4]],
-  ['Museo los Molinos del Río', 'Molinos del Río', 'Old watermills beside Puente Viejo that ground grain with the power of the Segura. Now a museum.'],
+  ['Museo los Molinos del Río', 'Molinos del Río', 'Old watermills beside Puente Viejo that ground grain with the power of the Segura. Now a museum.', [-170.5, 182]],
   ['Museo Ramón Gaya', 'Museo Ramón Gaya', 'Dedicated to the painter Ramón Gaya, who was born in Murcia in 1910. It opened in 1990 in the Casa Palarea, a mansion of the 19th century.', [-369.3, -141.6]],
   ['Palacio Episcopal de Murcia', 'Palacio Episcopal', 'The bishop’s palace from the 18th century, facing the Cathedral across Plaza del Cardenal Belluga.', [-100, 2]],
   ['Ayuntamiento de Murcia', 'Town Hall', 'Designed by Juan José Belmonte and built from 1846 to 1848, on the ruins of the old Palacio del Príncipe. It looks out over the Segura.', [-146, 66]],
