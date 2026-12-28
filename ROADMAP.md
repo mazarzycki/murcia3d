@@ -56,7 +56,7 @@ If time gets short, move step 5 forward and do step 4 afterwards.
 
 **Why now:** every tweet brings people with phones we have never tried. We only know the Galaxy S25 Ultra (69 to 109 pictures per second).
 
-**First: the game crashes on an iPhone 15** (Chrome, 28 December 2026): it loads the city and the browser closes the page. The likely reason is memory. In Chromium the page takes about 1.2 GB in the menu and 1.3 GB in the street, 600 MB of it JavaScript, and Low saves only about 70 MB (`python3 tools/memory.py`). The real limit of the iPhone was not measured.
+**First: the game crashes on an iPhone 15** (Chrome, 28 December 2026): it loads the city and the browser closes the page. The likely reason is memory. In Chromium the page takes about 1.2 GB in the menu and 1.3 GB in the street, 600 MB of it JavaScript, and Low saves almost nothing (`python3 tools/memory.py`). The real limit of the iPhone was not measured.
 
 - [ ] Find what fills the memory: the parsed map, collisions, ways for people and cars, finished pieces of the city
 - [ ] Keep only the part of the map around the player, or pack it into typed arrays. Goal: less than half of today
