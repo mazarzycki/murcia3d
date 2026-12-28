@@ -37,6 +37,10 @@ python mapbuilder/build_city.py build
 
 The next steps, in order, are in [ROADMAP.md](ROADMAP.md).
 
+## Work on it with Claude
+
+`CLAUDE.md` holds the rules and commands for a new chat. The helper scripts are in `tools/`; start with `bash tools/setup.sh`.
+
 ## Where to change things
 
 | What | Where |

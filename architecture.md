@@ -84,6 +84,8 @@ murcia-open-world/
 ├── README.md                     How to publish and run
 ├── architecture.md               This document
 ├── ROADMAP.md                    What comes next, in order
+├── CLAUDE.md                     Rules and commands for a new chat
+├── tools/                        Scripts for building, testing, pictures and publishing
 ├── .github/workflows/deploy.yml  Test, download map, build, publish
 ├── mapbuilder/
 │   ├── build_city.py             fetch, build and sample commands
