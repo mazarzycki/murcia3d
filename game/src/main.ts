@@ -88,6 +88,7 @@ import { sky } from './sky'
 import { dark } from './textures'
 import { besideLanes, Traffic } from './traffic'
 import { Navigation, type Route } from './navigation'
+import { IPhone } from './iphone'
 import { LoadingBar } from './loading'
 import { Pace } from './pace'
 import { Sound, surfaceAt, surroundings } from './sound'
@@ -109,6 +110,8 @@ const QUALITY = {
 
 async function start() {
   translatePage()
+  const iphone = new IPhone(`${SAVE}-iphone`)
+  await iphone.ask() // before anything big is loaded
   const bar = new LoadingBar($('play'))
   bar.to(0.04, 0.6, tr('Loading the map'))
   if (TEST) try { // begin with the money, medals and settings of the normal game
@@ -1414,6 +1417,7 @@ async function start() {
     if (unseen) { const k = unseen; unseen = null; attend(arena!.places[k.place], GUESTS[games() % GUESTS.length], k) }
     if (homeRoom && !wallet.p.home && !told && !coach.on && !guide.target) { told = true; toast('You have a home', 'A flat under the roof near the Cathedral, on Calle de la Frenería. Look for the blue sign, or tap Home on the map.', 9) }
     count('Play', true)
+    iphone.began()
     warm = 1.2
     slow = frames = 0
     running = true

@@ -61,7 +61,7 @@ If time gets short, move step 5 forward and do step 4 afterwards.
 - [ ] Find what fills the memory: the parsed map, collisions, ways for people and cars, finished pieces of the city
 - [ ] Keep only the part of the map around the player, or pack it into typed arrays. Goal: less than half of today
 - [ ] Start on Low when the browser does not tell the memory of the device (`main.ts` assumes 8 GB then, which is wrong for iPhones)
-- [ ] Until it works: a friendly message on iPhones instead of a crash
+- [x] Until it works: a friendly message on iPhones before anything big is loaded (`iphone.ts`, in the test version since 28 December). Take it out when the memory is solved
 
 **Slow computers:** a Linux PC with Intel UHD Graphics (Jasper Lake) gets 19 pictures per second on Low in full screen and 25 in a small window. So pixels are not the main cost there. Goal: 30 in full screen.
 

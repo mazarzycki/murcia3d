@@ -98,6 +98,8 @@ h1{margin:0;font:400 1em/1 "Yeseva One",Georgia,serif;--t:clamp(46px,min(11vw,15
 #menu #play{position:relative;isolation:isolate;overflow:hidden}
 #menu #play:disabled{background:var(--grout);cursor:progress;font-size:19px}
 #menu #play:disabled::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--lemon);transform-origin:0 50%;transform:scaleX(var(--done,0));transition:transform var(--pace,.3s) cubic-bezier(.2,.6,.4,1);will-change:transform}
+/* iPhones are asked first, and the other buttons need the city */
+#menu.ask nav button:not(#send,#language){display:none}
 #menu nav{display:flex;flex-wrap:wrap;gap:2px 22px;margin:12px 0 8px}
 #menu nav button{background:none;padding:0;min-height:46px;font-size:17px;border-bottom:2px solid transparent;text-shadow:0 1px 8px rgba(8,18,40,.8)}
 @media(hover:hover){#menu nav button:hover{border-color:var(--lemon)}#menu #play:not(:disabled):hover{background:#ffdc5c}}
