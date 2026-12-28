@@ -1,0 +1,17 @@
+# Triangles in view on Low at two places, trees and houses, near and far. A rough count with a generous edge, good for comparing two versions.
+import subprocess,time
+from playwright.sync_api import sync_playwright
+srv=subprocess.Popen(["python3","-m","http.server","8397","-d","game/dist"],stderr=subprocess.DEVNULL,stdout=subprocess.DEVNULL); time.sleep(1)
+JS="""async([q,x,z])=>{const g=game,R0=g.renderer,was=R0.render;let cam=null;R0.render=function(s,c){if(s.children&&s.children.length>20)cam=c;return was.call(R0,s,c)};g.setQuality(q);g.player.x=x;g.player.z=z;for(let i=0;i<1500&&g.scenery.ready(x,z)<1;i++){g.scenery.update(x,z,true);await new Promise(r=>setTimeout(r,6))}for(let i=0;i<4;i++)g.show(.016);
+let root=null;const seen=new Set();const look=(o,d)=>{if(root||!o||typeof o!=='object'||seen.has(o)||d>2)return;seen.add(o);if(o.isObject3D){let r=o;while(r.parent)r=r.parent;if(r.isScene){root=r;return}}for(const k of Object.keys(o).slice(0,60)){try{look(o[k],d+1)}catch{}}};look(g,0);if(!root)return 'no scene '+Object.keys(g);
+R0.render=was;if(!root||!cam)return 'nothing';const M=cam.projectionMatrix.clone().multiply(cam.matrixWorldInverse),V=cam.position.constructor;
+const tri=o=>{const G=o.geometry;if(!G||!G.attributes.position)return 0;let n=(G.index?G.index.count:G.attributes.position.count)/3;if(isFinite(G.drawRange.count))n=Math.min(n,G.drawRange.count/3);return n*(o.isInstancedMesh?o.count:G.isInstancedBufferGeometry?Math.min(G.instanceCount,1e6):1)};
+const seen2=o=>{if(!o.frustumCulled)return true;const s=(o.boundingSphere||o.geometry.boundingSphere);if(!s||!(s.radius>=0))return true;const c=s.center.clone().applyMatrix4(o.matrixWorld),r=s.radius*o.matrixWorld.getMaxScaleOnAxis(),p=c.clone().applyMatrix4(cam.matrixWorldInverse);if(p.z-r>0)return false;const t=Math.tan(cam.fov*Math.PI/360),h=-p.z*t+r*1.2,w=-p.z*t*cam.aspect+r*1.6;return Math.abs(p.y)<=h&&Math.abs(p.x)<=w};
+let total=0,calls=0;const list=[];for(const c of root.children){let t=0,n=0;const names={};(function go(o){if(!o.visible)return;if((o.isMesh||o.isPoints)&&seen2(o)){const k=tri(o);t+=k;n++;if(o.isInstancedMesh)names['x'+o.count+'*'+Math.round(k/Math.max(1,o.count))]=1}o.children.forEach(go)})(c);total+=t;calls+=n;if(t>4000||n>8)list.push([Math.round(t/1000)+'k',n+' objects',c.name||c.type,Object.keys(names).slice(0,5).join(' '),c.material?(c.material.name||c.material.type)+(c.material.alphaTest?' leaves':''):'group of '+c.children.length])}
+const G=root.children.filter(c=>c.children.length>800)[0],B={};(function go(o){if(!o.visible)return;if(o.isMesh&&seen2(o)){const s=o.boundingSphere||o.geometry.boundingSphere,c=s.center.clone().applyMatrix4(o.matrixWorld),d=Math.max(0,Math.hypot(c.x-cam.position.x,c.z-cam.position.z)-0),z=d<200?'0-200m':d<500?'200-500m':'500m+',k=(o.isInstancedMesh?'trees and things ':'houses and ground ')+z;B[k]??=[0,0];B[k][0]+=tri(o)/1000;B[k][1]++}o.children.forEach(go)})(G);for(const k in B)B[k][0]=Math.round(B[k][0])+'k';return B}"""
+try:
+  with sync_playwright() as p:
+    b=p.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]); pg=b.new_page(viewport={"width":700,"height":520}); pg.set_default_timeout(300000); pg.goto("http://localhost:8397/?manual"); pg.wait_for_function("window.game"); pg.evaluate("game.wallet.p.look.skin=1;game.play()"); pg.wait_for_timeout(1500)
+    for n,x,z in (('avenue',-160,-640),('Floridablanca',-235,330)):
+      for q in ('low',): print(n,q,pg.evaluate(JS,[q,x,z]))
+finally: srv.kill()

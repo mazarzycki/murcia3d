@@ -65,6 +65,10 @@ If time gets short, move step 5 forward and do step 4 afterwards.
 
 **Slow computers:** a Linux PC with Intel UHD Graphics (Jasper Lake) gets 19 pictures per second on Low in full screen and 25 in a small window. So pixels are not the main cost there. Goal: 30 in full screen.
 
+A first count on Low (`python3 tools/triangles.py`, rough numbers): 2.2 to 2.5 million triangles in view. Trees and other repeated things more than 500 m away are the biggest part: about 1.06 of 2.5 million on Avenida Alfonso X, 0.7 of 2.2 million at the Jardín de Floridablanca.
+
+- [ ] On Low, leave out or simplify trees and small things beyond about 300 m. If simple shapes are needed, `meshopt_simplifier` already comes with Three.js
+
 - [ ] Measure Avenida Alfonso X, Gran Vía, Plaza de Santo Domingo and Nueva Condomina on the S25 Ultra
 - [ ] The same on one older or cheaper Android phone
 - [ ] Count, without names or cookies, how often the game had to go down to Low, and how often the 3D view was lost. Add this to the privacy text on the About page
