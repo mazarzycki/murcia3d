@@ -20,12 +20,13 @@ export class Terraces {
   people: Person[] = []
   onFall = (_: Person, __: Vehicle) => {}
   private cells = new Map<string, Seat[]>(); private near: Seat[] = []; private at: Vec = { x: 1e9, z: 0 }; private max = 44; private reach = 62; private time = 0; private hour = 12
-  constructor(clutter: Clutter, private world: Collision) {
+  /** more: benches that have their own shape. */
+  constructor(clutter: Clutter, private world: Collision, more: { x: number; z: number; a: number }[] = []) {
     const r = seeded(404), tables = new Map<Item, number>()
-    for (const item of clutter.seats()) {
+    for (const item of [...clutter.seats(), ...more.map((b): Item => ({ kind: 'bench', ...b, c: null, fly: null }))]) {
       const bench = item.kind === 'bench', whole = item.table ? tables.get(item.table) ?? r() : r()
       if (item.table) tables.set(item.table, whole) // friends come together
-      for (const side of bench ? [-0.38, 0.38] : [0]) {
+      for (const side of bench && !more.some(b => b.x === item.x && b.z === item.z) ? [-0.38, 0.38] : [0]) {
         const cos = Math.cos(item.a), sin = Math.sin(item.a)
         const s: Seat = { item, x: item.x + cos * side + sin * 0.03, z: item.z - sin * side + cos * 0.03, heading: item.a, rank: bench ? 0.35 + r() * 1.3 : r() < 0.82 ? whole : 2, beat: r() * 60, bench, known: false, here: false, person: null, run: 0 }
         const key = `${Math.floor(s.x / 40)},${Math.floor(s.z / 40)}`, l = this.cells.get(key)

@@ -24,7 +24,8 @@ export class Scenery {
   readonly group = new THREE.Group()
   readonly water: THREE.MeshStandardMaterial
   /** Balconies and awnings are only shown close by, or within r metres if that is given. */
-  near: { x: number; z: number; mesh: THREE.Mesh; r?: number }[] = []
+  /** beyond: only drawn from further away. */
+  near: { x: number; z: number; mesh: THREE.Mesh; r?: number; beyond?: boolean }[] = []
   /** Models that stand out from the outline of their building, see cut in solid.ts. */
   readonly standOut: THREE.Mesh[]
   private parts: Map<string, ChunkData>
@@ -46,7 +47,7 @@ export class Scenery {
     const church = buildCathedral(city)
     for (const { mesh, reach } of church) if (reach) { mesh.geometry.computeBoundingSphere(); const c = mesh.geometry.boundingSphere!.center; mesh.visible = false; this.near.push({ x: c.x, z: c.z, mesh, r: reach }) }
     const plants = buildTrees(city)
-    for (const mesh of plants) if (mesh.userData.reach) { const c = mesh.boundingSphere!.center; mesh.visible = false; this.near.push({ x: c.x, z: c.z, mesh, r: mesh.userData.reach as number }) }
+    for (const mesh of plants) if (mesh.userData.reach) { const c = mesh.boundingSphere!.center; mesh.visible = false; this.near.push({ x: c.x, z: c.z, mesh, r: mesh.userData.reach as number, beyond: mesh.userData.beyond as boolean | undefined }) }
     this.standOut = church.map(c => c.mesh)
     this.group.add(...banks(city, this.mat), ...plants, ...church.map(c => c.mesh), buildNames(city.buildings), buildLetters(city.buildings), buildDryland(city))
     try {

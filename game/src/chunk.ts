@@ -32,6 +32,7 @@ const STONES: Record<string, [colour: string, layer: number, along?: number, acr
   light: ['#a19e97', L.paving, 4.4, 3], field: ['#87776d', L.paving, 2.6, 2.6], rose: ['#a88a80', L.paving, 5, 5], clay: ['#a17a6b', L.paving, 1.7, 1.7],
   rubble: ['#b7b7b3', L.rubble], ochre: ['#c4a277', L.asphalt, 5, 5], dug: ['#c9b391', L.asphalt, 7, 7],
   redonda: ['#b4bac1', L.slabs, 4.8, 4.8], tiles: ['#c7b68f', L.paving, 1.6, 1.6], cycle: ['#a9a69c', L.asphalt, 6, 6], rosy: ['#c09a8c', L.paving, 2, 2], lawn: ['#8fab66', L.grass],
+  avenue: ['#b3b4b1', L.paving, 4.6, 4.6], guide: ['#a99c7f', L.paving, 0.8, 0.8], lane: ['#969a9d', L.paving, 4.6, 4.6],
 }
 
 export interface Arrays { pos: Float32Array; nor: Int8Array; col: Float32Array; sur: Float32Array; idx: Uint32Array }

@@ -128,6 +128,18 @@ The two old bridges, Plaza de Santa Catalina, Santa Clara la Real, Plaza de Sant
 - Guessed: the southern front of the chapel of San Cayetano, the inner sides of the convent of Santa Clara and most of its windows, the walls of the churches that no photo shows, small sides of the houses, some trees and benches.
 - No photo is in the game.
 
+Avenida Alfonso X el Sabio (`game/src/alfonso.ts`, `game/src/learning.ts`, `game/src/avenue.ts`, `mapbuilder/alfonso.py`), checked on 28 December 2026.
+
+- Both rows of planes, the bike lane, the side streets and the crossing with Calle Jaime I: OpenStreetMap. Outlines, floors and house numbers: land registry (Catastro). Paving, planters, palms, terraces and the garden of the museum: official aerial photograph (PNOA, CC BY 4.0 scne.es).
+- Closed to cars in two steps, 2018 and 2019 (Spanish Wikipedia, "Gran Vía Alfonso X"). The game has no cars there, only the crossing at Calle Jaime I.
+- 72 orange trees, 11 palms, 119 planters, 36 benches, 31 bins and 139 lamps are the numbers of the project (Estrategia Murcia, EYS Municipales); the game has fewer planters and lamps. Lamp columns are 6.5 and 4.5 m high (news page of the town hall).
+- Museo Arqueológico: built as Casa de la Cultura by Luis Moya and José Luis León, 1941 to 1953 (site of the regional museums; [Murcia Turística](https://www.murciaturistica.es/en/museum?ficha=12) names the same architects and 1956 as the year of its opening).
+- King Alfonso X: bronze, two metres, on a marble pedestal, after a model by Juan González Moreno, 2006 (Región de Murcia Digital; a photo on [Murcia Daily Photo](https://murciadailyphoto.blogspot.com/2009/05/alfonso-x-el-sabio-alfonso-x-wise.html) says 2005 or 2006). El Sardinero by Juan José Quirós, April 2017 (Murcia.com, El Lorquino).
+- Colours, windows, balconies and ground floors of the houses were described by eye on the photographs of the land registry ([Catastro](https://www.sedecatastro.gob.es)), most of them about ten years old, and on photos of Wikimedia Commons.
+- Number 12, a low black pavilion, has no floors in the land registry, so the map does not know it. It was drawn by hand on its registered outline.
+- Guessed: the exact places of the two statues, of the planters, benches, lamps and shrubs, the colours of the lamp columns one by one, and the rear and side fronts that no photo shows.
+- Simplified: the statues, the carved stone of the museum and of the school, the inside of the pavilion. All shops and cafés are invented. No photo is in the game.
+
 Calle Trapería (`game/src/traperia.ts`, `game/src/lanterns.ts`), checked on 28 December 2026.
 
 - 22 houses between Plaza de Santo Domingo and the streets around the Cathedral. Outlines, floors and house numbers: land registry (Catastro). Colours, windows, balconies, bays and ground floors were described by eye on its photographs of each front ([Catastro](https://www.sedecatastro.gob.es)); most of them are about ten years old, the one of number 5 is newer.

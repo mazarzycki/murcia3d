@@ -12,6 +12,9 @@ import { settle, type Diver } from '../src/quay'
 import { addPlaza, wallOff } from '../src/plaza'
 import { lantern, LANTERNS, onTraperia, traperiaTables } from '../src/lanterns'
 import { TRAPERIA } from '../src/traperia'
+import { ALFONSO, BANK } from '../src/alfonso'
+import { LEARNING } from '../src/learning'
+import { along, Avenue, avenueBenches, AVENUE_LAMPS, avenueTables, onAvenue, plantAvenue } from '../src/avenue'
 import { CIRCULAR, inside as within, LAWNS, near } from '../src/circular'
 import { guardRedonda, Redonda, redondaTables, RING_LAMPS } from '../src/redonda'
 import { Hill, SUMMIT } from '../src/hill'
@@ -982,7 +985,7 @@ test('the real fronts of Gran Vía stand on their own buildings and have no hole
     }
   }
   expect(walls).toBeGreaterThan(100000)
-  expect(walls).toBeLessThan(1450000) // all tiles with such houses together; what is close by is far less
+  expect(walls).toBeLessThan(1550000) // all tiles with such houses together; what is close by is far less
 })
 test('the land around Nueva Condomina has car parks instead of halls, and nothing grows on a street', () => {
   const { c: shared } = life(), town = structuredClone(shared) as City
@@ -1220,7 +1223,7 @@ test('the real houses around the Cathedral stand on their own buildings, and you
       walls += a.idx.length / 3
     }
   }
-  expect(walls).toBeLessThan(1450000) // all tiles with such houses together; what is close by is far less
+  expect(walls).toBeLessThan(1550000) // all tiles with such houses together; what is close by is far less
   // Awnings, cross, fountain and pots: nobody walks into them, and the player gets around them.
   const w = new Collision(c), before = new Collision(c), squares = new Squares(w), clear = (x: number, z: number) => w.isFree(x, z, 0.4)
   expect(squares.group.children.length).toBe(3)
@@ -1506,4 +1509,25 @@ test('Calle Trapería is free from the square to the Cathedral, and its lanterns
   let checked = 0; const bad: number[][] = []
   for (const o of c.roads) if (!o.c) for (let i = 0; i + 3 < o.p.length; i += 2) { const [a, b, p, q] = o.p.slice(i, i + 4), n = Math.ceil(Math.hypot(p - a, q - b) / 0.5); for (let k = 0; k <= n; k++) { const x = a + ((p - a) * k) / n, z = b + ((q - b) * k) / n; if (!onTraperia(x, z)) continue; checked++; if (!w.isFree(x, z, 0.5)) bad.push([x, z]) } }
   expect(bad).toEqual([]); expect(checked).toBeGreaterThan(400)
+}, 60000)
+
+test('Avenida Alfonso X belongs to people on foot, and trees, boxes, benches and statues leave their paths free', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  if (!addOldTown(c)) return
+  for (const o of [...ALFONSO, ...LEARNING]) { const n = HOUSES.indexOf(o); expect([o.name, c.buildings.filter(b => b.f === n).length > 0]).toEqual([o.name, true]) }
+  plantAvenue(c); const w = new Collision(c), planes = c.planted!.flatMap((k, i, l) => (i % 6 === 2 && k === 25 ? [[l[i - 2], l[i - 1]]] : []))
+  new Avenue(w); for (const { list } of AVENUE_LAMPS) for (const [x, z] of list) { expect([x, z, w.isFree(x, z, 0.12)]).toEqual([x, z, true]); w.addPost(x, z, 0.12) }
+  expect(planes.length).toBe(114); for (const [x, z] of planes) expect([x, z, w.isFree(x, z, 0.35)]).toEqual([x, z, false])
+  // You cannot walk through the pavilion, the king, the sardinero, the wall of the school and the fence of the museum
+  for (const [x, z] of [[(BANK[1][0] + BANK[2][0]) / 2 - 0.2, (BANK[1][1] + BANK[2][1]) / 2], [-181.4, -845.9], along(-737.4, 1.8), [-126.6, -602.2], [-166.9, -662]]) expect([x, z, w.isFree(x, z, 0.3)]).toEqual([x, z, false])
+  for (const t of avenueTables()) expect([t.x, t.z, w.isFree(t.x, t.z, 0.35)]).toEqual([t.x, t.z, true])
+  for (const b of avenueBenches()) expect([b.x, b.z, w.isFree(b.x + Math.sin(b.a) * 0.95, b.z + Math.cos(b.a) * 0.95, 0.3)]).toEqual([b.x, b.z, true]) // room for the legs
+  // Cars only cross it, in Calle Jaime I
+  let checked = 0; const bad: number[][] = [], cars: number[][] = []
+  for (const o of c.roads) for (let i = 0; i + 3 < o.p.length; i += 2) {
+    const [a, b, p, q] = o.p.slice(i, i + 4), n = Math.ceil(Math.hypot(p - a, q - b) / 0.5)
+    for (let k = 0; k <= n; k++) { const x = a + ((p - a) * k) / n, z = b + ((q - b) * k) / n; if (!onAvenue(x, z) || z < -842) continue; if (o.c) { if ((z > -622 || z < -641) && Math.abs(x - along(z, 0)[0]) < 14.5) cars.push([x, z]); if (!w.isFree(x, z, 1)) bad.push([x, z]); continue } checked++; if (!w.isFree(x, z, 0.5)) bad.push([x, z]) }
+  }
+  expect(cars).toEqual([]); expect(bad).toEqual([]); expect(checked).toBeGreaterThan(2500)
+  for (const [x, z] of [along(-700, 0), along(-560, -11), along(-480, 5)]) expect(furnished(x, z) || onAvenue(x, z)).toBe(true)
 }, 60000)

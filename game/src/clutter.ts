@@ -1,5 +1,6 @@
 import { inGarden } from './floridablanca'
 import { ownBenches } from './gardens'
+import { onAvenue } from './avenue'
 import { furnished } from './places'
 import { onGlorieta } from './glorieta'
 import { KICK, MOTORCYCLE, parked, SCOOTER } from './bikes'
@@ -159,7 +160,7 @@ export class Clutter {
     const fits = (x: number, z: number, size: number, gap: number) => world.isFree(x, z, size) && !net.onRoad(x, z, size * 0.8) && !walked(x, z, gap) && !kept(x, z, size) && !world.onBridge(x, z) && !isBare(x, z) && !isBare(x + size, z) && !isBare(x - size, z) && !isBare(x, z + size) && !isBare(x, z - size)
     const put = (kind: Kind, x: number, z: number, a: number, c: string | null = null, own = true) => {
       const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`, item: Item = { kind, x, z, a, c: c ? new THREE.Color(c) : null, fly: null }, l = this.cells.get(key)
-      if (inGarden(x, z) || (!below && (onGlorieta(x, z) || furnished(x, z))) || ((kind === 'bench' || kind === 'planter') && ownBenches(x, z))) return item // these places have their own furniture
+      if (inGarden(x, z) || (!below && (onGlorieta(x, z) || furnished(x, z) || onAvenue(x, z))) || ((kind === 'bench' || kind === 'planter') && ownBenches(x, z))) return item // these places have their own furniture
       if (l) l.push(item); else this.cells.set(key, [item])
       this.count++
       if (own) mark(x, z, TRAITS[kind].size)
