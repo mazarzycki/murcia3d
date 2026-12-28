@@ -266,7 +266,7 @@ The order agreed on 28 December 2026. Each step is built in the test version fir
 | 2 | Done: Molinos del Río, the side towards the city | It is drawn after photos and no longer guessed |
 | 3 | Done: Teatro Romea, postcard in front of the theatre | The light stands on the square before the main front |
 | 4 | Speed on real phones | Frame rate on Avenida Alfonso X measured on the Galaxy S25 Ultra and on one older phone, trees lighter if needed |
-| 5 | Built, in the test version: guided walks | You choose a walk, the game shows the way and the postcards tell the story |
+| 5 | Done: guided walks, and Real Murcia posters in the whole city | You choose a walk, the game shows the way and the postcards tell the story |
 | 6 | New story chapter | Missions at the bullring, San Esteban, the Cárcel Vieja and Monteagudo |
 | 7 | Offline install | Milestone 8 |
 | 8 | Inside of the Cathedral, as it really is | Waits for photos |
