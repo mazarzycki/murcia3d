@@ -34,7 +34,7 @@ export function riverWater(reflections: THREE.Texture) {
 }
 
 /** Boxes with shrubs in front of the museum: metres along its wall from the west. */
-const POTS = [4.6, 11, 20.6, 36.2, 41.2, 46.4], WALL: P2[] = [[-197.76, 169.38], [-180.59, 174.34], [-152.18, 181.57]]
+const POTS = [4.6, 11, 20.6, 41.2, 46.4], WALL: P2[] = [[-197.76, 169.38], [-180.59, 174.34], [-152.18, 181.57]]
 /** A point of that wall, and the way along it to the east. */
 function before(m: number): [x: number, z: number, dx: number, dz: number] { let i = 0, l = Math.hypot(WALL[1][0] - WALL[0][0], WALL[1][1] - WALL[0][1]); if (m > l) { m -= l; i = 1; l = Math.hypot(WALL[2][0] - WALL[1][0], WALL[2][1] - WALL[1][1]) } const dx = (WALL[i + 1][0] - WALL[i][0]) / l, dz = (WALL[i + 1][1] - WALL[i][1]) / l; return [WALL[i][0] + dx * m, WALL[i][1] + dz * m, dx, dz] }
 /** Outside of the northern bank, from west to east: where reeds and bushes stand in the water. */
@@ -79,7 +79,7 @@ function museum(g: Front) {
   // The entrance: a hall without a front wall, dark doors at its back
   const D = -2.4; g.panel(door.a, door.b, 0, door.y1, D, '#b9ae98', L.stone, g.body); g.flat(door.a, door.b, 0.02, D, 0, '#8f8b82', false, g.body); g.flat(door.a, door.b, door.y1, D, 0, '#a89d88', true, g.body); g.box(door.a - 0.02, door.a, 0, door.y1, D, 0, '#bdb29c', g.body); g.box(door.b, door.b + 0.02, 0, door.y1, D, 0, '#bdb29c', g.body)
   g.glass(door.a + 0.9, door.a + 3.5, 0, 2.2, D + 0.06, STEEL, 2, true); g.panel(door.a + 4.4, door.a + 6.3, 0, 2.15, D + 0.05, '#2f3b3b', L.plain, g.body); g.panel(door.a + 5.33, door.a + 5.37, 0, 2.15, D + 0.07, '#7f8a88', L.plain, g.mid)
-  letters(g, 'MUSEO HIDRAULICO', 33.45, 1.72, 0.05, 0.05, '#8a6f3f')
+  letters(g, 'MUSEO HIDRAULICO', 33.5, 1.7, 0.054, 0.05, '#8a6f3f', true)
   g.box(0, E, H - 0.12, H, -0.1, 0.07, '#8d8f88', g.body)
   for (const m of POTS) { g.box(m - 0.55, m + 0.55, 0, 0.52, 0.55, 1.15, '#c8b896', g.body, L.stone); g.flat(m - 0.47, m + 0.47, 0.525, 0.63, 1.07, '#5a4636', false, g.mid) }
 }
