@@ -12,6 +12,7 @@ import { GLORIETA_LAMPS, onGlorieta } from './glorieta'
 import type { Navigation } from './navigation'
 import { Copies, join, tinted } from './shapes'
 import { MUSEUM_LAMPS } from './mubam'
+import { lantern, LANTERNS, onTraperia } from './lanterns'
 import { furnished, jail } from './places'
 import { JAIL_LAMPS } from './prison'
 import { ringLamp, RING_LAMPS } from './redonda'
@@ -58,7 +59,7 @@ export class Lights {
     const add = (x: number, z: number, turn: number, reach: number) => {
       const cx = Math.floor(x / 18), cz = Math.floor(z / 18)
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (grid.get(`${cx + a},${cz + b}`)?.some(q => Math.hypot(q[0] - x, q[1] - z) < 17)) return
-      if (!world.isFree(x, z, 0.3) || world.onBridge(x, z) || (!city.sample && (noPosts(x, z) || noLamps(x, z) || inGarden(x, z) || onGlorieta(x, z) || furnished(x, z)))) return
+      if (!world.isFree(x, z, 0.3) || world.onBridge(x, z) || (!city.sample && (noPosts(x, z) || noLamps(x, z) || inGarden(x, z) || onGlorieta(x, z) || furnished(x, z) || onTraperia(x, z)))) return
       const key = `${cx},${cz}`, l = grid.get(key)
       if (l) l.push([x, z])
       else grid.set(key, [[x, z]])
@@ -105,7 +106,7 @@ export class Lights {
       for (const l of tiles.values()) {
         const m = new THREE.Matrix4(), make = (geo: THREE.BufferGeometry, mt: THREE.Material, to: THREE.Object3D, ground = false) => {
           const mesh = new THREE.InstancedMesh(geo, mt, l.length)
-          l.forEach(([x, z, a, reach], i) => mesh.setMatrixAt(i, ground ? m.makeTranslation(x + Math.sin(a) * reach, 0.05, z + Math.cos(a) * reach) : turned ? m.makeRotationY(a).setPosition(x, 0, z) : m.makeTranslation(x, 0, z)))
+          l.forEach(([x, z, a, reach], i) => mesh.setMatrixAt(i, ground && reach < 0 ? m.makeScale(0, 0, 0) : ground ? m.makeTranslation(x + Math.sin(a) * reach, 0.05, z + Math.cos(a) * reach) : turned ? m.makeRotationY(a).setPosition(x, 0, z) : m.makeTranslation(x, 0, z)))
           mesh.computeBoundingSphere()
           to.add(mesh)
           return mesh
@@ -125,6 +126,8 @@ export class Lights {
       stand(acorns, join([turned([[0.24, 0], [0.24, 0.14], [0.19, 0.2], [0.19, 0.3], [0.13, 0.36], [0.115, 1.02], [0.14, 1.06], [0.14, 1.12], [0.08, 1.18], [0.052, 3.86], [0.09, 3.9], [0.07, 3.98], [0.15, 4.1], [0.15, 4.14]], C), turned([[0.225, 4.56], [0.2, 4.64], [0.11, 4.72], [0.04, 4.76], [0.055, 4.82], [0, 4.9]], C)]), turned([[0.13, 4.12], [0.2, 4.2], [0.235, 4.32], [0.24, 4.44], [0.215, 4.57]]), new THREE.Vector3(0, 4.36, 0), 15, 3.4, false)
     }
     if (!city.sample) { const [post, glass] = bridgeLamp(); stand(BRIDGE_LAMPS.map(([x, z]): typeof spots[0] => [x, z, 0.28, 0]), post, glass, new THREE.Vector3(0, 4.05, 0), 13, 3.6, true) }
+    // The street is narrow: only the lanterns of the west side draw their light on the ground.
+    if (!city.sample) for (const [list, y, flowers] of LANTERNS) { const [iron, glass, at] = lantern(y, flowers); stand(list.map(([x, z, a]): typeof spots[0] => [x, z, a, Math.sin(a) > 0 ? 3.1 : -1]), iron, glass, at, 9.5, 2.6, true) }
     if (!city.sample) { // dark steel posts with a glass on top, around the old prison and in the courtyard of the museum
       const steel = '#39434a', list = JAIL_LAMPS.map(([u, v]) => jail(u, v)).concat(MUSEUM_LAMPS).filter(([x, z]) => world.isFree(x, z, 0.15) && !net.onRoad(x, z, 0.3)).map(([x, z]): typeof spots[0] => [x, z, 0, 0])
       stand(list, join([tinted(new THREE.CylinderGeometry(0.09, 0.11, 6.3, 10).translate(0, 3.15, 0), steel), tinted(new THREE.CylinderGeometry(0.1, 0.1, 0.12, 10).translate(0, 6.98, 0), steel)]), tinted(new THREE.CylinderGeometry(0.075, 0.075, 0.62, 10).translate(0, 6.62, 0)), new THREE.Vector3(0, 6.62, 0), 17, 3.4, false)

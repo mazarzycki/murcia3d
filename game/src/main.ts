@@ -36,6 +36,7 @@ import { Gardens, plantSquares } from './gardens'
 import { Glorieta, plantGlorieta } from './glorieta'
 import { floresTables, FlowerSquare, plantFlores } from './flowersquare'
 import { CatalinaSquare, catalinaTables, plantCatalina } from './catalinasquare'
+import { traperiaTables } from './lanterns'
 import { ClaraSquare, plantClara } from './clarasquare'
 import { EulaliaSquare, plantEulalia } from './eulaliasquare'
 import { addDig, Dig } from './dig'
@@ -239,7 +240,7 @@ async function start() {
     ...tram.stops.map(p => [p.x, p.z, 4] as [number, number, number]), ...(['stops', 'taxis', 'benches', 'fountains', 'signals'] as const).flatMap(k => city.street[k].map(p => [p[0], p[1], k === 'stops' ? 5 : 3] as [number, number, number])),
     ...signals.junctions.map(j => [j.x, j.z, 9] as [number, number, number]), ...MISSIONS.flatMap(q => q.steps.flatMap(s => (s.at ? [[s.at[0], s.at[1], 5] as [number, number, number]] : []))),
     [story.home.x, story.home.z, 3], [story.home.road.x, story.home.road.z, 3], [city.spawn[0], city.spawn[1], 4], [arenaDoor.x, arenaDoor.z, 9],
-  ], isChristmas(new Date()), isOld ? [...tables(), ...floresTables(), ...catalinaTables(), ...(hasPlaza ? redondaTables() : [])] : [])
+  ], isChristmas(new Date()), isOld ? [...tables(), ...floresTables(), ...catalinaTables(), ...traperiaTables(), ...(hasPlaza ? redondaTables() : [])] : [])
   const terraces = new Terraces(clutter, world), dogs = new Dogs(scene, world, roads), riders = new Riders(scene, roads, world, signals, dice, e => traffic.leads(e))
   riders.taken = (n, last, h) => traffic.taken(n, last, h)
   const beacons = new Beacons(scene)

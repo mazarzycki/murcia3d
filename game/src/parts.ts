@@ -1,6 +1,6 @@
 import type { Batch } from './chunk'
 import { Front, type Paint, type Win } from './fronts'
-import { colour as tone, type P2 } from './granvia'
+import { colour as tone, under, type P2 } from './granvia'
 import { L } from './textures'
 
 /** What the real houses of the old town share: how one is described, rows of shops and floors of flats. */
@@ -113,6 +113,25 @@ export function figure(g: Front, m: number, y: number, h: number, d: number, c: 
   if (arm) { g.box(m + arm * w * 1.3 - w * 0.25, m + arm * w * 1.3 + w * 0.25, y + h * 0.7, y + h * 0.95, d - w * 0.2, d + w * 0.4, c); g.plate([[m + arm * w * 1.7, y + h * 0.98], [m + arm * w * 1.7, y + h * 1.06], [m - arm * w * 0.9, y + h * 1.24], [m - arm * w * 0.9, y + h * 1.12]], d - w * 0.6, '#a08a6c', g.body, w * 0.45) }
 }
 
+/** A balcony with a round front, w wide. deep: how far the rounded stone below it hangs down. */
+export function belly(g: Front, m: number, w: number, y: number, reach: number, o: { c: string; bars?: string; high?: number; deep?: number; n?: number; thick?: number }) {
+  const n = o.n ?? 8, i = g.row.wall(m), k = tone(o.c), dark = tone(under(o.c)), iron = tone(o.bars ?? IRON), high = o.high ?? 1, deep = o.deep ?? 0.28, thick = o.thick ?? 0.13
+  const line = Array.from({ length: n + 1 }, (_, j): P2 => { const a = Math.PI - (j / n) * Math.PI; return [m + (Math.cos(a) * w) / 2, reach * Math.pow(Math.sin(a), 0.62)] }), N = g.row.normal(m, i), along: P2 = [N[1], -N[0]]
+  const at = (p: P2, f = 1, out = 1) => g.row.point(m + (p[0] - m) * f, p[1] * out, i), mid = g.row.point(m, 0, i), b = g.body, top = b.count
+  b.vert(mid[0], y, mid[1], 0, 1, 0, k, 0.1, 0.1, L.plain); for (const p of line) { const q = at(p); b.vert(q[0], y, q[1], 0, 1, 0, k, 0.1, 0.1, L.plain) }
+  let u = 0
+  for (let j = 0; j < n; j++) {
+    b.idx.push(top, top + j + 1, top + j + 2, top, top + j + 2, top + j + 1)
+    const p = line[j], q = line[j + 1], l = Math.hypot(q[0] - p[0], q[1] - p[1]), ns = -(q[1] - p[1]) / l, nd = (q[0] - p[0]) / l, nx = along[0] * ns + N[0] * nd, nz = along[1] * ns + N[1] * nd
+    const [A, B, C, D] = [at(p), at(q), at(q, 0.42, 0.2), at(p, 0.42, 0.2)], e = b.count
+    for (const [r, v] of [[A, y - thick], [B, y - thick], [B, y], [A, y]] as const) b.vert(r[0], v, r[1], nx, 0, nz, k, 0.1, 0.1, L.plain)
+    for (const [r, v] of [[D, y - thick - deep], [C, y - thick - deep], [B, y - thick], [A, y - thick]] as const) b.vert(r[0], v, r[1], nx * 0.6, -0.8, nz * 0.6, dark, 0.1, 0.1, L.plain, 0.9)
+    for (const f of [e, e + 4]) b.idx.push(f, f + 1, f + 2, f, f + 2, f + 3)
+    const [E, F] = [at(p, 0.97, 0.95), at(q, 0.97, 0.95)], t = g.rails, h = t.count
+    for (const [r, v, s, z] of [[E, y, u, 0], [F, y, u + l, 0], [F, y + high, u + l, 1], [E, y + high, u, 1]] as const) t.vert(r[0], v, r[1], nx, 0, nz, iron, s, z, 0)
+    t.idx.push(h, h + 1, h + 2, h, h + 2, h + 3); u += l
+  }
+}
 /** Capital letters from straight strokes, s: left edge, one is 5 wide and 7 high. */
 export function letters(g: Front, text: string, s: number, y: number, u: number, d: number, c: string) {
   const F: Record<string, number[][]> = { C: [[0, 0.8, 1, 6.2], [0.6, 6, 4.6, 7], [0.6, 0, 4.6, 1]], S: [[0, 4, 1, 6.4], [0.6, 6, 4.6, 7], [0.6, 3, 4.4, 4], [4, 0.6, 5, 3], [0.2, 0, 4.4, 1]], I: [[2, 0, 3, 7]], N: [[0, 0, 1, 7], [4, 0, 5, 7], [1, 4.2, 2.2, 6.2], [1.9, 2.6, 3.1, 4.6], [2.8, 0.9, 4, 3]], T: [[0, 6, 5, 7], [2, 0, 3, 6]], E: [[0, 0, 1, 7], [1, 0, 4.4, 1], [1, 3, 3.8, 4], [1, 6, 4.4, 7]], A: [[0, 0, 1, 6], [4, 0, 5, 6], [0.6, 6, 4.4, 7], [1, 2.6, 4, 3.5]], R: [[0, 0, 1, 7], [1, 6, 4.2, 7], [4, 4, 5, 6.4], [1, 3, 4.2, 4], [3.6, 0, 4.7, 3]], O: [[0, 0.8, 1, 6.2], [4, 0.8, 5, 6.2], [0.6, 6, 4.4, 7], [0.6, 0, 4.4, 1]], L: [[0, 0, 1, 7], [1, 0, 4.4, 1]], U: [[0, 0.8, 1, 7], [4, 0.8, 5, 7], [0.6, 0, 4.4, 1]], P: [[0, 0, 1, 7], [1, 6, 4.2, 7], [4, 3.9, 5, 6.4], [1, 3.3, 4.2, 4.2]], D: [[0, 0, 1, 7], [1, 6, 4, 7], [1, 0, 4, 1], [4, 0.8, 5, 6.2]], B: [[0, 0, 1, 7], [1, 6, 4, 7], [1, 3, 4, 4], [1, 0, 4, 1], [3.9, 3.8, 4.9, 6.4], [4, 0.6, 5, 3.2]], V: [[0, 3.2, 1, 7], [4, 3.2, 5, 7], [0.7, 1.4, 1.8, 3.6], [3.2, 1.4, 4.3, 3.6], [1.6, 0, 3.4, 1.7]], G: [[0, 0.8, 1, 6.2], [0.6, 6, 4.6, 7], [0.6, 0, 4.4, 1], [4, 0.6, 5, 3.4], [2.7, 2.6, 4.4, 3.5]], F: [[0, 0, 1, 7], [1, 3, 3.8, 4], [1, 6, 4.4, 7]], M: [[0, 0, 1, 7], [4.6, 0, 5.6, 7], [1, 5, 2.3, 6.6], [3.3, 5, 4.6, 6.6], [2.2, 3.8, 3.4, 5.4]] }
