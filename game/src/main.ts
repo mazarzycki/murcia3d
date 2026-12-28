@@ -50,6 +50,7 @@ import { plantBanks, River } from './river'
 import { loadHill } from './hill'
 import { loadHorizon } from './horizon'
 import { addPlaza, PLAZA, Plaza, wallOff } from './plaza'
+import { Redonda, redondaTables } from './redonda'
 import { Beacons, furniture } from './street'
 import { Taxi } from './taxi'
 import { Delivery, SPACE } from './delivery'
@@ -152,6 +153,7 @@ async function start() {
   if (squares && gardens && florida && glorieta && segura) scene.add(squares.group, gardens.group, florida.group, glorieta.group, segura.group)
   if (flores) scene.add(flores.group)
   if (puentes && catalina && clara && eulalia && centre) scene.add(puentes.group, catalina.group, clara.group, eulalia.group, centre.group)
+  const redonda = hasPlaza && isOld ? new Redonda(world, city) : null; if (redonda) scene.add(redonda.group)
   if (dig) { scene.add(dig.group); guardJuan(world); guardEsteban(world); guardMuseum(world); guardPrison(world) }
   for (const m of scenery.standOut) cut(world, m.geometry.getAttribute('position').array, m.geometry.index?.array ?? null)
   const lights = new Lights(scene, city, world, roads)
@@ -237,7 +239,7 @@ async function start() {
     ...tram.stops.map(p => [p.x, p.z, 4] as [number, number, number]), ...(['stops', 'taxis', 'benches', 'fountains', 'signals'] as const).flatMap(k => city.street[k].map(p => [p[0], p[1], k === 'stops' ? 5 : 3] as [number, number, number])),
     ...signals.junctions.map(j => [j.x, j.z, 9] as [number, number, number]), ...MISSIONS.flatMap(q => q.steps.flatMap(s => (s.at ? [[s.at[0], s.at[1], 5] as [number, number, number]] : []))),
     [story.home.x, story.home.z, 3], [story.home.road.x, story.home.road.z, 3], [city.spawn[0], city.spawn[1], 4], [arenaDoor.x, arenaDoor.z, 9],
-  ], isChristmas(new Date()), isOld ? [...tables(), ...floresTables(), ...catalinaTables()] : [])
+  ], isChristmas(new Date()), isOld ? [...tables(), ...floresTables(), ...catalinaTables(), ...(hasPlaza ? redondaTables() : [])] : [])
   const terraces = new Terraces(clutter, world), dogs = new Dogs(scene, world, roads), riders = new Riders(scene, roads, world, signals, dice, e => traffic.leads(e))
   riders.taken = (n, last, h) => traffic.taken(n, last, h)
   const beacons = new Beacons(scene)
@@ -1789,7 +1791,7 @@ async function start() {
     bikes.draw(cars, eye, dt)
     signals.draw(scene, eye)
     tram.draw(eye, daylight.night)
-    plaza?.draw(eye, now / 1000, daylight.night)
+    plaza?.draw(eye, now / 1000, daylight.night); redonda?.draw(eye, daylight.night)
     squares?.draw(eye, driving ?? player, now / 1000)
     gardens?.draw(eye)
     florida?.draw(eye, now / 1000)

@@ -11,6 +11,8 @@ const MONTEAGUDO: P2[] = [[2586, -3994], [2614, -3994], [2627, -3967], [2614, -3
 const JUAN: P2[] = [[9.6, 47.2], [12.2, 48.8], [25.8, 43.6], [45, 32.8], [51, 31.4], [52.4, 38], [54, 45], [45.4, 50], [48.8, 57.7], [52.9, 66.2], [53, 79.2], [42, 82.3], [20.4, 75.4], [18.7, 63.2]]
 /** The excavation of San Esteban, the same as DIG in mapbuilder/four_places.py, and the depth of its floor. */
 export const DIG: P2[] = [[-524, -551], [-470, -565.5], [-428.5, -575], [-422, -569], [-396.5, -546], [-394, -518], [-393.5, -469], [-415.5, -471.5], [-424, -478], [-453, -478], [-457.8, -509], [-466.5, -515], [-507, -507.5], [-524, -503.5]], DEEP = -2.2
+/** Height of the lawns on Plaza Circular. */
+export const LAWN = 0.34
 /** Around the excavation, the palace and the church. */
 const ESTEBAN: P2[] = [[-526, -555], [-428, -579], [-393, -549], [-391, -462], [-417, -455], [-419, -434], [-455, -430.4], [-490, -424], [-507, -446], [-513, -497], [-526, -500]]
 const MUSEUM: P2[] = [[370, -354], [380.6, -347.2], [405.8, -357.3], [414.6, -346], [425, -350.6], [421, -361], [416, -371.6], [392, -380], [406.75, -366], [384.3, -356.4], [374.9, -352.4]]
@@ -22,4 +24,6 @@ const inside = (a: P2[], x: number, z: number) => { let on = false; for (let i =
 export const onFlores = (x: number, z: number) => inside(FLORES, x, z)
 export const onCatalina = (x: number, z: number) => inside(CATALINA, x, z)
 /** On any of these squares. */
-export const furnished = (x: number, z: number) => [FLORES, CATALINA, CLARA, EULALIA, MONTEAGUDO, JUAN, ESTEBAN, MUSEUM, JAIL].some(a => inside(a, x, z))
+export const furnished = (x: number, z: number) => [FLORES, CATALINA, CLARA, EULALIA, MONTEAGUDO, JUAN, ESTEBAN, MUSEUM, JAIL].some(a => inside(a, x, z)) || Math.hypot(x + 198.2, z + 937.6) < 68.5 // the last one is Plaza Circular
+/** Rails and flower beds between the path and the traffic on Plaza Circular: people cross them only on the footpaths. */
+export const alongRedonda = (x: number, z: number) => { const d = Math.hypot(x + 198.2, z + 937.6); return d > 59.2 && d < 71 }

@@ -21,7 +21,7 @@ export class Tram {
   private body: Copies; private cab: Copies; private lamps: Copies; private bulb = new THREE.MeshBasicMaterial({ color: '#fff3d0', toneMapped: false })
 
   constructor(city: City, world: Collision) {
-    const green = '#3f9b4f', white = '#f3f4f1', dark = '#1c242a', grey = '#6e7478', mat = new THREE.MeshLambertMaterial({ vertexColors: true })
+    const green = '#a3c52f', white = '#b8d64a', dark = '#1c242a', grey = '#6e7478', mat = new THREE.MeshLambertMaterial({ vertexColors: true })
     const wall = (len: number, z = 0) => [box(HALF * 2, 0.75, len, 0, 0.7, z, green), box(HALF * 2, 0.35, len, 0, 1.22, z, white), box(HALF * 2 - 0.04, 1.05, len, 0, 1.9, z, dark), box(HALF * 2, 0.45, len, 0, 2.62, z, white), box(HALF * 2 - 0.5, 0.3, len - 0.8, 0, 2.98, z, grey)]
     const posts = (len: number) => [-1, 1].flatMap(s => [-0.5, -0.17, 0.17, 0.5].map(k => box(0.05, 1.07, 0.14, s * HALF, 1.9, k * len, white)))
     this.body = new Copies(this.group, join([...wall(PART - 0.5), ...posts(PART - 0.5), box(HALF * 2 - 0.35, 2.3, 0.5, 0, 1.75, PART / 2 - 0.25, '#33383c'), box(HALF * 2 - 0.5, 0.35, PART - 2, 0, 0.25, 0, '#26292c')]), mat, UNITS * 2 * PARTS)
@@ -72,7 +72,7 @@ export class Tram {
       for (let i = 0; i < UNITS; i++) { const d = t.stops[0].d + ((t.stops[t.stops.length - 1].d - t.stops[0].d) * i) / UNITS; this.units.push({ track: t, d, v: 0, wait: 0, next: t.stops.findIndex(s => s.d >= d - 1), bell: 0 }) }
     }
     // A shelter beside each track, and one place per stop where you get on.
-    const steel = '#50565b', shelter = join([box(6, 0.1, 1.7, 0, 2.6, 0, steel), box(5.8, 1.8, 0.05, 0, 1.4, -0.75, '#9fc0c9'), ...[-2.8, 0, 2.8].map(x => box(0.1, 2.6, 0.1, x, 1.3, -0.75, steel)), box(3, 0.08, 0.42, -1, 0.5, -0.45, '#8a6a48'), box(0.09, 3.1, 0.09, 3.4, 1.55, 0.3, steel), box(0.7, 0.7, 0.06, 3.4, 2.9, 0.3, '#3f9b4f')]), at: THREE.Matrix4[] = []
+    const steel = '#50565b', shelter = join([box(6, 0.1, 1.7, 0, 2.6, 0, steel), box(5.8, 1.8, 0.05, 0, 1.4, -0.75, '#9fc0c9'), ...[-2.8, 0, 2.8].map(x => box(0.1, 2.6, 0.1, x, 1.3, -0.75, steel)), box(3, 0.08, 0.42, -1, 0.5, -0.45, '#8a6a48'), box(0.09, 3.1, 0.09, 3.4, 1.55, 0.3, steel), box(0.7, 0.7, 0.06, 3.4, 2.9, 0.3, '#a3c52f'), box(6.02, 0.14, 0.05, 0, 2.6, 0.86, '#a3c52f')]), at: THREE.Matrix4[] = []
     for (const [name, x, z] of STOPS) {
       let spot: (Vec & { heading: number }) | null = null
       for (const t of this.tracks) for (const along of [-6, 0, 6, -12, 12]) {

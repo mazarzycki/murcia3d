@@ -1,5 +1,6 @@
 import type { Collision, Vec } from './collision'
 import type { Navigation } from './navigation'
+import { alongRedonda } from './places'
 
 /** along: on a pavement or footpath. corner: around a street corner. cross: over the roadway. */
 export interface Link { n: number; d: number; kind: 'along' | 'corner' | 'cross' }
@@ -36,6 +37,7 @@ export class Sidewalks {
         const n = Math.max(1, Math.ceil((d - from - to) / 4))
         for (let k = 0; k <= n; k++) {
           const at = from + ((d - from - to) * k) / n, p = spot(at, o)
+          if (t.road && alongRedonda(p.x, p.z)) return false
           if (this.world.clear(spot(at, 0), spot(at, o + Math.sign(o) * 0.3), 0.5) < 1 || !this.world.isFree(p.x, p.z, 0.25)) return false
           if (t.road && Math.abs(o) > t.w / 2 && net.onRoad(p.x, p.z, near)) bad++
         }

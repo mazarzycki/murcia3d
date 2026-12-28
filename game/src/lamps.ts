@@ -14,6 +14,7 @@ import { Copies, join, tinted } from './shapes'
 import { MUSEUM_LAMPS } from './mubam'
 import { furnished, jail } from './places'
 import { JAIL_LAMPS } from './prison'
+import { ringLamp, RING_LAMPS } from './redonda'
 import { JUAN_LAMPS } from './sanjuan'
 import { BRIDGE_LAMPS, bridgeLamp } from './puentes'
 import { noPosts } from './squares'
@@ -115,7 +116,10 @@ export class Lights {
         make(new THREE.PlaneGeometry(1, 1), halos, this.pool).renderOrder = 3
       }
     }
-    stand(spots.filter(s => s[1] >= DRY && !acorns.includes(s)), post, bulb, new THREE.Vector3(0, 4.56, 0), 15, 3.4, false)
+    const ring = city.sample ? [] : spots.filter(([x, z]) => Math.hypot(x + 198.2, z + 937.6) < 108) // the pavement around Plaza Circular
+    if (!city.sample) for (const [x, z, a] of RING_LAMPS) if (world.isFree(x, z, 0.2) && !net.onRoad(x, z, 0.3)) { const s: (typeof spots)[0] = [x, z, a, 1.7]; spots.push(s); ring.push(s) }
+    if (ring.length) { const [mast, glass, at] = ringLamp(); stand(ring, mast, glass, at, 21, 4, true) }
+    stand(spots.filter(s => s[1] >= DRY && !acorns.includes(s) && !ring.includes(s)), post, bulb, new THREE.Vector3(0, 4.56, 0), 15, 3.4, false)
     if (acorns.length) {
       const C = '#24272a', turned = (p: [number, number][], c?: string, n = 12) => tinted(new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), n), c)
       stand(acorns, join([turned([[0.24, 0], [0.24, 0.14], [0.19, 0.2], [0.19, 0.3], [0.13, 0.36], [0.115, 1.02], [0.14, 1.06], [0.14, 1.12], [0.08, 1.18], [0.052, 3.86], [0.09, 3.9], [0.07, 3.98], [0.15, 4.1], [0.15, 4.14]], C), turned([[0.225, 4.56], [0.2, 4.64], [0.11, 4.72], [0.04, 4.76], [0.055, 4.82], [0, 4.9]], C)]), turned([[0.13, 4.12], [0.2, 4.2], [0.235, 4.32], [0.24, 4.44], [0.215, 4.57]]), new THREE.Vector3(0, 4.36, 0), 15, 3.4, false)
