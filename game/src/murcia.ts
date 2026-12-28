@@ -35,15 +35,6 @@ const CARDS: [find: string, title: string, fact: string, /** For sights that the
   ['Museo de Bellas Artes de Murcia', 'Museo de Bellas Artes', 'The building by Pedro Cerdán opened in 1910 where a convent had stood. The two old portals in its courtyard come from the Contraste de la Seda, which stood on Plaza de Santa Catalina.', [404, -361.4]],
   ['Centro de Cultura Contemporánea Cárcel Vieja', 'Cárcel Vieja', 'The old provincial prison, in use from 1929 to 1981. After the Civil War thousands of people were held here, and hundreds were shot. Since 2025 it has been a Place of Democratic Memory. Today it shows contemporary art.', [-335.2, -908.7]],
 ]
-/** The tour as the About page lists it. Every postcard belongs to one walk. */
-export const WALKS: [title: string, ids: string[]][] = [
-  ['Around the Cathedral', ['Cathedral', 'Palacio Episcopal', 'San Juan de Dios', 'Town Hall', 'Real Casino', 'Calle Trapería']],
-  ['Squares of the old town', ['Plaza de las Flores', 'Plaza de Santo Domingo', 'Casa Cerdá', 'Teatro Romea']],
-  ['Along the Segura', ['Puente Viejo', 'Entierro de la Sardina', 'Molinos del Río', 'Puente Nuevo', 'Jardín de Floridablanca', 'Palacio Almudí', 'Mercado de Verónicas']],
-  ['Medieval walls and Monteagudo', ['Muralla de Verónicas', 'Muralla de Santa Eulalia', 'San Esteban', 'Santa Clara la Real', 'Monteagudo', 'Cristo de Monteagudo']],
-  ['Art and memory', ['Museo de Bellas Artes', 'Museo Ramón Gaya', 'Cárcel Vieja']],
-  ['Sport and the newer city', ['Plaza de Toros', 'La Condomina', 'Plaza Circular', 'Nueva Condomina']],
-]
 export interface Card extends Vec { id: string; fact: string; /** Its name in the map data. */ place: string }
 export interface Spot extends Vec { name: string; kind: 'garage' | 'delivery' | 'race'; id?: string }
 

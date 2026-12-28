@@ -1,6 +1,7 @@
 import { inGarden } from './floridablanca'
 import { ownBenches } from './gardens'
 import { onAvenue } from './avenue'
+import { paintSmall } from './fans'
 import { furnished } from './places'
 import { onGlorieta } from './glorieta'
 import { KICK, MOTORCYCLE, parked, SCOOTER } from './bikes'
@@ -17,7 +18,7 @@ import type { Vehicle } from './vehicle'
  * Everything that stands around in the streets: café terraces, planters, bins, benches, scooters, posters, signs, containers and the
  * goods in front of some shops. Light things fly away when a car hits them, heavy ones are solid.
  */
-type Kind = 'table' | 'parasol' | 'chair' | 'board' | 'planter' | 'tree' | 'bin' | 'bench' | 'scooter' | 'motorbike' | 'kick' | 'container' | 'crates' | 'pots' | 'poster0' | 'poster1' | 'poster2' | 'parking' | 'noentry' | 'speed'
+type Kind = 'table' | 'parasol' | 'chair' | 'board' | 'planter' | 'tree' | 'bin' | 'bench' | 'scooter' | 'motorbike' | 'kick' | 'container' | 'crates' | 'pots' | 'poster0' | 'poster1' | 'poster2' | 'poster3' | 'poster4' | 'poster5' | 'parking' | 'noentry' | 'speed'
 export interface Item { kind: Kind; x: number; z: number; a: number; c: THREE.Color | null; fly: Flight | null; /** Chairs belong to a table. */ table?: Item }
 interface Flight { x: number; y: number; z: number; vx: number; vy: number; vz: number; turn: THREE.Quaternion; axis: THREE.Vector3; spin: number; still: boolean }
 /** max: how many are drawn at once. size: for bumping into it. solid: does not move. */
@@ -25,7 +26,7 @@ const TRAITS: Record<Kind, { max: number; size: number; solid?: boolean; printed
   table: { max: 90, size: 0.4, low: 0.35 }, parasol: { max: 50, size: 0.4, low: 0.9 }, chair: { max: 160, size: 0.28, low: 0.3 }, board: { max: 40, size: 0.3, low: 0.2 },
   planter: { max: 90, size: 0.42, low: 0.3 }, tree: { max: 60, size: 0.32, low: 0.4 }, bin: { max: 70, size: 0.26, low: 0.25 }, bench: { max: 60, size: 0.6, low: 0.25 }, scooter: { max: 60, size: 0.45, low: 0.35 }, motorbike: { max: 40, size: 0.45, low: 0.35 }, kick: { max: 40, size: 0.3, low: 0.12 },
   container: { max: 40, size: 0.72, solid: true, low: 0.5 }, crates: { max: 24, size: 0.6, low: 0.35 }, pots: { max: 24, size: 0.6, low: 0.25 },
-  poster0: { max: 16, size: 0.5, solid: true, printed: true, low: 1 }, poster1: { max: 16, size: 0.5, solid: true, printed: true, low: 1 }, poster2: { max: 16, size: 0.5, solid: true, printed: true, low: 1 },
+  poster0: { max: 16, size: 0.5, solid: true, printed: true, low: 1 }, poster1: { max: 16, size: 0.5, solid: true, printed: true, low: 1 }, poster2: { max: 16, size: 0.5, solid: true, printed: true, low: 1 }, poster3: { max: 16, size: 0.5, solid: true, printed: true, low: 1 }, poster4: { max: 16, size: 0.5, solid: true, printed: true, low: 1 }, poster5: { max: 16, size: 0.5, solid: true, printed: true, low: 1 },
   parking: { max: 24, size: 0.12, printed: true, low: 0.2 }, noentry: { max: 24, size: 0.12, printed: true, low: 0.2 }, speed: { max: 24, size: 0.12, printed: true, low: 0.2 },
 }
 const CELL = 40, REACH = 135
@@ -61,20 +62,21 @@ function shapes(christmas: boolean): Partial<Record<Kind, THREE.BufferGeometry>>
     pots: join([[-0.55, 0.1, 0], [0, 0.2, 1], [0.55, 0.05, 2], [-0.28, -0.25, 3], [0.3, -0.28, 4]].flatMap(([x, z, k]) => { const h = k > 2 ? 0.42 : 0.24; return [cyl(0.17, 0.13, h, x, 0, z, ['#b5633f', '#8f9aa0', '#c97a50'][k % 3], 12), ...leaves(12, x, h + 0.14, z, 0.17, 0.1, 0.07, green, k + 20), ...leaves(10, x, h + 0.2, z, 0.17, 0.09, 0.05, [['#e8506a', '#ffd3dc'], ['#f5d23a', '#fff3b0'], ['#8f5bd0', '#d9c4f5'], ['#c8202c', '#f0665a'], ['#ffffff', '#f3e9d2']][k], k + 30)] })),
   }
 }
+const SMALL = ['vamos', 'pepper', 'match', 'kids'] as const
+/** Where each poster is in the shared picture: the game, four times Real Murcia, and the market. */
+const PICTURES: [number, number, number, number][] = [[0, 0, 256, 384], [0, 512, 256, 384], [512, 0, 256, 384], [256, 512, 256, 384], [512, 512, 256, 384], [768, 512, 256, 384]]
 /** Posters and road signs share one picture. */
 function printed() {
   const c = document.createElement('canvas')
-  c.width = 1024; c.height = 512
+  c.width = 1024; c.height = 1024
   const g = c.getContext('2d')!, words = (t: string, x: number, y: number, size: number, colour: string, face = '"Yeseva One", Georgia, serif', wide = 220) => { g.font = `${size}px ${face}`; g.fillStyle = colour; g.textAlign = 'center'; g.fillText(t, x, y, wide) }
   const paint = () => {
-    g.clearRect(0, 0, 1024, 512)
+    g.clearRect(0, 0, 1024, 1024)
+    SMALL.forEach((k, i) => paintSmall(g, k, i * 256, 512)) // Real Murcia
     const sky = g.createLinearGradient(0, 0, 0, 384); sky.addColorStop(0, '#2f6fb0'); sky.addColorStop(0.6, '#ffb36b'); sky.addColorStop(1, '#f7e0b0')
     g.fillStyle = sky; g.fillRect(0, 0, 256, 384) // the game itself
     g.fillStyle = '#7a4a30'; g.fillRect(108, 120, 40, 210); g.beginPath(); g.arc(128, 122, 22, Math.PI, 0); g.fill(); g.fillRect(125, 74, 6, 30); g.fillStyle = '#5a3524'; for (let i = 0; i < 9; i++) g.fillRect(i * 30, 262 + ((i * 37) % 40), 31, 130)
     words('MURCIA', 128, 50, 50, '#fff'); words('Mundo abierto', 128, 356, 27, '#ffe79a')
-    g.fillStyle = '#b01e26'; g.fillRect(256, 0, 256, 384); g.fillStyle = '#c9363a'; for (let i = 0; i < 6; i++) g.fillRect(276 + i * 40, 0, 18, 384)
-    g.fillStyle = '#f6f4ee'; g.beginPath(); g.arc(384, 178, 62, 0, 7); g.fill(); g.fillStyle = '#22242a'; for (let i = 0; i < 6; i++) { const a = i * 1.047; g.beginPath(); g.arc(384 + Math.cos(a) * 46, 178 + Math.sin(a) * 46, 13, 0, 7); g.fill() } g.beginPath(); g.arc(384, 178, 17, 0, 7); g.fill()
-    words('REAL MURCIA', 384, 66, 34, '#fff', '700 34px Rubik, Arial, sans-serif'.replace(/^700 34px /, '')); words('Nueva Condomina', 384, 300, 27, '#fff'); words('¡Animar!', 384, 346, 36, '#ffd02e')
     g.fillStyle = '#f7e9b8'; g.fillRect(512, 0, 256, 384); g.fillStyle = '#f3cf35'; for (const [x, y, r] of [[600, 170, 58], [690, 220, 48]]) { g.beginPath(); g.ellipse(x, y, r, r * 0.76, -0.4, 0, 7); g.fill() } g.fillStyle = '#3f7a34'; g.beginPath(); g.ellipse(650, 118, 46, 17, 0.5, 0, 7); g.fill()
     words('La huerta', 640, 66, 46, '#2f6b3a'); words('en tu mesa', 640, 316, 34, '#2f6b3a'); words('Mercado de Verónicas', 640, 356, 22, '#7a4a30')
     const disc = (x: number, r: number, k: string) => { g.fillStyle = k; g.beginPath(); g.arc(x, 64, r, 0, 7); g.fill() }
@@ -88,11 +90,11 @@ function printed() {
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 8
   void document.fonts?.load('44px "Yeseva One"').then(() => { paint(); t.needsUpdate = true }).catch(() => {})
-  const uv = (g_: THREE.BufferGeometry, x: number, y: number, w: number, h: number) => { const a = g_.getAttribute('uv'); for (let i = 0; i < a.count; i++) a.setXY(i, (x + a.getX(i) * w) / 1024, 1 - (y + (1 - a.getY(i)) * h) / 512); return g_.index ? g_.toNonIndexed() : g_ }
+  const uv = (g_: THREE.BufferGeometry, x: number, y: number, w: number, h: number) => { const a = g_.getAttribute('uv'); for (let i = 0; i < a.count; i++) a.setXY(i, (x + a.getX(i) * w) / 1024, 1 - (y + (1 - a.getY(i)) * h) / 1024); return g_.index ? g_.toNonIndexed() : g_ }
   const metal = (g_: THREE.BufferGeometry, dark = true) => uv(g_, dark ? 920 : 790, dark ? 160 : 280, 60, 50)
-  const poster = (k: number) => join([metal(new THREE.BoxGeometry(1.3, 2, 0.16).translate(0, 1.6, 0)), metal(new THREE.BoxGeometry(0.5, 0.62, 0.12).translate(0, 0.3, 0)), uv(new THREE.PlaneGeometry(1.16, 1.78).translate(0, 1.6, 0.085), k * 256, 0, 256, 384), uv(new THREE.PlaneGeometry(1.16, 1.78).rotateY(Math.PI).translate(0, 1.6, -0.085), ((k + 1) % 3) * 256, 0, 256, 384)])
+  const poster = (k: number) => join([metal(new THREE.BoxGeometry(1.1, 1.78, 0.14).translate(0, 1.6, 0)), metal(new THREE.BoxGeometry(0.5, 0.74, 0.1).translate(0, 0.36, 0)), uv(new THREE.PlaneGeometry(1.02, 1.6).translate(0, 1.6, 0.075), ...PICTURES[k]), uv(new THREE.PlaneGeometry(1.02, 1.6).rotateY(Math.PI).translate(0, 1.6, -0.075), ...PICTURES[(k + 1) % 6])])
   const sign = (x: number, y: number, round: boolean) => { const face = () => (round ? new THREE.CircleGeometry(0.31, 20) : new THREE.PlaneGeometry(0.58, 0.58)); return join([metal(new THREE.CylinderGeometry(0.03, 0.03, 2.55, 7).translate(0, 1.27, 0), false), uv(face().translate(0, 2.3, 0.045), x, y, 128, 128), metal(face().rotateY(Math.PI).translate(0, 2.3, 0.035), false)]) }
-  return { t, geo: { poster0: poster(0), poster1: poster(1), poster2: poster(2), parking: sign(764, 0, false), noentry: sign(892, 0, true), speed: sign(764, 128, true) } as Partial<Record<Kind, THREE.BufferGeometry>> }
+  return { t, geo: { poster0: poster(0), poster1: poster(1), poster2: poster(2), poster3: poster(3), poster4: poster(4), poster5: poster(5), parking: sign(764, 0, false), noentry: sign(892, 0, true), speed: sign(764, 128, true) } as Partial<Record<Kind, THREE.BufferGeometry>> }
 }
 
 const SCOOTERS = ['#c8372d', '#f4f3ef', '#2f5d8a', '#e0a526', '#1f2124', '#7fb0a0'], WASTE = ['#2f7d4a', '#e2b326', '#2a6fb0', '#7a5a3c'], PARASOLS = ['#b3262e', '#f3ead2', '#1f6b4a', '#e2a63b', '#2f5d8a'], CHAIRS = ['#f1eee6', '#b98a55', '#3b4146', '#c8372d'], POTS = ['#a9a49a', '#b5633f', '#6f777b', '#e6e0d2']
@@ -155,23 +157,29 @@ export class Clutter {
       for (const q of rings) for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if (q[i + 1] > z !== q[j + 1] > z && x < ((q[j] - q[i]) * (z - q[i + 1])) / (q[j + 1] - q[i + 1]) + q[i]) inside = !inside
       return inside
     })
+    /** Posters are thin. While the streets are being filled they count as a square, so that nothing else stands too close. */
+    const posters: [number, number, number][] = [], free = (x: number, z: number, size: number) => world.isFree(x, z, size) && !posters.some(([px, pz]) => {
+      const u = Math.abs(x - px), v = Math.abs(z - pz), q = 0.4
+      return u < 2 && v < 2 && (u < q && v < q ? q - Math.max(u, v) : Math.hypot(Math.max(0, u - q), Math.max(0, v - q))) < size
+    })
     let below = true // first the tables below the awnings, then everything else
     /** gap: distance to the line where people walk. */
-    const fits = (x: number, z: number, size: number, gap: number) => world.isFree(x, z, size) && !net.onRoad(x, z, size * 0.8) && !walked(x, z, gap) && !kept(x, z, size) && !world.onBridge(x, z) && !isBare(x, z) && !isBare(x + size, z) && !isBare(x - size, z) && !isBare(x, z + size) && !isBare(x, z - size)
+    const fits = (x: number, z: number, size: number, gap: number) => free(x, z, size) && !net.onRoad(x, z, size * 0.8) && !walked(x, z, gap) && !kept(x, z, size) && !world.onBridge(x, z) && !isBare(x, z) && !isBare(x + size, z) && !isBare(x - size, z) && !isBare(x, z + size) && !isBare(x, z - size)
     const put = (kind: Kind, x: number, z: number, a: number, c: string | null = null, own = true) => {
       const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`, item: Item = { kind, x, z, a, c: c ? new THREE.Color(c) : null, fly: null }, l = this.cells.get(key)
       if (inGarden(x, z) || (!below && (onGlorieta(x, z) || furnished(x, z) || onAvenue(x, z))) || ((kind === 'bench' || kind === 'planter') && ownBenches(x, z))) return item // these places have their own furniture
       if (l) l.push(item); else this.cells.set(key, [item])
       this.count++
       if (own) mark(x, z, TRAITS[kind].size)
-      if (TRAITS[kind].solid) world.addPost(x, z, TRAITS[kind].size * 0.8)
+      if (kind.startsWith('poster')) posters.push([x, z, a])
+      else if (TRAITS[kind].solid) world.addPost(x, z, TRAITS[kind].size * 0.8)
       return item
     }
     const pick = <T,>(l: T[]) => l[Math.floor(r() * l.length)]
 
     // Under the awnings of the squares around the Cathedral
     for (const t of tables) {
-      if (!world.isFree(t.x, t.z, 0.7)) continue
+      if (!free(t.x, t.z, 0.7)) continue
       const table = put('table', t.x, t.z, t.a), seat = CHAIRS[Math.floor(Math.abs(t.x) / 9) % 3], n = more() < 0.4 ? 4 : 3, turn = t.a + more() * 0.4
       for (let m = 0; m < n; m++) { const a = turn + (m * 6.2832) / n; put('chair', t.x + Math.sin(a) * 0.72, t.z + Math.cos(a) * 0.72, a + Math.PI + (more() - 0.5) * 0.4, seat, false).table = table }
     }
@@ -198,7 +206,7 @@ export class Clutter {
               const table = put('table', x, z, r() * 6)
               if (row > 3 || s >= 0) put('parasol', x, z, r() * 6, c, false)
               const turn = r() * 6
-              for (let m = 0; m < 2 + Math.floor(r() * 2); m++) { const a = turn + m * 2.09, X = x + Math.sin(a) * 0.68, Z = z + Math.cos(a) * 0.68; if (world.isFree(X, Z, 0.25)) put('chair', X, Z, a + Math.PI + (r() - 0.5) * 0.5, seat, false).table = table }
+              for (let m = 0; m < 2 + Math.floor(r() * 2); m++) { const a = turn + m * 2.09, X = x + Math.sin(a) * 0.68, Z = z + Math.cos(a) * 0.68; if (free(X, Z, 0.25)) put('chair', X, Z, a + Math.PI + (r() - 0.5) * 0.5, seat, false).table = table }
             }
             if (r() < 0.6) { const [x, z] = spot(mid - wide * 0.42, 1); if (fits(x, z, 0.35, 0.6)) put('board', x, z, out + (r() - 0.5) * 0.7) }
           } else if (shop === 1 || shop === 6) { const [x, z] = spot(mid - wide * 0.14, 0.62); if (fits(x, z, 0.5, 0.95)) put(shop === 1 ? 'crates' : 'pots', x, z, out) }
@@ -221,11 +229,11 @@ export class Clutter {
             if (luck < 0.2) { const [x, z] = at(0, 0.42); if (fits(x, z, 0.24, 0.42)) put('bin', x, z, road) }
             else if (luck < 0.36) { const [x, z] = at(0, 0.5); if (fits(x, z, 0.4, 0.55)) put('planter', x, z, road, pick(POTS)) }
             else if (luck < 0.5) { for (const off of [2.5, 3.4, 0.55]) { const [x, z] = at(0, off); if (!fits(x, z, 0.75, off < 1 ? 0.6 : 0.8)) continue; put('bench', x, z, road + (off > 1 ? 0 : Math.PI)); break } }
-            else if (luck < 0.62 && town) { const n = 1 + Math.floor(r() * r() * 5); for (let k = 0; k < n; k++) { const [x, z] = at(k * 0.95, 1.15); if (!fits(x, z, 0.42, 0.62) || !world.isFree(...at(k * 0.95, 1.8), 0.3) || net.onRoad(...at(k * 0.95, 0.3), 0)) { const [X, Z] = at(k * 2, 0.5); if (fits(X, Z, 0.4, 0.55)) put(two(), X, Z, Math.atan2(dx * s, dz * s), pick(SCOOTERS)); continue } put(two(), x, z, road + 0.25, pick(SCOOTERS)) }
+            else if (luck < 0.62 && town) { const n = 1 + Math.floor(r() * r() * 5); for (let k = 0; k < n; k++) { const [x, z] = at(k * 0.95, 1.15); if (!fits(x, z, 0.42, 0.62) || !free(...at(k * 0.95, 1.8), 0.3) || net.onRoad(...at(k * 0.95, 0.3), 0)) { const [X, Z] = at(k * 2, 0.5); if (fits(X, Z, 0.4, 0.55)) put(two(), X, Z, Math.atan2(dx * s, dz * s), pick(SCOOTERS)); continue } put(two(), x, z, road + 0.25, pick(SCOOTERS)) }
               // Sometimes an electric scooter stands next to them.
               if (more() < 0.75) for (const d of [-0.95, n * 0.95 + 0.1, -1.6]) { const [x, z] = at(d, 1); if (!fits(x, z, 0.3, 0.55) || net.onRoad(...at(d, 0.3), 0)) continue; put('kick', x, z, road + 0.4, SCOOTERS[Math.floor(more() * SCOOTERS.length)]); break } }
             else if (luck < 0.7 && !small && town) { const first = Math.floor(r() * 4); for (let k = 0; k < 3; k++) { const [x, z] = at(k * 1.6, 0.85); if (fits(x, z, 0.75, 0.95)) put('container', x, z, road, WASTE[(first + k) % 4]) } }
-            else if (luck < 0.79 && !small) { const [x, z] = at(0, 0.6); if (fits(x, z, 0.55, 0.6)) put((['poster0', 'poster1', 'poster2'] as const)[Math.floor(r() * 3)], x, z, road + Math.PI / 2) }
+            else if (luck < 0.79 && !small) { const [x, z] = at(0, 0.6); if (fits(x, z, 0.55, 0.6)) { const k = (['poster1', 'poster3', 'poster0', 'poster4', 'poster5', 'poster2'] as const)[Math.floor(r() * 6)]; mark(x, z, TRAITS[k].size); const o = put(k, x, z, road + Math.PI / 2, null, false); [o.x, o.z] = at(0, 0.5) } }
             else if (luck < 0.88) { const [x, z] = at(0, 0.35); if (fits(x, z, 0.12, 0.35)) put(small ? 'speed' : r() < 0.6 ? 'parking' : 'speed', x, z, Math.atan2(-dx * s, -dz * s)) }
           }
           next -= len
@@ -240,6 +248,7 @@ export class Clutter {
       const dx = (p[2] - p[0]) / len, dz = (p[3] - p[1]) / len, x = p[2] - dx * 6 - dz * (o.w / 2 + 0.35), z = p[3] - dz * 6 + dx * (o.w / 2 + 0.35)
       if (fits(x, z, 0.12, 0.35)) put('noentry', x, z, Math.atan2(dx, dz))
     }
+    for (const l of this.cells.values()) for (const o of l) if (o.kind.startsWith('poster')) world.addRail([o.x - Math.cos(o.a) * 0.5, o.z + Math.sin(o.a) * 0.5, o.x + Math.cos(o.a) * 0.5, o.z - Math.sin(o.a) * 0.5], 2.6) // you get past its ends
   }
 
   private *near(x: number, z: number, reach: number) {

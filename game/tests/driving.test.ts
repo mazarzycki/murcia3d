@@ -75,7 +75,9 @@ import { follow } from '../src/follow'
 import { advance, Daylight } from '../src/daylight'
 import { missing, translate } from '../src/i18n'
 import { DISHES, eateries, Food, menuOf, serves, whereFor } from '../src/food'
-import { cards, spots, VIEW, WALKS } from '../src/murcia'
+import { cards, spots, VIEW } from '../src/murcia'
+import { BOARD, BOARDS, SHEETS } from '../src/fans'
+import { arrows, Guide, TOURS, WALKS } from '../src/tours'
 import { streetAt } from '../src/minimap'
 import { Police } from '../src/police'
 import { Signals } from '../src/signals'
@@ -1562,4 +1564,54 @@ test('you can step into a deep entrance, and into no other wall', () => {
     expect([deep(l / 2, 1), deep(l / 2, q.deep + 0.3), deep(-1, 1), deep(l + 1, 1)]).toEqual([false, true, true, true])
   }
   expect(nooked([0, 0, 10, 0, 10, 10, 0, 10])).toEqual([0, 0, 10, 0, 10, 10, 0, 10])
+})
+
+test('guided walks: every stop is there, the way is as long as the menu says, and the guide leads from one to the next', () => {
+  const { c, net, w } = life(), all = cards(c, net).map(({ id, x, z }) => ({ id, x, z })), S = new Sidewalks(net, w)
+  if (c.sample) { expect(new Guide(all, () => ({ walk: null })).tours).toEqual([]); return } // no real places there
+  for (const p of [{ id: 'Plaza de Toros', x: 483.7, z: -109 }, { id: 'La Condomina', x: 624.5, z: -192.3 }, { id: 'Nueva Condomina', x: -1459.9, z: -6454 }]) if (!all.some(q => q.id === p.id)) all.push(p) // they come with the stadiums
+  const saved: { walk: { id: string; n: number } | null } = { walk: null }, g = new Guide(all, () => saved), heard: string[] = []
+  expect(TOURS.flatMap(t => t.stops).filter(q => !all.some(a => a.id === q.id)).map(q => q.id)).toEqual([])
+  g.onStop = (l, s, last) => heard.push(`${l.n + 1} ${s.id}${last ? ', end' : ''}`)
+  for (const t of TOURS) {
+    let way = 0
+    for (let i = 1; i < t.stops.length; i++) { if (t.tram && i === t.stops.length - 1) break; const r = S.walk(g.at(t.stops[i - 1]), g.at(t.stops[i])); expect([t.id, t.stops[i].id, !!r]).toEqual([t.id, t.stops[i].id, true]); way += r!.metres }
+    expect([t.id, Math.round(way), Math.abs(way - t.metres) < t.metres * 0.05]).toEqual([t.id, Math.round(way), true])
+    g.start(t, true)
+    heard.length = 0
+    for (const s of t.stops) { const to = g.target!; expect(to).toBe(g.at(s)); g.step({ x: to.x + 40, z: to.z }, 2.9); g.step({ x: to.x + 1, z: to.z }, 2.9) }
+    expect(heard).toEqual(t.stops.map((s, i) => `${i + 1} ${s.id}${i === t.stops.length - 1 ? ', end' : ''}`))
+    expect(g.target).toBe(null)
+  }
+  // On pavements: hardly ever on the roadway of the wide avenue
+  const hop = S.walk({ x: 317, z: -122 }, { x: 27, z: 45 })!, inside = (p: { x: number; z: number }, q: { x: number; z: number }) => { let n = 0; for (let k = 0; k <= 20; k++) if (net.onRoad(p.x + ((q.x - p.x) * k) / 20, p.z + ((q.z - p.z) * k) / 20, -0.3)) n += Math.hypot(q.x - p.x, q.z - p.z) / 21; return n }
+  expect(hop.points.slice(1).reduce((n, q, i) => n + inside(hop.points[i], q), 0)).toBeLessThan(hop.metres * 0.4)
+  // A rest keeps the place in the walk
+  g.start(TOURS[0], true); g.step(g.target!, 2.9); g.rest()
+  expect(g.target).toBe(null); expect(g.leg!.n).toBe(1)
+  g.start(TOURS[0]); expect(g.target).toBe(g.at(TOURS[0].stops[1]))
+})
+test('the texts of the walks exist in Spanish and fit into the box', () => {
+  for (const t of TOURS) for (const s of [t.id, t.about, ...t.stops.map(q => q.text), ...(t.asides ?? []).flatMap(a => [a.title, a.text])]) { const es = translate(s); expect([s, missing.has(s), es !== s]).toEqual([s, false, true]); expect([s, s.length < 240, es.length < 240]).toEqual([s, true, true]) }
+})
+test('the arrows on the ground stay in place while you walk towards the stop', () => {
+  const way = [{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 10, z: 30 }], a = arrows(way), b = arrows([{ x: 1.5, z: 0 }, ...way.slice(1)])
+  expect(a.length).toBeGreaterThan(8)
+  for (const p of b) expect(a.some(q => Math.hypot(p.x - q.x, p.z - q.z) < 0.01)).toBe(true)
+  for (const p of a) expect(Math.abs(p.a - (p.z === 0 ? Math.PI / 2 : 0))).toBeLessThan(0.01)
+  expect(arrows([])).toEqual([]); expect(arrows([{ x: 0, z: 0 }])).toEqual([])
+})
+test('billboards stand on free ground: not on a road, a footpath or the tram, and the sheets hang on real walls', () => {
+  const { c, net, w } = life()
+  if (c.sample) return
+  const S = new Sidewalks(net, w), tracks = c.surfaces.filter(s => s.k === 'tram'), inside = (r: number[], x: number, z: number) => { let hit = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) hit = !hit; return hit }
+  for (const [x, z, a] of BOARDS) {
+    for (let u = -BOARD.w / 2; u <= BOARD.w / 2; u += 1) { const X = x + Math.cos(a) * u, Z = z - Math.sin(a) * u; expect([x, z, u, net.onRoad(X, Z, 0.3), w.isFree(X, Z, 0.3), tracks.some(t => inside(t.r[0], X, Z))]).toEqual([x, z, u, false, true, false]) }
+    for (const s of [-2.6, 2.6]) { const X = x + Math.cos(a) * s, Z = z - Math.sin(a) * s; for (const e of S.stretches) { const p = S.points[e.a], q = S.points[e.b], dx = q.x - p.x, dz = q.z - p.z, t = Math.max(0, Math.min(1, ((X - p.x) * dx + (Z - p.z) * dz) / (dx * dx + dz * dz || 1))); expect(Math.hypot(X - p.x - dx * t, Z - p.z - dz * t)).toBeGreaterThan(0.6) } }
+  }
+  for (const [x, y, z, a, wide, high] of SHEETS) { // a house right behind, high enough
+    const X = x - Math.sin(a) * 0.4, Z = z - Math.cos(a) * 0.4
+    const h = Math.max(0, ...c.buildings.filter(b => inside(b.r[0], X, Z)).map(b => b.h))
+    expect([x, z, h > y + high / 2 - 0.1, wide > 5]).toEqual([x, z, true, true])
+  }
 })
