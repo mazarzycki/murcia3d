@@ -65,7 +65,7 @@ function solid(shape: THREE.BufferGeometry, colour: string) {
   return g
 }
 /** A crown of many small twigs. They are lit like one round shape, which looks soft and natural. */
-function crown(p: Part, n: number, at: [number, number, number], r: [number, number, number], size: number, light: string, dark: string, rnd: () => number) {
+function crown(p: Part, n: number, at: [number, number, number], r: [number, number, number], size: number, light: THREE.ColorRepresentation, dark: THREE.ColorRepresentation, rnd: () => number) {
   const a = new THREE.Color(light), b = new THREE.Color(dark), c = new THREE.Color(), q = new THREE.Quaternion(), v = new THREE.Vector3(), o = new THREE.Vector3()
   for (let i = 0; i < n; i++) {
     const y = 1 - (2 * (i + 0.5)) / n, turn = i * 2.39996 + rnd() * 0.5, flat = Math.sqrt(1 - y * y), d = 0.66 + rnd() * 0.32
@@ -326,12 +326,26 @@ function drooping() {
   return joined([...wood, ...blobs.map(([at, r]) => heart(r, at, '#22351f')), geometry(p)])
 }
 
+/** A jacaranda in bloom: forked, open, with violet flowers and few leaves. The picture of the twig is green, so the colours are far stronger here. */
+function jacaranda() {
+  const p = part(), rnd = seeded(97), bark = '#8b7a68', light = new THREE.Color(1.85, 0.8, 6.2), dark = new THREE.Color(0.95, 0.42, 3.4), wood = [limb([0, 0, 0], [0.12, 2.3, 0.05], 0.27, 0.2, bark, 9)]
+  const blobs: Blob[] = []
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.257 + 0.4, r = 1.5 + rnd() * 0.5, h = 4.9 + rnd() * 1.1, k: [number, number, number] = [Math.cos(a) * r * 0.55, 3.7 + rnd() * 0.4, Math.sin(a) * r * 0.55], e: [number, number, number] = [Math.cos(a) * r, h, Math.sin(a) * r]
+    wood.push(limb([0.12, 2.2, 0.05], k, 0.15, 0.1, bark), limb(k, e, 0.1, 0.045, bark, 6)); for (const o of [-0.7, 0.7]) wood.push(limb(k, [Math.cos(a + o) * r * 1.15, h - 0.4, Math.sin(a + o) * r * 1.15], 0.06, 0.025, bark, 5))
+    blobs.push([[e[0] * 1.25, h + 0.5, e[2] * 1.25], [1.25, 0.95, 1.25], 34])
+  }
+  wood.push(limb([0.12, 2.2, 0.05], [0.1, 6.2, 0], 0.13, 0.04, bark)); blobs.push([[0, 6.9, 0], [1.5, 1.05, 1.5], 42])
+  for (const [at, r, n] of blobs) { crown(p, n, at, r, 0.52, light, dark, rnd); crown(p, 7, [at[0], at[1] - 0.35, at[2]], r, 0.4, '#a9c274', '#5c7a3e', rnd) }
+  return joined([...wood, geometry(p)])
+}
+
 /** Small plants are only drawn within this many metres. */
 const REACH: Record<number, number> = { 5: 230, 6: 130, 8: 260, 14: 75, 15: 95, 16: 260, 19: 105, 20: 95, 21: 95, 22: 95 }
 
 /** Streets keep one kind of tree, like in the real city. Returned per block, so unseen ones cost nothing. */
 export function buildTrees(city: City): THREE.InstancedMesh[] {
-  const kinds = [orange(), palm(), plane(), cypress(), bush(), reeds(), scrub(), ball(), wild(), ficus(), clipped(), yucca(), drooping(), plane('#eff0b4', '#93aa5e', '#6d8445'), straps(), rose(), cycad(), fanPalm(), egg(), flowers(84, 42, 0.52, 0.42, '#5b1f2c', '#b8304c'), flowers(85, 12, 0.3, 0.4, '#3f6a2f', '#7ba04c', ['#f4f1ea', '#f4f1ea', '#e88fb0', '#d9457d'], 13), flowers(86, 12, 0.3, 0.4, '#3b6530', '#769b48', ['#f6f3ee', '#f6f3ee', '#cf2038', '#c02a74', '#6a3a9a'], 13), flowers(87, 20, 0.34, 0.42, '#6d8f33', '#c3d65c', ['#ecd84a'], 5)], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
+  const kinds = [orange(), palm(), plane(), cypress(), bush(), reeds(), scrub(), ball(), wild(), ficus(), clipped(), yucca(), drooping(), plane('#eff0b4', '#93aa5e', '#6d8445'), straps(), rose(), cycad(), fanPalm(), egg(), flowers(84, 42, 0.52, 0.42, '#5b1f2c', '#b8304c'), flowers(85, 12, 0.3, 0.4, '#3f6a2f', '#7ba04c', ['#f4f1ea', '#f4f1ea', '#e88fb0', '#d9457d'], 13), flowers(86, 12, 0.3, 0.4, '#3b6530', '#769b48', ['#f6f3ee', '#f6f3ee', '#cf2038', '#c02a74', '#6a3a9a'], 13), flowers(87, 20, 0.34, 0.42, '#6d8f33', '#c3d65c', ['#ecd84a'], 5), jacaranda()], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
   const mat = new THREE.MeshLambertMaterial({ map: foliage(), vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.38, alphaToCoverage: true }), rnd = seeded(7)
   // Leaves are lit the same from both sides, and move in the wind: tall trees bend a little, every twig trembles on its own.
   mat.onBeforeCompile = s => {
@@ -377,7 +391,7 @@ export function buildTrees(city: City): THREE.InstancedMesh[] {
   return [...cells.values()].map(list => {
     const mesh = new THREE.InstancedMesh(kinds[list[0].kind], mat, list.length)
     list.forEach((t, i) => { mesh.setMatrixAt(i, t.m); mesh.setColorAt(i, t.c) })
-    mesh.castShadow = list[0].kind !== 6 && list[0].kind !== 14 && list[0].kind < 19
+    mesh.castShadow = list[0].kind !== 6 && list[0].kind !== 14 && (list[0].kind < 19 || list[0].kind > 22)
     mesh.receiveShadow = true
     mesh.computeBoundingSphere()
     if (REACH[list[0].kind]) mesh.userData.reach = REACH[list[0].kind]

@@ -45,7 +45,7 @@ export const MISSIONS: Mission[] = [
     steps: [
       { do: 'find', at: [-394, 35], who: 'Anselmo', task: 'The city once kept its grain here. Now pictures hang between the columns.', talk: [['Anselmo', '“The first secret: let the batter rest for an hour. Lola’s grandmother made me swear it.”']] },
       { do: 'find', at: [-269, 95], who: 'Fina', task: 'The oldest bridge, where a Virgin looks after everyone who crosses.', talk: [['Fina', '“The second secret: only tender leaves, picked in the shade.”']] },
-      { do: 'find', at: [325, -133], who: 'Ginés', task: 'A piece of the old city wall, close to the church of Santa Eulalia.', talk: [['Ginés', '“The third secret: sugar and cinnamon at the very end, while they are hot.”'], ['Ginés', '“Funny. A man in a white van asked me the same this morning. Gaspar, the caterer.”']] },
+      { do: 'find', at: [309, -136], who: 'Ginés', task: 'A piece of the old city wall, close to the church of Santa Eulalia.', talk: [['Ginés', '“The third secret: sugar and cinnamon at the very end, while they are hot.”'], ['Ginés', '“Funny. A man in a white van asked me the same this morning. Gaspar, the caterer.”']] },
     ],
     outro: [['Lola, on the phone', '“Gaspar! He wants to win the contest at the Cathedral with our recipe. Come back, we need a plan.”']] },
   { title: 'The white van', prize: 60,

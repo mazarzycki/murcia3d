@@ -160,6 +160,17 @@ murcia-open-world/
     │   ├── flores.ts             The houses around Plaza de las Flores, as real houses
     │   ├── sanpedro.ts           Church of San Pedro: front, walls, dome and tower
     │   ├── flowersquare.ts       Fountain, bronze girl, terraces, flower stalls, trees, lamps and hoarding of the square
+    │   ├── puentes.ts            Puente Viejo and Puente Nuevo, their lamps, and the walls beside the river
+    │   ├── puenteviejo.ts        The shrine house and the yellow house at the southern end of Puente Viejo
+    │   ├── catalina.ts           Museo Ramón Gaya, the church of Santa Catalina and their neighbours, as real houses
+    │   ├── catalinasquare.ts     Monument, jacarandas, bollards and terraces on Plaza de Santa Catalina
+    │   ├── clara.ts              Santa Clara la Real: church, dome, convent, gate
+    │   ├── clarasquare.ts        Stone cross, palms, kiosk and walls in front of it
+    │   ├── eulalia.ts            Church of Santa Eulalia, chapel of San José and the houses around the square
+    │   ├── eulaliasquare.ts      Visitor centre of cedar boards, monument to Salzillo, trees and benches
+    │   ├── visitcentre.ts        Visitor centre of Monteagudo: steel boxes, concrete walls, courtyard
+    │   ├── cayetano.ts           Chapel of San Cayetano beside it, as a real house
+    │   ├── places.ts             Squares that have their own furniture
     │   ├── carvings.ts           Reliefs on the Almudí: the Matron, the royal arms, two shields
     │   ├── rampart.ts            The pit with the old city wall beside the market, posts in front of the gate
     │   ├── masonry.ts            Walls with openings, round windows, bars, plaster and shadows for them
@@ -314,6 +325,8 @@ This is not legal advice.
 - `stadium.ts`, `bullring.ts`, `ringside.ts`: the old ground, the bullring and what is around them. `addStadium`, `addBullring` and `addRingside` run before the collisions and swap the flat blocks of the land registry for outlines with a way in (`SOLID` in `stadium.ts` lists all walls and stands). Both are drawn with a `Carver` in a frame of their own: the stands with `rows` and `bend`, the ring bay by bay with `bay`. Every seat of the stadium is one copy in an `InstancedMesh`; spectators sit on the same places. The insides of the ring are only drawn when you are close or high above. `ringCeiling` keeps the camera below the ceiling of the passage. The paving is `ground()` in `mapbuilder/condomina.py`.
 - `veronicas.ts` describes the market, the church and the Almudí with the same tools as the houses of the old town (`House` in `parts.ts`), so they are drawn in the worker and get brick, stone, lit windows and less detail from far away. The market is one house with four fronts and its own roof. `PILLARS` lists what stands out of the walls and is made solid. `rampart.ts` draws the pit: `plano.py` leaves a hole in the ground there (material `pit`, never written to the map), and the same corners close it for people and cars. `carvings.ts` models the reliefs, which are only drawn from close by.
 - `flores.ts` and `sanpedro.ts` use the same tools for Plaza de las Flores. The church is one house of the height of its chapels; the nave, the transept, the drum and the tower are free fronts on top of it (`loose`), the roofs and the dome come from `roof`. `flowersquare.ts` draws what stands on the square and is hidden from far away. `onFlores` keeps other furniture and lamps out, `floresTables` gives the tables to the terraces, and `FENCE` has the same corners as `PLOT` in `mapbuilder/flores.py`.
+- `puentes.ts`: `bridgeStone` puts arches, piers, pedestals and river walls into the mesh of the banks (`cityMesh.ts`), so they have the same stone as the houses; `Bridges` draws everything of iron and makes it solid. `widenBridge` runs before the collisions, because Puente Nuevo is twice as wide as in the map. `nuevo(s, w)` and `beside(side, m, out)` turn metres along and across a bridge into places on the map. The lamps of Puente Viejo are drawn by `lamps.ts` (`BRIDGE_LAMPS`).
+- `catalina.ts`, `clara.ts`, `eulalia.ts`, `cayetano.ts`: more entries of `HOUSES`. `catalinasquare.ts`, `clarasquare.ts` and `eulaliasquare.ts` draw what stands in front of them. `visitcentre.ts` lays the plans of the architects over the map (`up` and `low` turn a point of the plan into metres); its steel boxes hang over the ground, and only the concrete blocks and the fences are solid.
 - `jets.ts`: streams of water as ribbons along the path of the drops, and the surface of basins.
 - The paving of these squares comes with the map: `old_town.py`, `santo_domingo.py` and `floridablanca.py` cut it into shapes that do not overlap, `m` names the stone (`STONES` in `chunk.ts`), `t` says how its pattern lies. Streets with `m` have no kerbs.
 - `cathedral.ts`: the outside of the Cathedral. x runs from the main front to the east end, z to the south, in metres from the middle of the front.

@@ -77,6 +77,13 @@ python mapbuilder/build_city.py build
 | Fence, car park entrance and trees around them | `game/src/ringside.ts`, paving in `mapbuilder/condomina.py` |
 | Market of Verónicas, Almudí, church and houses beside them | `game/src/veronicas.ts`, reliefs in `game/src/carvings.ts`, paving in `mapbuilder/plano.py` |
 | Plaza de las Flores and the church of San Pedro | houses in `game/src/flores.ts`, church in `game/src/sanpedro.ts`, fountain, terraces and stalls in `game/src/flowersquare.ts`, paving in `mapbuilder/flores.py` |
+| Puente Viejo and Puente Nuevo, walls and rails by the river | `game/src/puentes.ts`, houses at the southern end in `game/src/puenteviejo.ts` |
+| Museo Ramón Gaya and Plaza de Santa Catalina | houses and church in `game/src/catalina.ts`, monument, trees and terraces in `game/src/catalinasquare.ts` |
+| Santa Clara la Real | `game/src/clara.ts`, its small garden in `game/src/clarasquare.ts` |
+| Plaza de Santa Eulalia | church and houses in `game/src/eulalia.ts`, visitor centre and monument in `game/src/eulaliasquare.ts` |
+| Visitor centre of Monteagudo | `game/src/visitcentre.ts`, the chapel in `game/src/cayetano.ts` |
+| Paving of these places | `mapbuilder/old_squares.py` |
+| Squares with their own furniture | `game/src/places.ts` |
 | Old city wall in its pit | `game/src/rampart.ts` |
 | Church of El Carmen and the museum beside it | `game/src/carmen.ts` |
 | Flower beds, pergola, kiosks, monuments and lamps on those two squares | `game/src/gardens.ts`, paving in `mapbuilder/santo_domingo.py` |
