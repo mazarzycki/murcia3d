@@ -98,6 +98,9 @@ murcia-open-world/
     │   ├── cityMesh.ts           Buildings, streets, river and trees in 3D
     │   ├── collision.ts          Walls, river edge, camera line of sight
     │   ├── nooks.ts              Deep entrances you can step into
+    │   ├── tours.ts              Guided walks: stops, texts and the guide
+    │   ├── trail.ts              Green arrows on the ground
+    │   ├── fans.ts               Real Murcia posters, banners and billboards
     │   ├── vehicle.ts            Driving and crashes
     │   ├── input.ts              Touch, mouse and keyboard
     │   ├── minimap.ts            Minimap and street names
@@ -263,12 +266,37 @@ The order agreed on 28 December 2026. Each step is built in the test version fir
 | 2 | Done: Molinos del Río, the side towards the city | It is drawn after photos and no longer guessed |
 | 3 | Done: Teatro Romea, postcard in front of the theatre | The light stands on the square before the main front |
 | 4 | Speed on real phones | Frame rate on Avenida Alfonso X measured on the Galaxy S25 Ultra and on one older phone, trees lighter if needed |
-| 5 | Guided walks | You choose a walk, the game shows the way and the postcards tell the story |
+| 5 | Done: guided walks, and Real Murcia posters in the whole city | You choose a walk, the game shows the way and the postcards tell the story |
 | 6 | New story chapter | Missions at the bullring, San Esteban, the Cárcel Vieja and Monteagudo |
 | 7 | Offline install | Milestone 8 |
 | 8 | Inside of the Cathedral, as it really is | Waits for photos |
 
-Later, without an order: more real streets between the finished places (Calle Platería, around Puente Nuevo), Museo Salzillo (about 400 m outside the map), rain, rowing boats on the Segura, an online ranking for the races (needs a small server).
+### Places we could add
+
+A list from 28 December 2026. Nothing is decided yet. Each place needs its postcard, a checked text and a real look, and can then join a guided walk.
+
+| Where | Place | Why it is interesting | Source |
+|---|---|---|---|
+| On the map | Teatro Circo | Theatre and circus of 1892 by Justo Millán, closed for 27 years, open again since 2011 | [Murcia Today](https://murciatoday.com/teatro-circo-murcia_13616-a.html), [My Murcia](https://mymurcia.com/en/murcia/info/1313-what-to-see/circus-theatre) |
+| On the map | Universidad, Campus de la Merced | Cloister designed by Pedro Montero around 1600, in a former convent | [Heritage office of the Region](https://patrimoniocultural.carm.es/documents/1806272/1814999/30LAMERC.pdf/2b4a5422-b376-48cc-9303-35ea03b084c3) |
+| On the map | Iglesia del Carmen and Museo de la Sangre | Cristo de la Sangre by Nicolás de Bussy, 1693, and the procession of the Coloraos | [Murcia Today](https://murciatoday.com/iglesia-arciprestal-de-nuestra-señora-del-carmen-murcia_24910-a.html) |
+| On the map | Cuartel de Artillería | Barracks of 1921 to 1926, now music, city and university | [Spain Film Commission](https://spainfilmcommission.com/en/?p=11141) |
+| On the map | Museo de la Ciencia y el Agua | In the old water tanks of the city, since 1996 | [Guía Repsol](https://www.guiarepsol.com/es/fichas/museo/museo-de-la-ciencia-y-el-agua-179950/) |
+| On the map | Puente del Hospital | Widened by Santiago Calatrava, 1993 to 1999 | [Calatrava](https://calatrava.com/projects/puente-hospital-murcia.html) |
+| On the map | Casa Díaz Cassou | The best-known modernist house of the city, begun in 1900 | [Tourist office of the Region](https://www.murciaturistica.es/en/monument/casa-diaz-cassou-272/) |
+| On the map | Lost Arab baths, Gran Vía | Only a story: they were pulled down for the street | [Biblio 3W](https://www.ub.edu/geocrit/b3w-1085.htm) |
+| 400 m west | Museo Salzillo | The figures of Good Friday and a nativity scene with 556 figures | [Tourist office of the Region](https://itrem.carm.es/en/museum?ficha=45) |
+| West edge | Paseo del Malecón and its garden | A wall against floods that became a promenade | [University of Murcia](https://digitum.um.es/digitum/bitstream/10201/58660/1/TFM%20AMANDA%20ESCLAPEZ%20TORRES_signed.pdf) |
+| 200 m west | Jardín de la Seda | Park of 1990 with the chimney of a silk factory | [City brochure](https://www.turismoregiondemurcia.es/catalogos/OTMURCIA33708291JARDINES%20DE%20MURCIA.pdf) |
+| 250 m south | Estación del Carmen | Railway station and its museum | [City brochure](https://www.turismoregiondemurcia.es/catalogos/OTMURCIA36827211poliptico_barrio_del_carmen_esp.pdf) |
+| 450 m east | Auditorio Víctor Villegas | Concert hall in a park by the river | not checked yet |
+| Near Monteagudo | Castillejo | Palace of the Wolf King, 12th century | [Archnet](https://archnet.org/sites/20878) |
+| 5 km south | Santuario de la Fuensanta | Home of the patron saint, begun in 1694 | [Cathedral of Murcia](https://catedralmurcia.org/?p=967) |
+| 5 to 7 km west | Monasterio de los Jerónimos, wheel of La Ñora | Iron water wheel of 1936 in place of a wooden one | [Heritage office of the Region](https://patrimoniocultural.carm.es/documents/1806272/1815032/noriayacueductodelanora.pdf/5b1a5c7e-dd5f-43e8-b364-938633c91938) |
+
+The first extension of the map should go to the west: one step brings the Museo Salzillo, the Malecón and the Jardín de la Seda.
+
+Later, without an order: more real streets between the finished places (Calle Platería, around Puente Nuevo), rain, rowing boats on the Segura, an online ranking for the races (needs a small server).
 
 ## 8. Risks
 
@@ -306,6 +334,8 @@ This is not legal advice.
 - `pace.ts`: looks at the time of one picture every few seconds. From Ultra to High, then fewer pixels, then Low. It never leaves High if the player chose it, and it knows phones that save battery with 30 pictures a second.
 - `coach.ts`: six steps (walk, look, get in, drive, map, Lola). Each waits until you did it. `hail` in `main.ts` brings a parked taxi to the nearest kerb. Settings > First steps shows it again.
 - `cab.ts`: the Taxi button on the map. `stop` finds where you get out: the pavement of the nearest street for cars, or a footpath a few steps from the place. `exact` is only for the test version, where a ride is free and goes exactly to the point you tapped, also on the rock. `callCab`, `travel` and `arrive` in `main.ts` do the ride: dark, the clock runs, light again when the streets are loaded. `depart` in `traffic.ts` lets the taxi drive away.
+- `tours.ts`: `TOURS` holds the six walks. A stop is the name of a postcard, or any name with `at`. `Guide` keeps the walk in the wallet (`walk`, and `stamps` for finished ones). Work, missions, races and matches come first; afterwards `plan` goes back to the walk. On foot the way comes from `Sidewalks.walk` (pavements and crossings), in a car from `Navigation.route`. The About page groups the postcards by walk (`WALKS`).
+- `fans.ts`: one picture of 2048 by 1280 points holds all motifs. `BOARDS` and `SHEETS` were chosen with a search over the map (free ground beside wide roads, not on the tram; blind walls that can be seen from the street) and then looked at one by one.
 - `nooks.ts`: the opposite case. An entrance that lies deep in a front needs a line in `NOOKS`, or you bump into air at the outline on the map. `Collision` cuts them out of the walls.
 - `solid.ts`: some fronts stand out from the outline on the map (Cathedral, Teatro Romea, Banco de España, the shopping centre). `cut` slices the drawn model at the height of a hip and makes every line outside the wall solid. These lines, benches, shelters and fountains have the level `THINGS`: they stop you and what you drive, but not the walkers, who keep to their own lines.
 - `hill.ts`: the rock of Monteagudo, the only ground that is not level. `hill.bin` (113 KB) is a grid of heights every 3 m, made by `build_hill.py` from the official heights.

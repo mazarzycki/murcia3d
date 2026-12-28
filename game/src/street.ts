@@ -48,7 +48,9 @@ export function furniture(city: City, net: Navigation, world: Collision, christm
     return o.m
   })
   const round = (r: number): [number, number][] => Array.from({ length: 25 }, (_, i) => [Math.cos((i / 24) * Math.PI * 2) * r, Math.sin((i / 24) * Math.PI * 2) * r])
-  many(shelter, clear(city.street.stops.map(s => kerb(s, 1.9)), 1, [[-1.6, 0.35], [-1.6, -0.75], [1.62, -0.75]], [[-1.1, -0.65], [-1.1, -0.25], [1.1, -0.25], [1.1, -0.65]], round(0.05).map(([x, z]) => [x + 2.1, z + 0.4])))
+  const shelters = clear(city.street.stops.map(s => kerb(s, 1.9)), 1, [[-1.6, 0.35], [-1.6, -0.75], [1.62, -0.75]], [[-1.1, -0.65], [-1.1, -0.25], [1.1, -0.25], [1.1, -0.65]], round(0.05).map(([x, z]) => [x + 2.1, z + 0.4]))
+  many(shelter, shelters)
+  group.userData.shelters = shelters // posters hang in their glass
   many(sign, clear(city.street.taxis.map(s => kerb(s, 0.8)), 0.4, round(0.05)))
   const flat = (l: [number, number][]) => l.map(([x, z]) => ({ p: { x, z }, m: new THREE.Matrix4().makeTranslation(x, 0, z) }))
   /** Turned towards the nearest path or street. */

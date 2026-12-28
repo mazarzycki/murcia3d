@@ -23,7 +23,10 @@ import { Minimap, streetAt } from './minimap'
 import { bikeLamps, Bikes, isBike, KICK, MOTORCYCLE, SCOOTER } from './bikes'
 import { CarFleet, STREET_KINDS, TAXI } from './carModels'
 import { DISHES, eateries, Food, menuOf, whereFor, type Dish } from './food'
-import { asPlaces, cards, isChristmas, spots, WALKS } from './murcia'
+import { asPlaces, cards, isChristmas, spots } from './murcia'
+import { arrows, Guide, WALKS, type Tour } from './tours'
+import { Fans, proudLamps } from './fans'
+import { Trail } from './trail'
 import { POLICE, Police } from './police'
 import { Copies, tinted, lens } from './shapes'
 import { Signals } from './signals'
@@ -149,7 +152,8 @@ async function start() {
   if (isDry) plantLots(city, bays, roads, world)
   const scenery = new Scenery(city, bays, reflections), motorway = new Motorway(city, seeded(5)), tram = new Tram(city, world)
   scene.add(motorway.group, tram.group)
-  scene.add(sun, sun.target, scenery.group, furniture(city, roads, world, isChristmas(new Date())))
+  const things = furniture(city, roads, world, isChristmas(new Date()))
+  scene.add(sun, sun.target, scenery.group, things)
   const solids = new Solids(city, world), squares = isOld ? new Squares(world) : null, gardens = isOld ? new Gardens(world) : null, florida = isOld ? new Florida(world, city) : null, glorieta = isOld ? new Glorieta(world) : null, flores = isOld ? new FlowerSquare(world) : null, puentes = isOld ? new Bridges(world) : null, catalina = isOld ? new CatalinaSquare(world) : null, clara = isOld ? new ClaraSquare(world) : null, eulalia = isOld ? new EulaliaSquare(world) : null, centre = isOld ? new VisitCentre(world) : null, dig = isOld ? new Dig(world) : null, segura = isOld ? new River(world) : null, toros = hasRing ? new Bullring(world) : null, around = hasRing ? new Ringside(world) : null, rampart = hasPit ? new Rampart(world) : null
   const carvings = hasPit ? new Carvings() : null
   if (rampart && carvings) scene.add(rampart.group, carvings.group)
@@ -162,6 +166,7 @@ async function start() {
   if (dig) { scene.add(dig.group); guardJuan(world); guardEsteban(world); guardMuseum(world); guardPrison(world) }
   for (const m of scenery.standOut) cut(world, m.geometry.getAttribute('position').array, m.geometry.index?.array ?? null)
   const lights = new Lights(scene, city, world, roads)
+  const fans = new Fans(scene, world, things.userData.shelters, proudLamps(city, lights.spots), !city.sample)
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700)
 
   // ---- state
@@ -247,7 +252,7 @@ async function start() {
   ], isChristmas(new Date()), isOld ? [...tables(), ...floresTables(), ...catalinaTables(), ...traperiaTables(), ...avenueTables(), ...(hasPlaza ? redondaTables() : [])] : [])
   const terraces = new Terraces(clutter, world, isOld ? avenueBenches() : []), dogs = new Dogs(scene, world, roads), riders = new Riders(scene, roads, world, signals, dice, e => traffic.leads(e))
   riders.taken = (n, last, h) => traffic.taken(n, last, h)
-  const beacons = new Beacons(scene)
+  const beacons = new Beacons(scene), trail = new Trail(scene)
   city.places.push(...asPlaces(places))
   const food = new Food(eateries(city, world, houseDoors))
   const smoke = new Copies(scene, tinted(new THREE.IcosahedronGeometry(0.3, 1), '#77736e'), new THREE.MeshBasicMaterial({ color: '#8b8680', transparent: true, opacity: 0.45, depthWrite: false }), 40, false)
@@ -255,6 +260,10 @@ async function start() {
   let energy = 0, toastTime = 0
   let goal: Goal | null = null, route: Route | null = null, notice = '', noticeTime = 0
   restore()
+
+  // ---- guided walks
+  const guide = new Guide(postcards, () => wallet.p, tr)
+  guide.onTarget = () => { if (!busy()) { goal = guide.target; route = null; planWait = 0 } }
 
   // ---- interface
   const sights: Sight[] = postcards.map(c => ({ id: c.id, place: c.place, x: c.x, z: c.z, get got() { return wallet.p.cards.includes(c.id) } }))
@@ -282,7 +291,7 @@ async function start() {
   $('cab').onclick = callCab
   $('zoomin').onclick = () => big.step(1.5)
   $('zoomout').onclick = () => big.step(1 / 1.5)
-  $('cleargoal').onclick = () => { goal = route = null; shareMap(); big.draw() }
+  $('cleargoal').onclick = () => { if (goal && goal === guide.target) guide.rest(); goal = route = null; shareMap(); big.draw() }
   $('play').onclick = play
   $('pause').onclick = pause
   $('exit').onclick = wantHome
@@ -348,8 +357,9 @@ async function start() {
   }
   function plan() {
     if (!goal && story.target) goal = story.target
+    if (!goal && !busy()) goal = guide.target // back to the walk
     if (!goal) return
-    const job = goal === story.target || goal === taxi.target || goal === delivery.target || race.running
+    const job = goal === story.target || goal === guide.target || goal === taxi.target || goal === delivery.target || race.running
     const at = spotOutside()
     if (race.running) {
       const points = race.ahead(at)
@@ -359,6 +369,10 @@ async function start() {
       return
     }
     route = roads.route(at, goal, !!driving) ?? roads.route(at, goal, false)
+    if (goal === guide.target && !driving) { // the walks keep to the pavements
+      const w = walkers.walks.walk(at, goal)
+      if (w && (!route || w.metres < route.metres * 1.8 + 60)) route = w
+    }
     if (job) return
     if (Math.hypot(at.x - goal.x, at.z - goal.z) < 15 || (route && route.metres < 15)) {
       notice = tr(`You have arrived: ${goal.name}`)
@@ -369,10 +383,10 @@ async function start() {
   }
 
   // ---- work, police and money
-  const waiting: [string, string, number][] = [], letters: { title: string; text: string; note: string }[] = []
+  const waiting: [string, string, number][] = [], letters: { title: string; text: string; note: string; button?: string }[] = []
   let message: [string, string, number] = ['', '', 0]
   /** A text to read in peace, such as a postcard. It has no timer: only the player closes it. */
-  function letter(title: string, text: string, note: string) { letters.push({ title, text, note }); reading() }
+  function letter(title: string, text: string, note: string, button = 'Close') { letters.push({ title, text, note, button }); reading() }
   /** Shows the first letter, except where it would be in the way: then it comes back afterwards. Short messages wait until it is closed. */
   function reading() {
     const open = letters.length > 0 && !coach.on && !seat && !trip && !race.running && !penalties.on
@@ -384,6 +398,7 @@ async function start() {
       h.textContent = tr(letters[0].title)
       p.textContent = tr(letters[0].text)
       f.firstElementChild!.textContent = tr(letters[0].note)
+      f.lastElementChild!.textContent = tr(letters[0].button!)
     }
     $('letter').hidden = !open
     return open
@@ -392,7 +407,7 @@ async function start() {
     if ($('letter').hidden) return
     letters.shift()
     $('letter').hidden = true
-    reading()
+    if (!reading() && guide.target) showWay = 1.6
   }
   $('closeletter').onpointerup = input.onRead = putAway // also while the other thumb is walking
   $('closeletter').onclick = e => { if (!e.detail) putAway() } // by keyboard
@@ -810,17 +825,20 @@ async function start() {
         return { title: to.name, text: `${metres(way)}, ${minutes} minutes`, button: price ? euro(price) : 'Free', off: wallet.p.money < price, act: () => {
           if (price && !wallet.pay(price)) return
           closePanel()
-          count('Taxi trip', true)
-          sound?.door()
-          trip = { to, at: TEST && (to === tapped || rock?.covers(to.x, to.z)) ? cab.exact(to) : cab.stop(to), from: hour, minutes, t: 0, moved: false, out: 0 }
-          waiting.length = toastTime = 0
-          $('sleep').hidden = false
-          $('toast').hidden = $('hud').hidden = true
-          $('sleep').dataset.to = tr(to.name)
-          travel(0, false)
+          byCab(to, minutes)
         } }
       })
     })
+  }
+  function byCab(to: Goal, minutes: number) {
+    count('Taxi trip', true)
+    sound?.door()
+    trip = { to, at: TEST && (to === tapped || rock?.covers(to.x, to.z)) ? cab.exact(to) : cab.stop(to), from: hour, minutes, t: 0, moved: false, out: 0 }
+    waiting.length = toastTime = 0
+    $('sleep').hidden = false
+    $('toast').hidden = $('hud').hidden = true
+    $('sleep').dataset.to = tr(to.name)
+    travel(0, false)
   }
   function arrive() {
     const { to, at, from, minutes } = trip!
@@ -1011,11 +1029,12 @@ async function start() {
     $('cash').hidden = $('rows').hidden = false
     $('text').hidden = true
     $('panel').querySelector('h2')!.textContent = tr(title)
-    refresh = () => {
+    const mine = () => {
       $('cash').textContent = euro(wallet.p.money)
-      list($('rows'), rows(), refresh)
+      list($('rows'), rows(), () => { if (refresh === mine) mine() }) // a button may have opened another page
     }
-    refresh()
+    refresh = mine
+    mine()
   }
   let backToMenu = false, after: (() => void) | null = null
   function closePanel() {
@@ -1146,8 +1165,46 @@ async function start() {
         : [{ title: 'The story is complete', text: 'You eat for free in every bar of the city.' }]),
     ...MISSIONS.map((m, i) => ({ title: `${i + 1}. ${i <= story.done ? tr(m.title) : '…'}`, text: i < story.done ? 'Done' : i === story.done ? (story.mission ? 'In progress' : 'Next') : 'Not yet' })),
   ])
+  // ---- guided walks
+  /** Work, races and missions come first. The walk goes on afterwards. */
+  function busy() { return coach.on || !!story.mission || taxi.state !== 'off' || delivery.active || race.running || !!seat || penalties.on }
+  const WALK_PAY = 40
+  guide.onStop = ({ tour, n }, stop, last) => {
+    sound?.arrive()
+    if (last) { count('Walk finished', true); if (goal === guide.at(stop)) goal = route = null }
+    const first = last && !wallet.p.stamps.includes(tour.id), next = tour.stops[n + 1]
+    if (first) { wallet.p.stamps.push(tour.id); wallet.earn(WALK_PAY) }
+    wallet.save()
+    letter(stop.id, stop.text, last ? (first ? `End of the walk, +${euro(WALK_PAY)}` : 'End of the walk') : `Stop ${n + 1} of ${tour.stops.length}. Next: ${tr(next.id)}`, last ? 'Finish' : 'Go on')
+  }
+  guide.onAside = a => toast(a.title, a.text, 10)
+  function walkRows(): Row[] {
+    const at = spotOutside(), on = guide.leg, no = busy() ? 'Finish what you are doing first.' : police.stars ? 'Lose the police first' : interiors.inside ? 'Go outside first.' : ''
+    if (no) return [{ title: 'No walk right now', text: no }]
+    const go = (t: Tour, again: boolean) => () => {
+      count('Walk started', true)
+      guide.start(t, again)
+      const to = guide.target!, way = cab.way(at, to)
+      backToMenu = false
+      goal = to; route = null; planWait = 0; showWay = 2.4
+      if (way < 300 || noCab() || newcomer()) { closePanel(); toast(t.id, `Follow the green arrows to the ${again || !on || on.tour !== t ? 'first' : 'next'} stop.`, 6); return }
+      openPanel(t.id, () => [
+        { title: 'Take a taxi there', text: `${metres(way)}, the guide pays`, button: 'Get in', act: () => { closePanel(); byCab({ ...to, name: tr(to.name) }, cab.minutes(way)) } },
+        { title: 'Go there yourself', text: 'Follow the green arrows, or drive along the purple line.', button: 'Go', act: closePanel },
+      ])
+      $('cash').hidden = true
+    }
+    return [
+      ...(on ? [{ title: tr(on.tour.id), text: `You are on this walk. Next: ${tr(on.tour.stops[on.n].id)}`, button: 'Go on', act: go(on.tour, false) }, { title: 'Stop this walk', text: 'You can start it again at any time.', button: 'Stop', quiet: true, act: () => { if (goal && goal === guide.target) goal = route = null; guide.stop(); wallet.save() } }] : []),
+      ...guide.tours.filter(t => t !== on?.tour).map(t => ({ title: t.id + (wallet.p.stamps.includes(t.id) ? ' ✓' : ''), text: `${tr(t.about)}. ${t.stops.length} stops, ${metres(t.metres)}${t.tram ? ' and the tram' : ''}`, button: 'Start', act: go(t, true) })),
+    ]
+  }
+  $('tours').onclick = () => page('Guided walks', walkRows)
+  $('walkmap').onclick = () => { big.hide(); openPanel('Guided walks', walkRows); $('cash').hidden = true }
+
   const album = (): Row[] => [
     { title: `${wallet.p.cards.length} of ${postcards.length} postcards, ${wallet.p.dishes.length} of ${DISHES.length} dishes`, text: `${wallet.p.rides} taxi rides, best shift ${euro(wallet.p.best)}` },
+    { title: `${wallet.p.stamps.length} of ${guide.tours.length} guided walks`, text: 'Choose one in the menu or on the map.' },
     { title: 'Races and deliveries', text: `${wallet.p.deliveries} orders delivered` },
     ...(arena ? [{ title: 'Matches of Real Murcia', text: record() }] : []),
     ...(ground ? [{ title: 'Penalties at La Condomina', text: wallet.p.penalties ? `Best: ${wallet.p.penalties} of ${SHOTS}` : 'Not tried yet' }] : []),
@@ -1352,10 +1409,10 @@ async function start() {
   }
   function play() {
     if (newcomer()) return choose()
-    if (!greeted && !story.done && !story.mission) toast('Lola needs a driver', 'She is waiting near Plaza de las Flores. Look for the white light, or open Story in the menu.', 9)
+    if (!greeted && !story.done && !story.mission && !guide.target) toast('Lola needs a driver', 'She is waiting near Plaza de las Flores. Look for the white light, or open Story in the menu.', 9)
     greeted = true
     if (unseen) { const k = unseen; unseen = null; attend(arena!.places[k.place], GUESTS[games() % GUESTS.length], k) }
-    if (homeRoom && !wallet.p.home && !told && !coach.on) { told = true; toast('You have a home', 'A flat under the roof near the Cathedral, on Calle de la Frenería. Look for the blue sign, or tap Home on the map.', 9) }
+    if (homeRoom && !wallet.p.home && !told && !coach.on && !guide.target) { told = true; toast('You have a home', 'A flat under the roof near the Cathedral, on Calle de la Frenería. Look for the blue sign, or tap Home on the map.', 9) }
     count('Play', true)
     warm = 1.2
     slow = frames = 0
@@ -1644,6 +1701,8 @@ async function start() {
     camera.fov = fov
     camera.updateProjectionMatrix()
   }
+  /** Seconds left in which the camera turns towards the next stop of a walk. */
+  let showWay = 0
   function moveCamera(dt: number) {
     if (seat) return watch(dt)
     const t = driving ?? player
@@ -1655,6 +1714,13 @@ async function start() {
     if (driving && lookIdle > 1.2 && Math.abs(driving.speed) > 1.5) {
       yaw = turnTo(yaw, driving.heading + (driving.speed < -1.5 ? Math.PI : 0), 1 - Math.exp(-3.2 * dt))
       pitch += (0.24 - pitch) * (1 - Math.exp(-2 * dt))
+    }
+    // The guide turns you towards the arrows, but only while you stand still.
+    if (showWay > 0) {
+      showWay -= dt
+      const to = goal && goal === guide.target && route ? arrows(route.points)[2] : null
+      if (driving || !lookIdle || player.pace > 0.3 || input.moveX || input.moveY) showWay = 0
+      else if (to) { const a = Math.atan2(to.x - player.x, to.z - player.z); yaw = turnTo(yaw, a, 1 - Math.exp(-4 * dt)); player.heading = turnTo(player.heading, a, 1 - Math.exp(-6 * dt)); pitch += (0.16 - pitch) * (1 - Math.exp(-3 * dt)) }
     }
     // On foot the camera swings behind you too, unless you have just looked around yourself.
     if (!driving && lookIdle > 0.7 && player.pace > 0.4) yaw = follow(yaw, player.heading, player.pace, dt)
@@ -1813,6 +1879,7 @@ async function start() {
     wind.time.value = (now / 1000) % 3600
     grass.mesh.visible = !interiors.inside && !seat && grass.count > 0
     if (!interiors.inside && !seat) grass.draw(eye, driving ?? player, driving ? driving.half + 0.55 : 0.55)
+    fans.draw(daylight.night)
     lights.draw(daylight.night, cars, driving, eye, c => (c.bike ? bikeLamps(c.kind) : CarFleet.lens(c)))
     if (driving && driving.damage > 0.45 && Math.random() < dt * 14 * driving.damage) puffs.push({ x: driving.x + Math.sin(driving.heading) * 1.6, y: 0.9 + driving.y, z: driving.z + Math.cos(driving.heading) * 1.6, age: 0 })
     smoke.begin()
@@ -1820,12 +1887,15 @@ async function start() {
     for (const p of puffs) { p.age += dt; p.y += dt * 1.3; const k = 0.5 + p.age * 1.7; smoke.add(pm.makeScale(k, k, k).setPosition(p.x, p.y, p.z)) }
     while (puffs.length && puffs[0].age > 1.8) puffs.shift()
     smoke.end()
+    const lead = !busy() && !interiors.inside ? guide.target : null
     const marks = [
+      ...(lead ? [{ x: lead.x, y: rise(lead), z: lead.z, colour: '#25d366', size: 1.9 }] : []),
       ...postcards.filter(c => !wallet.p.cards.includes(c.id)).map(c => ({ x: c.x, y: rise(c), z: c.z, colour: '#39d07a', size: 1.3 })),
 ...(race.running ? [] : places.map(p => ({ x: p.x, z: p.z, colour: { garage: '#3aa0ff', delivery: '#19c9b0', race: '#ff4f8b' }[p.kind], size: 2.6 }))),
     ]
     if (hungry()) for (const e of food.fresh(player, wallet.p.dishes)) marks.push({ x: e.x, z: e.z, colour: '#ff9d3a', size: 0.55 })
     if (story.nextUp && !story.mission && !race.running) marks.push({ x: story.home.road.x, z: story.home.road.z, colour: '#ffffff', size: 2.2 })
+    trail.draw(lead && goal === lead && route && !driving && begun ? arrows(route.points) : [], rise, now / 1000)
     if (story.target) marks.push({ x: story.target.x, z: story.target.z, colour: '#ffffff', size: story.now?.do === 'follow' ? 1.5 : 2.6 })
     if (taxi.target) marks.push({ x: taxi.target.x, z: taxi.target.z, colour: taxi.state === 'ride' ? '#b05cff' : '#ffd94d', size: 3 })
     for (const o of delivery.orders) if (o.done < 0) marks.push({ x: o.x, z: o.z, colour: '#b05cff', size: 2.6 })
@@ -1859,7 +1929,7 @@ async function start() {
     else renderer.render(scene, camera)
   }
   function say(text: string) { notice = tr(text); noticeTime = 4 }
-  function metres(m: number) { return m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toLocaleString(language, { maximumFractionDigits: 1 })} km` }
+  function metres(m: number) { return m < 1000 ? `${Math.round(m / 10) * 10}\u00a0m` : `${(m / 1000).toLocaleString(language, { maximumFractionDigits: 1 })}\u00a0km` }
   /** The line under the street name during a mission. */
   function mission() {
     const s = story.now
@@ -1885,6 +1955,7 @@ async function start() {
     if ((hudWait -= dt) > 0) return
     hudWait = 0.08
     collect()
+    if (!busy() && !interiors.inside && !trip) guide.step(driving ?? player, driving ? 5.6 : 2.9)
     if (!interiors.inside) welcome(driving ?? player)
     if (arena && !invited && !seat && !race.running) { const p = driving ?? player; if (Math.hypot(p.x - arenaDoor.x, p.z - arenaDoor.z) < 170) { invited = true; toast(ARENA, 'The home of Real Murcia. Buy a ticket at the red light, in front of the main entrance.', 8) } }
     const at = spotOutside()
@@ -1892,7 +1963,7 @@ async function start() {
     $('street').textContent = seat ? ARENA : interiors.inside ? tr(interiors.inside.id) : at.y < 0 ? 'Río Segura' : plaza && Plaza.far(at.x, at.z) < 46 ? PLAZA : streetAt(city, at.x, at.z)
     $('notice').hidden = noticeTime <= 0
     $('notice').textContent = notice
-    $('goal').textContent = league ? (league.phase === 'warm' ? '' : tr(`${MURCIA.name} ${league.score[0]} - ${league.score[1]} ${league.guest.name}, ${league.phase === 'break' ? 'half-time' : league.phase === 'end' ? 'full time' : `${league.minute}'`}, noise ${Math.round(league.noise * 100)}%`)) : race.track ? tr(`Gate ${Math.min(race.gate + 1, race.track.gates.length)} of ${race.track.gates.length}, ${secs(race.time)} s`) : penalties.on ? tr(`Penalty ${penalties.shot} of ${SHOTS}, goals: ${penalties.goals}`) : story.mission ? mission() : delivery.active && route ? tr(`Delivery, ${metres(route.metres)}, food ${Math.round(delivery.warm * 100)}% warm`) : goal && route ? `${goal === taxi.target && taxi.state === 'pickup' ? tr('Passenger') : goal.name}, ${metres(route.metres)}${taxi.state === 'ride' ? `, ${taxi.left > 0 ? `${Math.floor(taxi.left / 60)}:${String(Math.floor(taxi.left % 60)).padStart(2, '0')}` : tr('late')}` : ''}` : ''
+    $('goal').textContent = league ? (league.phase === 'warm' ? '' : tr(`${MURCIA.name} ${league.score[0]} - ${league.score[1]} ${league.guest.name}, ${league.phase === 'break' ? 'half-time' : league.phase === 'end' ? 'full time' : `${league.minute}'`}, noise ${Math.round(league.noise * 100)}%`)) : race.track ? tr(`Gate ${Math.min(race.gate + 1, race.track.gates.length)} of ${race.track.gates.length}, ${secs(race.time)} s`) : penalties.on ? tr(`Penalty ${penalties.shot} of ${SHOTS}, goals: ${penalties.goals}`) : story.mission ? mission() : delivery.active && route ? tr(`Delivery, ${metres(route.metres)}, food ${Math.round(delivery.warm * 100)}% warm`) : goal && route && goal === guide.target ? `${tr(`Stop ${guide.leg!.n + 1} of ${guide.leg!.tour.stops.length}`)}: ${goal.name}, ${metres(route.metres)}` : goal && route ? `${goal === taxi.target && taxi.state === 'pickup' ? tr('Passenger') : goal.name}, ${metres(route.metres)}${taxi.state === 'ride' ? `, ${taxi.left > 0 ? `${Math.floor(taxi.left / 60)}:${String(Math.floor(taxi.left % 60)).padStart(2, '0')}` : tr('late')}` : ''}` : ''
     $('money').textContent = euro(wallet.p.money)
     $('clock').textContent = clock(now24())
     $('stars').textContent = police.stars ? '★'.repeat(police.stars) + '☆'.repeat(3 - police.stars) : ''
@@ -2000,7 +2071,7 @@ async function start() {
   last = now = performance.now()
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { food, rise, rock, coach, get quality() { return quality }, get ratio() { return ratio }, cab, callCab, frame, get trip() { return trip }, get goal() { return goal }, set goal(v: Goal | null) { goal = v }, set now(v: number) { now = v }, crowd, terraces, dogs, riders, grass, choose, stage, get choosing() { return choosing }, clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { guide, trail, fans, food, rise, rock, coach, get quality() { return quality }, get ratio() { return ratio }, cab, callCab, frame, get trip() { return trip }, get goal() { return goal }, set goal(v: Goal | null) { goal = v }, set now(v: number) { now = v }, crowd, terraces, dogs, riders, grass, choose, stage, get choosing() { return choosing }, clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, get camYaw() { return yaw }, set pitch(v: number) { pitch = v },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); paint() },

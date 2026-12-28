@@ -105,6 +105,8 @@ python mapbuilder/build_city.py build
 | Mountains | `game/src/horizon.ts`, made by `mapbuilder/build_horizon.py` |
 | Facts, garages | `game/src/murcia.ts` |
 | Dishes, prices, menus of bars and shops | `game/src/food.ts` |
+| Guided walks: stops and what the guide says | `game/src/tours.ts` |
+| Real Murcia posters, banners and billboards | `game/src/fans.ts` |
 | Traffic light timing | top of `game/src/signals.ts` |
 | Sounds and their volume | `game/src/sound.ts` |
 | The recordings themselves | `sounds/make.py`, listed in `sounds/SOURCES.md` |

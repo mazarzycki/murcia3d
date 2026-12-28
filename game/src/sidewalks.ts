@@ -1,10 +1,12 @@
 import type { Collision, Vec } from './collision'
-import type { Navigation } from './navigation'
+import type { Navigation, Route } from './navigation'
 import { alongRedonda } from './places'
 
 /** along: on a pavement or footpath. corner: around a street corner. cross: over the roadway. */
 export interface Link { n: number; d: number; kind: 'along' | 'corner' | 'cross' }
 interface Point extends Vec { to: Link[] }
+/** A metre on the roadway counts as much as this many on the pavement. */
+const CROSS = 1.6
 
 /** Where people can walk: a pavement on each side of every street that has room for one, footpaths, corners and crossings. */
 export class Sidewalks {
@@ -111,5 +113,49 @@ export class Sidewalks {
       }
     }
     return null
+  }
+  /** The closest place on any pavement, footpath or crossing: between which points, and how far from the first one. */
+  private onto(p: Vec) {
+    let best = Infinity, hit: { a: number; b: number; x: number; z: number; from: number; left: number; k: number } | null = null
+    this.points.forEach((q, a) => {
+      if (Math.abs(q.x - p.x) > 90 && Math.abs(q.z - p.z) > 90) return
+      for (const l of q.to) {
+        if (l.n < a) continue
+        const o = this.points[l.n], dx = o.x - q.x, dz = o.z - q.z, t = Math.max(0, Math.min(1, ((p.x - q.x) * dx + (p.z - q.z) * dz) / (dx * dx + dz * dz || 1))), x = q.x + dx * t, z = q.z + dz * t, d = Math.hypot(x - p.x, z - p.z)
+        if (d < best) { best = d; const long = Math.hypot(dx, dz); hit = { a, b: l.n, x, z, from: long * t, left: long * (1 - t), k: l.kind === 'cross' ? CROSS : 1 } }
+      }
+    })
+    return hit as { a: number; b: number; x: number; z: number; from: number; left: number; k: number } | null
+  }
+  /** The best way for somebody on foot, on pavements and over crossings, however far. Null if there is none. */
+  walk(from: Vec, to: Vec): Route | null {
+    const s = this.onto(from), g = this.onto(to), P = this.points
+    if (!s || !g) return null
+    const far = (n: number) => Math.hypot(P[n].x - g.x, P[n].z - g.z), cost = new Map<number, number>(), back = new Map<number, number>(), done = new Set<number>(), heap: [number, number][] = []
+    const put = (f: number, n: number) => { let i = heap.push([f, n]) - 1; while (i && heap[(i - 1) >> 1][0] > heap[i][0]) { const p = (i - 1) >> 1; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p } }
+    const take = () => {
+      const top = heap[0], last = heap.pop()!
+      if (heap.length) { heap[0] = last; for (let i = 0; ;) { let m = i; for (const c of [2 * i + 1, 2 * i + 2]) if (c < heap.length && heap[c][0] < heap[m][0]) m = c; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m } }
+      return top
+    }
+    let way: Vec[] | null = null, best = Infinity, end = -1
+    if (s.a === g.a && s.b === g.b) { best = Math.abs(s.from - g.from) * s.k; way = [] }
+    for (const [n, c] of [[s.a, s.from], [s.b, s.left]]) { cost.set(n, c * s.k); put(c * s.k + far(n), n) }
+    while (heap.length) {
+      const [f, n] = take()
+      if (f >= best) break
+      if (done.has(n)) continue
+      done.add(n)
+      const c = cost.get(n)!
+      for (const [e, d] of [[g.a, g.from], [g.b, g.left]]) if (n === e && c + d * g.k < best) { best = c + d * g.k; end = n }
+      for (const l of P[n].to) { const q = c + l.d * (l.kind === 'cross' ? CROSS : 1); if (q < (cost.get(l.n) ?? Infinity)) { cost.set(l.n, q); back.set(l.n, n); put(q + far(l.n), l.n) } }
+    }
+    if (end >= 0) { way = []; for (let n: number | undefined = end; n !== undefined; n = back.get(n)) way.unshift({ x: P[n].x, z: P[n].z }) }
+    if (!way) return null
+    const points = [{ x: s.x, z: s.z }, ...way, { x: g.x, z: g.z }]
+    if (Math.hypot(to.x - g.x, to.z - g.z) > 0.8 && this.world.clear(g, to, 0.5) === 1) points.push({ x: to.x, z: to.z })
+    let metres = Math.hypot(from.x - s.x, from.z - s.z)
+    for (let i = 1; i < points.length; i++) metres += Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z)
+    return { points, metres }
   }
 }
