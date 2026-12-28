@@ -37,6 +37,7 @@ import { Glorieta, plantGlorieta } from './glorieta'
 import { floresTables, FlowerSquare, plantFlores } from './flowersquare'
 import { CatalinaSquare, catalinaTables, plantCatalina } from './catalinasquare'
 import { traperiaTables } from './lanterns'
+import { Avenue, avenueBenches, avenueTables, plantAvenue } from './avenue'
 import { ClaraSquare, plantClara } from './clarasquare'
 import { EulaliaSquare, plantEulalia } from './eulaliasquare'
 import { addDig, Dig } from './dig'
@@ -115,7 +116,7 @@ async function start() {
   /** Height of the ground above the streets: only the rock of Monteagudo is not level. */
   const rise = (p: { x: number; z: number }) => rock?.at(p.x, p.z) ?? 0
   const hasGround = addStadium(city), hasRing = addBullring(city) && addRingside(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), isOld = (addMuseum(city), addOldTown(city)), hasPit = isOld && addRampart(city)
-  if (isOld) { plantSquares(city); plantGarden(city); plantGlorieta(city); plantBanks(city); plantFlores(city); plantCatalina(city); plantClara(city); plantEulalia(city); plantCentre(city); addDig(city); plantMuseum(city); plantPrison(city); widenBridge(city) }
+  if (isOld) { plantSquares(city); plantGarden(city); plantGlorieta(city); plantBanks(city); plantFlores(city); plantCatalina(city); plantClara(city); plantEulalia(city); plantCentre(city); addDig(city); plantMuseum(city); plantPrison(city); plantAvenue(city); widenBridge(city) }
   const world = new Collision(city)
   if (hasPlaza) wallOff(city, world)
   if (rock) { rock.join(city, world); rock.plant(city) }
@@ -155,6 +156,7 @@ async function start() {
   if (flores) scene.add(flores.group)
   if (puentes && catalina && clara && eulalia && centre) scene.add(puentes.group, catalina.group, clara.group, eulalia.group, centre.group)
   const redonda = hasPlaza && isOld ? new Redonda(world, city) : null; if (redonda) scene.add(redonda.group)
+  const avenue = isOld ? new Avenue(world) : null; if (avenue) scene.add(avenue.group)
   if (dig) { scene.add(dig.group); guardJuan(world); guardEsteban(world); guardMuseum(world); guardPrison(world) }
   for (const m of scenery.standOut) cut(world, m.geometry.getAttribute('position').array, m.geometry.index?.array ?? null)
   const lights = new Lights(scene, city, world, roads)
@@ -240,8 +242,8 @@ async function start() {
     ...tram.stops.map(p => [p.x, p.z, 4] as [number, number, number]), ...(['stops', 'taxis', 'benches', 'fountains', 'signals'] as const).flatMap(k => city.street[k].map(p => [p[0], p[1], k === 'stops' ? 5 : 3] as [number, number, number])),
     ...signals.junctions.map(j => [j.x, j.z, 9] as [number, number, number]), ...MISSIONS.flatMap(q => q.steps.flatMap(s => (s.at ? [[s.at[0], s.at[1], 5] as [number, number, number]] : []))),
     [story.home.x, story.home.z, 3], [story.home.road.x, story.home.road.z, 3], [city.spawn[0], city.spawn[1], 4], [arenaDoor.x, arenaDoor.z, 9],
-  ], isChristmas(new Date()), isOld ? [...tables(), ...floresTables(), ...catalinaTables(), ...traperiaTables(), ...(hasPlaza ? redondaTables() : [])] : [])
-  const terraces = new Terraces(clutter, world), dogs = new Dogs(scene, world, roads), riders = new Riders(scene, roads, world, signals, dice, e => traffic.leads(e))
+  ], isChristmas(new Date()), isOld ? [...tables(), ...floresTables(), ...catalinaTables(), ...traperiaTables(), ...avenueTables(), ...(hasPlaza ? redondaTables() : [])] : [])
+  const terraces = new Terraces(clutter, world, isOld ? avenueBenches() : []), dogs = new Dogs(scene, world, roads), riders = new Riders(scene, roads, world, signals, dice, e => traffic.leads(e))
   riders.taken = (n, last, h) => traffic.taken(n, last, h)
   const beacons = new Beacons(scene)
   city.places.push(...asPlaces(places))
@@ -1787,12 +1789,12 @@ async function start() {
       sun.position.copy(sun.target.position).addScaledVector(SUN, 230)
     }
     const reach = QUALITY[quality].detail
-    for (const n of scenery.near) { const far = (n.r || reach) + 50; n.mesh.visible = Math.abs(n.x - at.x) < far && Math.abs(n.z - at.z) < far }
+    for (const n of scenery.near) { const far = (n.r || reach) + 50; n.mesh.visible = (Math.abs(n.x - at.x) < far && Math.abs(n.z - at.z) < far) !== !!n.beyond }
     fleet.draw(motorway.cars.length ? [...cars, ...motorway.cars] : cars, eye, dt, c => police.has(c) && !!police.stars)
     bikes.draw(cars, eye, dt)
     signals.draw(scene, eye)
     tram.draw(eye, daylight.night)
-    plaza?.draw(eye, now / 1000, daylight.night); redonda?.draw(eye, daylight.night)
+    plaza?.draw(eye, now / 1000, daylight.night); redonda?.draw(eye, daylight.night); avenue?.draw(eye, player)
     squares?.draw(eye, driving ?? player, now / 1000)
     gardens?.draw(eye)
     florida?.draw(eye, now / 1000)

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { AVENUE_LAMPS, column, onAvenue } from './avenue'
 import type { City } from './city'
 import type { Collision } from './collision'
 import { DRY } from './condomina'
@@ -59,7 +60,7 @@ export class Lights {
     const add = (x: number, z: number, turn: number, reach: number) => {
       const cx = Math.floor(x / 18), cz = Math.floor(z / 18)
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (grid.get(`${cx + a},${cz + b}`)?.some(q => Math.hypot(q[0] - x, q[1] - z) < 17)) return
-      if (!world.isFree(x, z, 0.3) || world.onBridge(x, z) || (!city.sample && (noPosts(x, z) || noLamps(x, z) || inGarden(x, z) || onGlorieta(x, z) || furnished(x, z) || onTraperia(x, z)))) return
+      if (!world.isFree(x, z, 0.3) || world.onBridge(x, z) || (!city.sample && (noPosts(x, z) || noLamps(x, z) || inGarden(x, z) || onGlorieta(x, z) || furnished(x, z) || onTraperia(x, z) || onAvenue(x, z)))) return
       const key = `${cx},${cz}`, l = grid.get(key)
       if (l) l.push([x, z])
       else grid.set(key, [[x, z]])
@@ -128,6 +129,8 @@ export class Lights {
     if (!city.sample) { const [post, glass] = bridgeLamp(); stand(BRIDGE_LAMPS.map(([x, z]): typeof spots[0] => [x, z, 0.28, 0]), post, glass, new THREE.Vector3(0, 4.05, 0), 13, 3.6, true) }
     // The street is narrow: only the lanterns of the west side draw their light on the ground.
     if (!city.sample) for (const [list, y, flowers] of LANTERNS) { const [iron, glass, at] = lantern(y, flowers); stand(list.map(([x, z, a]): typeof spots[0] => [x, z, a, Math.sin(a) > 0 ? 3.1 : -1]), iron, glass, at, 9.5, 2.6, true) }
+    // Coloured columns between the planes: every second one draws its light on the ground.
+    if (!city.sample) for (const { list, tall, colour } of AVENUE_LAMPS) { const [post, glass, at] = column(tall, colour), l = list.filter(([x, z]) => world.isFree(x, z, 0.12)); if (l.length) stand(l.map(([x, z], i): typeof spots[0] => [x, z, 0, i % 2 ? 0 : -1]), post, glass, at, tall ? 17 : 13, 3, false); for (const [x, z] of l) world.addPost(x, z, 0.12) }
     if (!city.sample) { // dark steel posts with a glass on top, around the old prison and in the courtyard of the museum
       const steel = '#39434a', list = JAIL_LAMPS.map(([u, v]) => jail(u, v)).concat(MUSEUM_LAMPS).filter(([x, z]) => world.isFree(x, z, 0.15) && !net.onRoad(x, z, 0.3)).map(([x, z]): typeof spots[0] => [x, z, 0, 0])
       stand(list, join([tinted(new THREE.CylinderGeometry(0.09, 0.11, 6.3, 10).translate(0, 3.15, 0), steel), tinted(new THREE.CylinderGeometry(0.1, 0.1, 0.12, 10).translate(0, 6.98, 0), steel)]), tinted(new THREE.CylinderGeometry(0.075, 0.075, 0.62, 10).translate(0, 6.62, 0)), new THREE.Vector3(0, 6.62, 0), 17, 3.4, false)

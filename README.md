@@ -87,6 +87,7 @@ python mapbuilder/build_city.py build
 | Museo de Bellas Artes, its courtyard and the school beside it | `game/src/mubam.ts` |
 | Cárcel Vieja | `game/src/prison.ts` |
 | Calle Trapería | houses in `game/src/traperia.ts`, wall lanterns and café tables in `game/src/lanterns.ts` |
+| Avenida Alfonso X el Sabio | houses in `game/src/alfonso.ts`, museum, school and Santa Ana in `game/src/learning.ts`, trees, planters, lamps and statues in `game/src/avenue.ts`, paving and footpaths in `mapbuilder/alfonso.py` |
 | Plaza Circular | fountain and letters in `game/src/plaza.ts`, plants, lamps, shades and wires in `game/src/redonda.ts`, houses, old station, café and walls in `game/src/circular.ts`, paving in `mapbuilder/redonda.py` |
 | Paving of these places | `mapbuilder/old_squares.py`, `mapbuilder/four_places.py` |
 | Squares with their own furniture | `game/src/places.ts` |

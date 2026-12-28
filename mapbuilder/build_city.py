@@ -39,6 +39,7 @@ from flores import ground as flores_ground
 from old_squares import ground as squares_ground
 from four_places import DIG, ground as places_ground
 from redonda import CORE, ground as redonda_ground
+from alfonso import CLOSED, SHORTER, footpaths as avenue_paths, ground as avenue_ground
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
@@ -382,6 +383,8 @@ def build(sample: bool = False) -> dict:
             continue
         is_area = tags.get("area") == "yes" or el["type"] == "relation"
         if kind in ROADS and not is_area:
+            if el["id"] in SHORTER and not sample:
+                el = {**el, "geometry": el["geometry"][1:]}
             pts = [to_local(p["lon"], p["lat"]) for p in el.get("geometry", []) if p]
             if len(pts) < 2:
                 continue
@@ -392,6 +395,8 @@ def build(sample: bool = False) -> dict:
             if tags.get("tunnel") not in (None, "no", "building_passage") or (tags.get("layer", "").startswith("-") and not arch):
                 continue  # underground
             width, cars = ROADS[kind]
+            if el["id"] in CLOSED and not sample:
+                width, cars = 3, False
             if "lanes" in tags and cars:
                 width = max(width, number(tags["lanes"], 1) * 3.1)
             width = min(max(number(tags.get("width"), width), 1.5), 24)
@@ -454,6 +459,8 @@ def build(sample: bool = False) -> dict:
         elif kind == "pedestrian" or tags.get("place") == "square":
             plazas.append(area)
 
+    if not sample:
+        avenue_paths(roads)
     all_water = unary_union(water)
     river = all_water.intersection(bounds)
     for line in river_lines:  # river mapped only as a line: give it a typical width
@@ -600,6 +607,8 @@ def build(sample: bool = False) -> dict:
         redonda = redonda_ground(bounds.difference(unary_union([lot, gone, there])), road, solid, park, rails)
         track = track.difference(unary_union([shape for kind, _, _, shape in redonda if kind == "tram"]))
         real += redonda
+        there = unary_union([shape for _, stones, _, shape in real if stones != "under"])
+        real += avenue_ground(bounds.difference(unary_union([lot, gone, there, track])), road, solid)
         there = unary_union([shape for _, stones, _, shape in real if stones != "under"])
     ground = [(name, geom.difference(there) if real and name in ("road", "path", "pave") else geom) for name, geom in (
         ("road", road), ("path", path), ("park", park), ("pave", pave), ("water", river), ("tram", track), ("lot", lot), ("field", field))]

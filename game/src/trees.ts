@@ -347,12 +347,44 @@ function jacaranda() {
   return joined([...wood, geometry(p)])
 }
 
+/** The bark of a plane tree peels off in pale patches: colours run into each other from corner to corner. */
+function patchy(g: THREE.BufferGeometry) {
+  const p = g.getAttribute('position'), c = g.getAttribute('color'), tones = ['#d3ccb9', '#c9c2ad', '#b7b09a', '#cfc8b4', '#c0b9a3', '#aaa48e', '#d8d2c1'].map(q => new THREE.Color(q))
+  for (let i = 0; i < c.count; i++) { const h = Math.sin(Math.round(p.getX(i) * 40) * 12.99 + Math.round(p.getY(i) * 40) * 78.23 + Math.round(p.getZ(i) * 40) * 37.72) * 43758.55, k = tones[Math.floor((h - Math.floor(h)) * tones.length)]; c.setXYZ(i, k.r, k.g, k.b) }
+  return g
+}
+/** far: fewer leaves and no patches, for the ones you only see from a distance.
+ * The old planes of Avenida Alfonso X: a bare pale trunk, limbs that rise steeply, and crowns that close above the street. */
+function tallPlane(far = false) {
+  const p = part(), rnd = seeded(1940), wood: THREE.BufferGeometry[] = [solid(new THREE.CylinderGeometry(0.27, 0.36, 4.3, far ? 5 : 11, far ? 1 : 13, true).translate(0, 2.15, 0), '#c8c1ac'), ...(far ? [] : [solid(new THREE.CylinderGeometry(0.36, 0.48, 0.35, 11, 1, true).translate(0, 0.17, 0), '#b3ab94')])]
+  const blobs: Blob[] = [[[0.2, 13.6, 0], [2.9, 1.9, 2.9], 46]]
+  for (let i = 0; i < 3; i++) {
+    const a = i * 2.094 + 0.5, c = Math.cos(a), s = Math.sin(a), k: [number, number, number] = [c * 1.05, 7.4 + i * 0.25, s * 1.05], e: [number, number, number] = [c * 1.9, 11.4, s * 1.9]
+    wood.push(limb([c * 0.12, 4.1, s * 0.12], k, 0.21, 0.14, '#c8c1ac', far ? 4 : 7), limb(k, e, 0.14, 0.06, '#bdb6a0', far ? 4 : 6)); if (!far) for (const o of [-0.8, 0.8]) wood.push(limb(k, [Math.cos(a + o) * 2.5, 9.6, Math.sin(a + o) * 2.5], 0.08, 0.035, '#bdb6a0', 5))
+    blobs.push([[c * 2.1, 11.2, s * 2.1], [2.3, 2, 2.3], 38], [[Math.cos(a + 1.05) * 2.3, 9.2, Math.sin(a + 1.05) * 2.3], [1.9, 1.5, 1.9], 24])
+  }
+  for (const [at, r, n] of blobs) crown(p, far ? Math.round(n * 0.32) : n, at, r, far ? 1.62 : 0.98, '#b9c96f', '#54733a', rnd)
+  return joined([...wood.map(g => far ? g : patchy(g)), ...blobs.map(([at, r]) => solid(new THREE.IcosahedronGeometry(1, 0).scale(r[0] * 0.66, r[1] * 0.62, r[2] * 0.66).translate(...at), '#3f5a2b')), geometry(p)])
+}
+/** Araucaria: a straight stem with floors of level branches. */
+function araucaria() {
+  const p = part(), rnd = seeded(98), bark = '#6f6153', wood = [limb([0, 0, 0], [0, 12.4, 0], 0.24, 0.04, bark, 8)]
+  for (let i = 0; i < 9; i++) { const y = 2.6 + i * 1.15, r = 2.5 * (1 - i / 11); for (let j = 0; j < 6; j++) { const a = j * 1.047 + i * 0.5, c = Math.cos(a), s = Math.sin(a); wood.push(limb([0, y, 0], [c * r, y + 0.25, s * r], 0.045, 0.02, bark, 4)); crown(p, 5, [c * r * 0.68, y + 0.22, s * r * 0.68], [r * 0.42, 0.2, r * 0.42], 0.42, '#7f9a6a', '#2f4a30', rnd) } }
+  return joined([...wood, geometry(p)])
+}
+/** Copperleaf: large leaves, green and dark red. */
+function copperleaf() {
+  const p = part(), rnd = seeded(99), at: [number, number, number] = [0, 0.42, 0]
+  crown(p, 22, at, [0.52, 0.44, 0.52], 0.3, new THREE.Color(1.75, 0.62, 0.62), new THREE.Color(0.75, 0.28, 0.3), rnd); crown(p, 15, at, [0.48, 0.4, 0.48], 0.28, '#b7cc7a', '#5d7a3c', rnd)
+  return joined([heart([0.5, 0.42, 0.5], at, '#4a3a28'), geometry(p)])
+}
+
 /** Small plants are only drawn within this many metres. */
-const REACH: Record<number, number> = { 5: 230, 6: 130, 8: 260, 14: 75, 15: 95, 16: 260, 19: 105, 20: 95, 21: 95, 22: 95 }
+const REACH: Record<number, number> = { 5: 230, 6: 130, 8: 260, 14: 75, 15: 95, 16: 260, 19: 105, 20: 95, 21: 95, 22: 95, 27: 130 }
 
 /** Streets keep one kind of tree, like in the real city. Returned per block, so unseen ones cost nothing. */
 export function buildTrees(city: City): THREE.InstancedMesh[] {
-  const kinds = [orange(), palm(), plane(), cypress(), bush(), reeds(), scrub(), ball(), wild(), ficus(), clipped(), yucca(), drooping(), plane('#eff0b4', '#93aa5e', '#6d8445'), straps(), rose(), cycad(), fanPalm(), egg(), flowers(84, 42, 0.52, 0.42, '#5b1f2c', '#b8304c'), flowers(85, 12, 0.3, 0.4, '#3f6a2f', '#7ba04c', ['#f4f1ea', '#f4f1ea', '#e88fb0', '#d9457d'], 13), flowers(86, 12, 0.3, 0.4, '#3b6530', '#769b48', ['#f6f3ee', '#f6f3ee', '#cf2038', '#c02a74', '#6a3a9a'], 13), flowers(87, 20, 0.34, 0.42, '#6d8f33', '#c3d65c', ['#ecd84a'], 5), jacaranda(), pine()], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
+  const kinds = [orange(), palm(), plane(), cypress(), bush(), reeds(), scrub(), ball(), wild(), ficus(), clipped(), yucca(), drooping(), plane('#eff0b4', '#93aa5e', '#6d8445'), straps(), rose(), cycad(), fanPalm(), egg(), flowers(84, 42, 0.52, 0.42, '#5b1f2c', '#b8304c'), flowers(85, 12, 0.3, 0.4, '#3f6a2f', '#7ba04c', ['#f4f1ea', '#f4f1ea', '#e88fb0', '#d9457d'], 13), flowers(86, 12, 0.3, 0.4, '#3b6530', '#769b48', ['#f6f3ee', '#f6f3ee', '#cf2038', '#c02a74', '#6a3a9a'], 13), flowers(87, 20, 0.34, 0.42, '#6d8f33', '#c3d65c', ['#ecd84a'], 5), jacaranda(), pine(), tallPlane(), araucaria(), copperleaf()], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
   const mat = new THREE.MeshLambertMaterial({ map: foliage(), vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.38, alphaToCoverage: true }), rnd = seeded(7)
   // Leaves are lit the same from both sides, and move in the wind: tall trees bend a little, every twig trembles on its own.
   mat.onBeforeCompile = s => {
@@ -390,18 +422,20 @@ export function buildTrees(city: City): THREE.InstancedMesh[] {
   }
   const own = city.planted ?? [] // trees with a known kind and size
   for (let i = 0; i < own.length; i += 6) {
-    const [x, z, kind, s, tall, y] = own.slice(i, i + 6), piece = REACH[kind] ? 100 : 200, key = `own${kind},${Math.floor(x / piece)},${Math.floor(z / piece)}`, l = cells.get(key) ?? []
+    const [x, z, kind, s, tall, y] = own.slice(i, i + 6), piece = kind === 25 ? 50 : REACH[kind] ? 100 : 200, key = `own${kind},${Math.floor(x / piece)},${Math.floor(z / piece)}`, l = cells.get(key) ?? []
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), spin.setFromAxisAngle(up, i * TURN), new THREE.Vector3(s, s * tall, s)), c = new THREE.Color().setScalar(0.88 + ((i * 7) % 11) / 55)
     l.push({ kind, m, c })
     cells.set(key, l)
   }
-  return [...cells.values()].map(list => {
-    const mesh = new THREE.InstancedMesh(kinds[list[0].kind], mat, list.length)
+  const light = own.length ? tallPlane(true) : null
+  return [...cells.values()].flatMap(list => list[0].kind === 25 && light ? [{ list, shape: kinds[25], from: 1 }, { list, shape: light, from: -1 }] : [{ list, shape: kinds[list[0].kind], from: 0 }]).map(({ list, shape, from }) => {
+    const mesh = new THREE.InstancedMesh(shape, mat, list.length)
     list.forEach((t, i) => { mesh.setMatrixAt(i, t.m); mesh.setColorAt(i, t.c) })
-    mesh.castShadow = list[0].kind !== 6 && list[0].kind !== 14 && (list[0].kind < 19 || list[0].kind > 22)
+    mesh.castShadow = list[0].kind !== 6 && list[0].kind !== 14 && (list[0].kind < 19 || list[0].kind > 22) && list[0].kind !== 27
     mesh.receiveShadow = true
     mesh.computeBoundingSphere()
     if (REACH[list[0].kind]) mesh.userData.reach = REACH[list[0].kind]
+    if (from) { mesh.userData.reach = 40; mesh.userData.beyond = from < 0 }
     return mesh
   })
 }
