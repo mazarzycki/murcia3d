@@ -1175,7 +1175,7 @@ async function start() {
     const first = last && !wallet.p.stamps.includes(tour.id), next = tour.stops[n + 1]
     if (first) { wallet.p.stamps.push(tour.id); wallet.earn(WALK_PAY) }
     wallet.save()
-    letter(stop.id, stop.text, last ? (first ? `End of the walk, +${euro(WALK_PAY)}` : 'End of the walk') : `Stop ${n + 1} of ${tour.stops.length}. Next: ${tr(next.id)}`, last ? 'Finish' : 'Go on')
+    letter(stop.id, stop.text, last ? (first ? `End of the walk, +${euro(WALK_PAY)}` : 'End of the walk') : `Stop ${n + 1} of ${tour.stops.length}. Next: ${tr(next.id)}`, last ? 'End the walk' : 'Go on')
   }
   guide.onAside = a => toast(a.title, a.text, 10)
   function walkRows(): Row[] {
@@ -1196,7 +1196,7 @@ async function start() {
     }
     return [
       ...(on ? [{ title: tr(on.tour.id), text: `You are on this walk. Next: ${tr(on.tour.stops[on.n].id)}`, button: 'Go on', act: go(on.tour, false) }, { title: 'Stop this walk', text: 'You can start it again at any time.', button: 'Stop', quiet: true, act: () => { if (goal && goal === guide.target) goal = route = null; guide.stop(); wallet.save() } }] : []),
-      ...guide.tours.filter(t => t !== on?.tour).map(t => ({ title: t.id + (wallet.p.stamps.includes(t.id) ? ' ✓' : ''), text: `${tr(t.about)}. ${t.stops.length} stops, ${metres(t.metres)}${t.tram ? ' and the tram' : ''}`, button: 'Start', act: go(t, true) })),
+      ...guide.tours.filter(t => t !== on?.tour).map(t => ({ title: tr(t.id) + (wallet.p.stamps.includes(t.id) ? ' ✓' : ''), text: `${tr(t.about)}. ${t.stops.length} stops, ${metres(t.metres)}${t.tram ? ' and the tram' : ''}`, button: 'Start', act: go(t, true) })),
     ]
   }
   $('tours').onclick = () => page('Guided walks', walkRows)

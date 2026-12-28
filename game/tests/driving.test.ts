@@ -1592,6 +1592,7 @@ test('guided walks: every stop is there, the way is as long as the menu says, an
   g.start(TOURS[0]); expect(g.target).toBe(g.at(TOURS[0].stops[1]))
 })
 test('the texts of the walks exist in Spanish and fit into the box', () => {
+  expect(translate('End the walk')).toBe('Terminar') // not the finish line of a race
   for (const t of TOURS) for (const s of [t.id, t.about, ...t.stops.map(q => q.text), ...(t.asides ?? []).flatMap(a => [a.title, a.text])]) { const es = translate(s); expect([s, missing.has(s), es !== s]).toEqual([s, false, true]); expect([s, s.length < 240, es.length < 240]).toEqual([s, true, true]) }
 })
 test('the arrows on the ground stay in place while you walk towards the stop', () => {
