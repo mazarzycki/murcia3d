@@ -10,6 +10,8 @@ import { BEDS, Glorieta, GLORIETA_LAMPS, GLORIETA_SEATS, plantGlorieta } from '.
 import { plantBanks, River as Segura } from '../src/river'
 import { settle, type Diver } from '../src/quay'
 import { addPlaza, wallOff } from '../src/plaza'
+import { lantern, LANTERNS, onTraperia, traperiaTables } from '../src/lanterns'
+import { TRAPERIA } from '../src/traperia'
 import { CIRCULAR, inside as within, LAWNS, near } from '../src/circular'
 import { guardRedonda, Redonda, redondaTables, RING_LAMPS } from '../src/redonda'
 import { Hill, SUMMIT } from '../src/hill'
@@ -980,7 +982,7 @@ test('the real fronts of Gran Vía stand on their own buildings and have no hole
     }
   }
   expect(walls).toBeGreaterThan(100000)
-  expect(walls).toBeLessThan(1300000) // all tiles with such houses together; what is close by is far less
+  expect(walls).toBeLessThan(1450000) // all tiles with such houses together; what is close by is far less
 })
 test('the land around Nueva Condomina has car parks instead of halls, and nothing grows on a street', () => {
   const { c: shared } = life(), town = structuredClone(shared) as City
@@ -1218,7 +1220,7 @@ test('the real houses around the Cathedral stand on their own buildings, and you
       walls += a.idx.length / 3
     }
   }
-  expect(walls).toBeLessThan(1300000) // all tiles with such houses together; what is close by is far less
+  expect(walls).toBeLessThan(1450000) // all tiles with such houses together; what is close by is far less
   // Awnings, cross, fountain and pots: nobody walks into them, and the player gets around them.
   const w = new Collision(c), before = new Collision(c), squares = new Squares(w), clear = (x: number, z: number) => w.isFree(x, z, 0.4)
   expect(squares.group.children.length).toBe(3)
@@ -1491,4 +1493,17 @@ test('Plaza Circular: the paths, the café and the wires are free, the lawns are
   for (const e of walks.stretches) { const a = walks.points[e.a], b = walks.points[e.b]; if (alongRedonda(a.x, a.z) && alongRedonda(b.x, b.z)) expect([a.x, a.z, b.x, b.z, Math.abs(R(a.x, a.z) - R(b.x, b.z)) > 0.5 * Math.hypot(a.x - b.x, a.z - b.z)]).toEqual([a.x, a.z, b.x, b.z, true]) }
   for (const [x, z] of [[-8, -80], [15, 80], [104, 40], [-88, 48], [-70, -82]]) { const [u, v] = near(x, z); expect([x, z, walks.route({ x: near(-15, 18)[0], z: near(-15, 18)[1] }, { x: u, z: v }, 700) !== null]).toEqual([x, z, true]) }
   expect(RING_LAMPS.length).toBe(24)
+}, 60000)
+
+test('Calle Trapería is free from the square to the Cathedral, and its lanterns hang on the walls', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  if (!addOldTown(c)) return
+  for (const o of TRAPERIA) { const n = HOUSES.indexOf(o); expect([o.name, c.buildings.filter(b => b.f === n).length]).toEqual([o.name, 1]) }
+  const w = new Collision(c), tables = traperiaTables()
+  for (const [x, z] of LANTERNS.flatMap(l => l[0])) expect([x, z, onTraperia(x, z), w.isFree(x, z, 0.9)]).toEqual([x, z, true, false]) // close to a wall
+  for (const [list, y, flowers] of LANTERNS) { for (const [x, z, a] of list) expect([x, z, w.isFree(x + Math.sin(a) * 1.4, z + Math.cos(a) * 1.4, 0.5)]).toEqual([x, z, true]); const [iron, glass, at] = lantern(y, flowers); expect(at.y).toBeGreaterThan(3); for (const g of [iron, glass]) expect(g.getAttribute('position').array.every(Number.isFinite)).toBe(true) }
+  for (const t of tables) { expect([t.x, t.z, w.isFree(t.x, t.z, 0.7)]).toEqual([t.x, t.z, true]); w.addPost(t.x, t.z, 1) } // with people on the chairs
+  let checked = 0; const bad: number[][] = []
+  for (const o of c.roads) if (!o.c) for (let i = 0; i + 3 < o.p.length; i += 2) { const [a, b, p, q] = o.p.slice(i, i + 4), n = Math.ceil(Math.hypot(p - a, q - b) / 0.5); for (let k = 0; k <= n; k++) { const x = a + ((p - a) * k) / n, z = b + ((q - b) * k) / n; if (!onTraperia(x, z)) continue; checked++; if (!w.isFree(x, z, 0.5)) bad.push([x, z]) } }
+  expect(bad).toEqual([]); expect(checked).toBeGreaterThan(400)
 }, 60000)
