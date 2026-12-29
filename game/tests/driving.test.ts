@@ -74,6 +74,7 @@ import { guardPrison, JAIL_LAMPS, plantPrison, PRISON } from '../src/prison'
 import { follow } from '../src/follow'
 import { advance, Daylight } from '../src/daylight'
 import { missing, translate } from '../src/i18n'
+import { isIPhone, words } from '../src/iphone'
 import { DISHES, eateries, Food, menuOf, serves, whereFor } from '../src/food'
 import { cards, spots, VIEW } from '../src/murcia'
 import { BOARD, BOARDS, SHEETS } from '../src/fans'
@@ -984,7 +985,7 @@ test('the real fronts of Gran Vía stand on their own buildings and have no hole
     expect(o.rails && o.fine.length).toBeTruthy()
     for (const a of [o.body!, o.rails!, ...o.fine.map(f => f.a)]) {
       expect(a.pos.every(Number.isFinite) && a.sur.every(Number.isFinite)).toBe(true)
-      expect(a.idx.reduce((m, v) => Math.max(m, v), 0)).toBeLessThan(a.pos.length / 3)
+      expect(a.idx.every(v => v < a.pos.length / 3)).toBe(true)
       walls += a.idx.length / 3
     }
   }
@@ -1010,7 +1011,7 @@ test('the land around Nueva Condomina has car parks instead of halls, and nothin
     const o = buildChunk(c)
     for (const a of [o.body!, ...o.fine.map(f => f.a)]) {
       expect(a.pos.every(Number.isFinite) && a.nor.every(Number.isFinite) && a.sur.every(Number.isFinite)).toBe(true)
-      expect(a.idx.reduce((m, v) => Math.max(m, v), 0)).toBeLessThan(a.pos.length / 3)
+      expect(a.idx.every(v => v < a.pos.length / 3)).toBe(true)
     }
     fine += o.fine.length
   }
@@ -1223,7 +1224,7 @@ test('the real houses around the Cathedral stand on their own buildings, and you
     const q = buildChunk(o)
     for (const a of [q.body!, q.rails, ...q.fine.map(f => f.a)]) if (a) {
       expect(a.pos.every(Number.isFinite) && a.sur.every(Number.isFinite)).toBe(true)
-      expect(a.idx.reduce((m, v) => Math.max(m, v), 0)).toBeLessThan(a.pos.length / 3)
+      expect(a.idx.every(v => v < a.pos.length / 3)).toBe(true)
       walls += a.idx.length / 3
     }
   }
@@ -1615,4 +1616,12 @@ test('billboards stand on free ground: not on a road, a footpath or the tram, an
     const h = Math.max(0, ...c.buildings.filter(b => inside(b.r[0], X, Z)).map(b => b.h))
     expect([x, z, h > y + high / 2 - 0.1, wide > 5]).toEqual([x, z, true, true])
   }
+})
+
+test('only iPhones are asked before the city is loaded, in both languages', () => {
+  expect(isIPhone('Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143.0 Mobile/15E148 Safari/604.1')).toBe(true)
+  expect(isIPhone('Mozilla/5.0 (Linux; Android 16; SM-S938B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0 Mobile Safari/537.36')).toBe(false)
+  expect(isIPhone('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15')).toBe(false)
+  expect(words(null).button).not.toBe(words('trying').button)
+  for (const past of [null, 'trying'] as const) for (const t of Object.values(words(past))) expect(translate(t)).not.toBe(t)
 })

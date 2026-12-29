@@ -12,7 +12,7 @@ export const L = {
   brickwork: 20, pane2: 21, pane3: 22, // walls without windows, and windows without a wall, for fronts with real depth
   setts: 23, planks: 24, scroll: 25, slabs: 26, rubble: 27, // the squares of the old town, see STONES in chunk.ts
 }
-const SIZE = 512, DRAWN = 256 // painted on a 256 grid, at twice the resolution
+const DRAWN = 256 // design grid; High and Ultra paint at double resolution
 const FLAT = 128 // height of the wall in the relief map: lower is set back, higher stands out
 
 /** Draws colour and, separately, where the building's own colour shows through. */
@@ -25,20 +25,20 @@ class Painter {
   n: CanvasRenderingContext2D
   speck: [amount: number, seed: number, size: number][] = []
   private level = -1 // relief while a window is being drawn
-  constructor() {
-    this.c.width = this.c.height = this.m.width = this.m.height = this.l.width = this.l.height = SIZE
+  constructor(size: number) {
+    this.c.width = this.c.height = this.m.width = this.m.height = this.l.width = this.l.height = size
     this.n = this.l.getContext('2d', { willReadFrequently: true })!
     this.a = this.c.getContext('2d', { willReadFrequently: true })!
     this.b = this.m.getContext('2d', { willReadFrequently: true })!
-    for (const g of [this.a, this.b, this.n]) g.scale(SIZE / DRAWN, SIZE / DRAWN)
+    for (const g of [this.a, this.b, this.n]) g.scale(size / DRAWN, size / DRAWN)
   }
   wall(colour = '#fff', noise = 5, seed = 1) {
     this.a.fillStyle = colour
-    this.a.fillRect(0, 0, SIZE, SIZE)
+    this.a.fillRect(0, 0, DRAWN, DRAWN)
     this.b.fillStyle = '#fff'
-    this.b.fillRect(0, 0, SIZE, SIZE)
+    this.b.fillRect(0, 0, DRAWN, DRAWN)
     this.n.fillStyle = `rgb(0,0,${FLAT})`
-    this.n.fillRect(0, 0, SIZE, SIZE)
+    this.n.fillRect(0, 0, DRAWN, DRAWN)
     this.speck = []
     this.grain(noise, seed, 1)
   }
@@ -91,7 +91,7 @@ class Painter {
   }
 }
 
-function paint(): Record<number, (p: Painter) => void> {
+function paint(SIZE: number): Record<number, (p: Painter) => void> {
   const slab = (p: Painter) => { p.r(0, 246, 256, 10, '#e9e3d8', true); p.r(0, 0, 256, 5, 'rgba(0,0,0,.2)') }
   /** Only a window, from edge to edge. The frame takes the colour of the building. */
   const sashes = (p: Painter, n: number) => {
@@ -215,9 +215,9 @@ function paint(): Record<number, (p: Painter) => void> {
   }
 }
 
-export function cityTexture() {
+export function cityTexture(SIZE = 512) {
   const lights = new Uint8Array(SIZE * SIZE * 4 * Object.keys(L).length)
-  const painters = paint(), n = Object.keys(L).length, data = new Uint8Array(SIZE * SIZE * 4 * n), p = new Painter()
+  const painters = paint(SIZE), n = Object.keys(L).length, data = new Uint8Array(SIZE * SIZE * 4 * n), p = new Painter(SIZE)
   for (let layer = 0; layer < n; layer++) {
     painters[layer](p)
     const c = p.a.getImageData(0, 0, SIZE, SIZE).data, m = p.b.getImageData(0, 0, SIZE, SIZE).data, l = p.n.getImageData(0, 0, SIZE, SIZE).data
@@ -257,10 +257,20 @@ export const dark = { night: { value: 0 }, awake: { value: 0.5 }, high: { value:
 
 /** Lit material that picks a texture layer per surface. Alpha says how much of the tint to use. */
 export function cityMaterial() {
-  const made = cityTexture(), shops = shopPictures(), layers = { value: made.t }, lamps = { value: made.g }
+  // Allocate only the requested resolution. Keep the same uniforms when the player switches settings.
+  const layers = new THREE.Uniform<THREE.DataArrayTexture | null>(null), lamps = new THREE.Uniform<THREE.DataArrayTexture | null>(null)
+  const shopSigns = new THREE.Uniform<THREE.CanvasTexture | null>(null), shopGoods = new THREE.Uniform<THREE.CanvasTexture | null>(null)
+  function quality(low: boolean) {
+    const size = low ? DRAWN : DRAWN * 2
+    if (layers.value?.image.width === size) return
+    for (const uniform of [layers, lamps, shopSigns, shopGoods]) uniform.value?.dispose()
+    const made = cityTexture(size), shops = shopPictures(low)
+    layers.value = made.t; lamps.value = made.g
+    shopSigns.value = shops.signs; shopGoods.value = shops.goods
+  }
   const m = new THREE.MeshLambertMaterial({ vertexColors: true })
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { shopSigns: { value: shops.signs }, shopGoods: { value: shops.goods }, layers, lamps, night: dark.night, awake: dark.awake, skyHigh: dark.high, skyLow: dark.low, relief: dark.relief, colours: photos.colours, bumps: photos.bumps })
+    Object.assign(s.uniforms, { shopSigns, shopGoods, layers, lamps, night: dark.night, awake: dark.awake, skyHigh: dark.high, skyLow: dark.low, relief: dark.relief, colours: photos.colours, bumps: photos.bumps })
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 surface;\nvarying vec3 vSurface;\nvarying float vHigh;\nvarying vec2 vPlan;\nvarying vec3 vWorldUp;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = surface;\nvHigh = position.y;\nvPlan = position.xz;\nvWorldUp = normal;')
@@ -414,7 +424,7 @@ export function cityMaterial() {
           totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.7, 0.4) * night * 0.4 * exp(-max(vHigh, 0.0) * 0.17) * step(-0.5, vHigh);
         }`)
   }
-  return m
+  return { material: m, quality }
 }
 
 /** Warm light that falls from lit shop windows on the pavement. It uses the same dice as the windows, so dark shops give no light. */

@@ -88,8 +88,9 @@ import { sky } from './sky'
 import { dark } from './textures'
 import { besideLanes, Traffic } from './traffic'
 import { Navigation, type Route } from './navigation'
+import { IPhone } from './iphone'
 import { LoadingBar } from './loading'
-import { Pace } from './pace'
+import { initialQuality, Pace } from './pace'
 import { Sound, surfaceAt, surroundings } from './sound'
 import { Splash } from './splash'
 import { IDLE, STATS, Vehicle } from './vehicle'
@@ -109,11 +110,17 @@ const QUALITY = {
 
 async function start() {
   translatePage()
+  const iphone = new IPhone(`${SAVE}-iphone`)
+  await iphone.ask() // before anything big is loaded
   const bar = new LoadingBar($('play'))
   bar.to(0.04, 0.6, tr('Loading the map'))
   if (TEST) try { // begin with the money, medals and settings of the normal game
     if (!localStorage.getItem(`${SAVE}-progress`)) for (const k of ['progress', 'quality', 'sound']) { const v = localStorage.getItem(`murcia-open-world-${k}`); if (v) localStorage.setItem(`${SAVE}-${k}`, v) }
   } catch { /* a fresh game */ }
+  let kept: string | null = null
+  try { kept = localStorage.getItem(`${SAVE}-quality`) } catch { /* use the default */ }
+  const memory = (navigator as { deviceMemory?: number }).deviceMemory
+  const initial = initialQuality(kept, memory, iphone.here || matchMedia('(pointer: coarse)').matches)
   const [city, hill] = await Promise.all([loadCity(n => bar.to(0.04 + n * 0.5)), loadHill(), loadMaterials()]), rock = city.sample ? null : hill, horizon = city.sample ? null : await loadHorizon(!rock)
   bar.to(0.74, 5, tr('Building the city'))
   await bar.breathe()
@@ -150,7 +157,7 @@ async function start() {
   const roads = new Navigation(city), dice = seeded(Date.now() & 0xffff), bays = parkingBays(city, roads, world, hasGround ? keepFree : undefined)
   if (city.buildings.some(isCathedral)) for (const [x, z, r] of FEET) world.addPost(x, z, r)
   if (isDry) plantLots(city, bays, roads, world)
-  const scenery = new Scenery(city, bays, reflections), motorway = new Motorway(city, seeded(5)), tram = new Tram(city, world)
+  const scenery = new Scenery(city, bays, reflections), motorway = new Motorway(city, seeded(5), scenery.material), tram = new Tram(city, world)
   scene.add(motorway.group, tram.group)
   const things = furniture(city, roads, world, isChristmas(new Date()))
   scene.add(sun, sun.target, scenery.group, things)
@@ -1340,6 +1347,7 @@ async function start() {
     if (renderer.shadowMap.enabled !== shadows) scene.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) m.needsUpdate = true })
     renderer.shadowMap.enabled = sun.castShadow = shadows
     if (shadows && sun.shadow.mapSize.x !== s.shadow) { sun.shadow.mapSize.set(s.shadow, s.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null }
+    scenery.quality(q === 'low')
     crowd.folk?.quality(q === 'low' ? 0.6 : 1)
     if (q === 'ultra') ultra ??= new Ultra(renderer)
     else { ultra?.dispose(); ultra = null }
@@ -1414,6 +1422,7 @@ async function start() {
     if (unseen) { const k = unseen; unseen = null; attend(arena!.places[k.place], GUESTS[games() % GUESTS.length], k) }
     if (homeRoom && !wallet.p.home && !told && !coach.on && !guide.target) { told = true; toast('You have a home', 'A flat under the roof near the Cathedral, on Calle de la Frenería. Look for the blue sign, or tap Home on the map.', 9) }
     count('Play', true)
+    iphone.began()
     warm = 1.2
     slow = frames = 0
     running = true
@@ -1784,7 +1793,8 @@ async function start() {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   if (calm) wind.force.value = 0
   const cathedral = { x: city.spawn[0] + (city.sample ? 0 : 74), z: city.spawn[1] - (city.sample ? 0 : 24) }, resume = spotOutside()
-  const sight = Math.hypot(resume.x - cathedral.x, resume.z - cathedral.z) > 650 ? { x: resume.x, z: resume.z } : cathedral
+  // On Low, keep the 170 m needed to start playing inside the 350 m loaded for the menu.
+  const sight = Math.hypot(resume.x - cathedral.x, resume.z - cathedral.z) > (initial === 'low' ? 180 : 650) ? { x: resume.x, z: resume.z } : cathedral
   /** The place on the roof of your house from which the terrace looks at the Cathedral. */
   const ROOF = city.sample ? [city.spawn[0], 22, city.spawn[1]] : [-150, 25.5, -17]
   let flight = 3.55
@@ -1827,7 +1837,8 @@ async function start() {
     heaven.dome.rotation.y = interiors.inside?.home ? Math.PI - Math.atan2(cathedral.x - ROOF[0], cathedral.z - ROOF[2]) : 0
     const h = now24()
     daylight.set(h)
-    heaven.set(daylight)
+    fog.far = scenery.fog(!begun && !choosing)
+    heaven.set(daylight, fog.far)
     horizon?.draw(daylight, !seat && !interiors.inside)
     rock?.draw(camera, !seat && !interiors.inside, daylight.night)
     fog.color.copy(daylight.fog)
@@ -1860,8 +1871,7 @@ async function start() {
       sun.target.position.set(at.x, 0, at.z)
       sun.position.copy(sun.target.position).addScaledVector(SUN, 230)
     }
-    const reach = QUALITY[quality].detail
-    for (const n of scenery.near) { const far = (n.r || reach) + 50; n.mesh.visible = (Math.abs(n.x - at.x) < far && Math.abs(n.z - at.z) < far) !== !!n.beyond }
+    scenery.detail(at.x, at.z, QUALITY[quality].detail)
     fleet.draw(motorway.cars.length ? [...cars, ...motorway.cars] : cars, eye, dt, c => police.has(c) && !!police.stars)
     bikes.draw(cars, eye, dt)
     signals.draw(scene, eye)
@@ -1992,10 +2002,7 @@ async function start() {
     camera.updateProjectionMatrix()
   }
   addEventListener('resize', resize)
-  let kept: string | null = null
-  try { kept = localStorage.getItem(`${SAVE}-quality`) } catch { /* use the default */ }
-  const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8
-  setQuality(kept === 'low' || kept === 'high' || kept === 'ultra' ? kept : memory < 6 ? 'low' : 'high')
+  setQuality(initial)
   const light = () => QUALITY[quality] === QUALITY.low
   function invite() {
     real = 'loading'

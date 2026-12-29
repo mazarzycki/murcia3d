@@ -15,8 +15,10 @@ import { buildTrees } from './trees'
 import { CUT_Y } from './motorway'
 import { wearMaterial } from './wear'
 
-/** Nothing beyond the fog can be seen, so pieces are fetched just before that and dropped well behind it. */
-const LOAD = 690, DROP = 900
+/** Load ahead of the fog, and keep a margin behind to avoid rebuilding tiles at every turn.
+ * The menu camera orbits up to 235 m away from the point we load around. */
+const FULL = { fog: 640, flyover: 640, load: 690, drop: 900 }
+const LOW = { fog: 300, flyover: 490, load: 350, drop: 460 }
 interface Loaded { group: THREE.Group; near: Scenery['near']; own: THREE.BufferGeometry[] }
 
 /** Shows the pieces of the city around the player. Their shapes are made in a worker, one after the other. */
@@ -25,7 +27,9 @@ export class Scenery {
   readonly water: THREE.MeshStandardMaterial
   /** Balconies and awnings are only shown close by, or within r metres if that is given. */
   /** beyond: only drawn from further away. */
-  near: { x: number; z: number; mesh: THREE.Mesh; r?: number; beyond?: boolean }[] = []
+  private near: { x: number; z: number; mesh: THREE.Mesh; r?: number; beyond?: boolean }[] = []
+  private readonly distantTrees: THREE.InstancedMesh[]
+  private range = FULL
   /** Models that stand out from the outline of their building, see cut in solid.ts. */
   readonly standOut: THREE.Mesh[]
   private parts: Map<string, ChunkData>
@@ -33,7 +37,9 @@ export class Scenery {
   private asked = new Set<string>()
   private arrived: Chunk[] = []
   private worker: Worker | null = null
-  private mat = cityMaterial()
+  /** The A-7 uses the same surface and shop textures as every other street. */
+  private readonly surfaces = cityMaterial()
+  get material() { return this.surfaces.material }
   private soft = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })
   private spill = spillLight()
   private wear = wearMaterial()
@@ -47,18 +53,37 @@ export class Scenery {
     const church = buildCathedral(city)
     for (const { mesh, reach } of church) if (reach) { mesh.geometry.computeBoundingSphere(); const c = mesh.geometry.boundingSphere!.center; mesh.visible = false; this.near.push({ x: c.x, z: c.z, mesh, r: reach }) }
     const plants = buildTrees(city)
+    this.distantTrees = plants.filter(t => !t.userData.reach || t.userData.beyond)
     for (const mesh of plants) if (mesh.userData.reach) { const c = mesh.boundingSphere!.center; mesh.visible = false; this.near.push({ x: c.x, z: c.z, mesh, r: mesh.userData.reach as number, beyond: mesh.userData.beyond as boolean | undefined }) }
     this.standOut = church.map(c => c.mesh)
-    this.group.add(...banks(city, this.mat), ...plants, ...church.map(c => c.mesh), buildNames(city.buildings), buildLetters(city.buildings), buildDryland(city))
+    this.group.add(...banks(city, this.material), ...plants, ...church.map(c => c.mesh), buildNames(city.buildings), buildLetters(city.buildings), buildDryland(city))
     try {
       this.worker = new Worker(new URL('./chunk.worker.ts', import.meta.url), { type: 'module' })
       this.worker.onmessage = e => { this.arrived.push(e.data as Chunk) }
       this.worker.onerror = () => { this.worker = null; this.asked.clear() } // then the page does the work itself
     } catch { /* no worker: the page does the work itself */ }
   }
+  quality(low: boolean) {
+    this.range = low ? LOW : FULL
+    this.surfaces.quality(low)
+    if (!low) for (const tree of this.distantTrees) tree.visible = true
+  }
+  fog(flying: boolean) { return flying ? this.range.flyover : this.range.fog }
+  detail(x: number, z: number, reach: number) {
+    for (const n of this.near) {
+      const far = (n.r || reach) + 50
+      n.mesh.visible = (Math.abs(n.x - x) < far && Math.abs(n.z - z) < far) !== !!n.beyond
+    }
+    // Trees are grouped separately from the street tiles. Keep the whole group until its last tree is out of sight.
+    if (this.range === LOW) for (const tree of this.distantTrees) {
+      if (tree.userData.beyond && !tree.visible) continue // its close-up version is on
+      const { center, radius } = tree.boundingSphere!
+      tree.visible = (center.x - x) ** 2 + (center.z - z) ** 2 < (this.range.fog + radius) ** 2
+    }
+  }
   private far(c: { x: number; z: number }, x: number, z: number) { return Math.hypot(Math.max(c.x - x, 0, x - c.x - TILE), Math.max(c.z - z, 0, z - c.z - TILE)) }
   /** Share of the pieces within r metres that are there, 0 to 1. */
-  ready(x: number, z: number, r = LOAD) {
+  ready(x: number, z: number, r = this.range.load) {
     let all = 0, there = 0
     for (const c of this.parts.values()) if (this.far(c, x, z) < r) { all++; if (this.loaded.has(c.key)) there++ }
     return all ? there / all : 1
@@ -69,11 +94,11 @@ export class Scenery {
     for (let n = hurry ? 6 : 1; n && this.arrived.length; n--) {
       const c = this.arrived.shift()!, p = this.parts.get(c.key)!
       this.asked.delete(c.key)
-      if (this.far(p, x, z) < DROP && !this.loaded.has(c.key)) this.show(c)
+      if (this.far(p, x, z) < this.range.drop && !this.loaded.has(c.key)) this.show(c)
     }
-    for (const key of this.loaded.keys()) if (this.far(this.parts.get(key)!, x, z) > DROP) this.drop(key)
+    for (const key of this.loaded.keys()) if (this.far(this.parts.get(key)!, x, z) > this.range.drop) this.drop(key)
     while (this.asked.size < (this.worker ? 3 : 1)) {
-      let best: ChunkData | null = null, d = LOAD
+      let best: ChunkData | null = null, d = this.range.load
       for (const c of this.parts.values()) { if (this.loaded.has(c.key) || this.asked.has(c.key)) continue; const e = this.far(c, x, z); if (e < d) { d = e; best = c } }
       if (!best) break
       this.asked.add(best.key)
@@ -92,11 +117,11 @@ export class Scenery {
   private show(c: Chunk) {
     const group = new THREE.Group(), own: THREE.BufferGeometry[] = [], near: Scenery['near'] = []
     const body = (a: Arrays | null, m: THREE.Material, shadow: boolean) => { if (a) { const o = mesh(a, m, shadow); own.push(o.geometry); group.add(o) } }
-    body(c.body, this.mat, true)
+    body(c.body, this.material, true)
     body(c.water, this.water, false)
-    body(c.lines, this.mat, false)
+    body(c.lines, this.material, false)
     body(c.rails, this.railing, false)
-    for (const l of c.fine) { const o = mesh(l.a, this.mat, true); o.visible = false; own.push(o.geometry); group.add(o); near.push({ x: l.x, z: l.z, mesh: o, r: l.r }) }
+    for (const l of c.fine) { const o = mesh(l.a, this.material, true); o.visible = false; own.push(o.geometry); group.add(o); near.push({ x: l.x, z: l.z, mesh: o, r: l.r }) }
     if (c.shade) {
       const g = new THREE.BufferGeometry()
       g.setAttribute('position', new THREE.BufferAttribute(c.shade.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(c.shade.col, 4))
@@ -144,7 +169,7 @@ export function mesh(a: Arrays, m: THREE.Material, shadow = true) {
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(a.pos, 3))
   g.setAttribute('normal', new THREE.BufferAttribute(a.nor, 3, true))
-  g.setAttribute('color', new THREE.BufferAttribute(a.col, 3))
+  g.setAttribute('color', new THREE.BufferAttribute(a.col, 3, true))
   g.setAttribute('surface', new THREE.BufferAttribute(a.sur, 3))
   g.setIndex(new THREE.BufferAttribute(a.idx, 1))
   const o = new THREE.Mesh(g, m)

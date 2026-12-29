@@ -34,6 +34,8 @@ Before publishing, look for what was reported most: walls you can walk through o
 | `python3 tools/oldsave.py` | Does an old saved game survive the new version? |
 | `python3 tools/speed.py` | Old and new version side by side at six places. Only the ratio counts, there is no graphics card here |
 | `python3 tools/memory.py` | Memory of the page at the start, on a screen like an iPhone |
+| `python3 tools/triangles.py` | What is in view on Low: trees or houses, near or far |
+| `python3 tools/iphone.py` | The question iPhones get before the city loads, also after a crash |
 | `bash tools/live.sh` | Builds the normal game again into `.work/live`, after something moved there |
 | `bash tools/publish-test.sh "what is new"` | Publishes `north` as the test version |
 

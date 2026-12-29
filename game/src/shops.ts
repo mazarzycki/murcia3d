@@ -195,12 +195,14 @@ const WINDOWS: ((g: G, r: () => number) => void)[] = (() => {
 })()
 
 /** Two pictures for all shops: names one after the other in rows of 8, displays in 7 columns and 4 rows. */
-export function shopPictures() {
+export function shopPictures(low: boolean) {
   const make = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { g: c.getContext('2d')!, t } }
-  const signs = make(SIDE * 384, (KINDS * NAMES * 48) / SIDE), goods = make(COLS * 384, ROWS * 384)
-  signs.g.scale(0.75, 0.75)
+  const size = low ? 256 : 384
+  const signs = make(SIDE * size, LINES * size / 8), goods = make(COLS * size, ROWS * size)
+  signs.g.scale(size / 512, size / 512)
+  goods.g.scale(size / 256, size / 256)
   drawSigns(signs.g)
-  WINDOWS.forEach((draw, i) => { const g = goods.g; const x = (i % COLS) * 256, y = Math.floor(i / COLS) * 256; g.save(); g.scale(1.5, 1.5); g.beginPath(); g.rect(x, y, 256, 256); g.clip(); g.translate(x, y); draw(g, seeded(i + 70)); g.restore() })
+  WINDOWS.forEach((draw, i) => { const g = goods.g; const x = (i % COLS) * 256, y = Math.floor(i / COLS) * 256; g.save(); g.beginPath(); g.rect(x, y, 256, 256); g.clip(); g.translate(x, y); draw(g, seeded(i + 70)); g.restore() })
   // The letters of the game may still be on their way.
   void Promise.all(['44px "Yeseva One"', '700 44px Rubik', '600 44px Rubik'].map(f => document.fonts?.load(f, 'Ñañú'))).then(() => { drawSigns(signs.g); signs.t.needsUpdate = true }).catch(() => {})
   return { signs: signs.t, goods: goods.t }

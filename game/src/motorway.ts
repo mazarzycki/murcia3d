@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { Batch } from './chunk'
 import type { City } from './city'
 import { mesh } from './cityMesh'
-import { cityMaterial, L } from './textures'
+import { L } from './textures'
 import { Vehicle } from './vehicle'
 
 /** How deep the A-7 runs below the streets. */
@@ -16,7 +16,7 @@ export class Motorway {
   cars: Vehicle[] = []
   private lanes: Lane[] = []
   private run: { lane: Lane; d: number; v: number; o: number }[] = []
-  constructor(city: City, rnd: () => number) {
+  constructor(city: Pick<City, 'cut' | 'motorway'>, rnd: () => number, material: THREE.Material) {
     if (!city.cut.length) return
     const b = new Batch(), c = new THREE.Color('#7f7c78'), white = new THREE.Color('#f4eddc')
     b.flat(city.cut.slice(0, 1).length ? [city.cut[0]] : [], CUT_Y, c, L.asphalt)
@@ -45,7 +45,7 @@ export class Motorway {
       }
     }
     const o = b.arrays
-    if (o) this.group.add(mesh(o, cityMaterial(), false))
+    if (o) this.group.add(mesh(o, material, false))
   }
   private at(l: Lane, d: number, o: number) {
     let i = 1
