@@ -985,7 +985,7 @@ test('the real fronts of Gran Vía stand on their own buildings and have no hole
     expect(o.rails && o.fine.length).toBeTruthy()
     for (const a of [o.body!, o.rails!, ...o.fine.map(f => f.a)]) {
       expect(a.pos.every(Number.isFinite) && a.sur.every(Number.isFinite)).toBe(true)
-      expect(a.idx.reduce((m, v) => Math.max(m, v), 0)).toBeLessThan(a.pos.length / 3)
+      expect(a.idx.every(v => v < a.pos.length / 3)).toBe(true)
       walls += a.idx.length / 3
     }
   }
@@ -1011,7 +1011,7 @@ test('the land around Nueva Condomina has car parks instead of halls, and nothin
     const o = buildChunk(c)
     for (const a of [o.body!, ...o.fine.map(f => f.a)]) {
       expect(a.pos.every(Number.isFinite) && a.nor.every(Number.isFinite) && a.sur.every(Number.isFinite)).toBe(true)
-      expect(a.idx.reduce((m, v) => Math.max(m, v), 0)).toBeLessThan(a.pos.length / 3)
+      expect(a.idx.every(v => v < a.pos.length / 3)).toBe(true)
     }
     fine += o.fine.length
   }
@@ -1224,7 +1224,7 @@ test('the real houses around the Cathedral stand on their own buildings, and you
     const q = buildChunk(o)
     for (const a of [q.body!, q.rails, ...q.fine.map(f => f.a)]) if (a) {
       expect(a.pos.every(Number.isFinite) && a.sur.every(Number.isFinite)).toBe(true)
-      expect(a.idx.reduce((m, v) => Math.max(m, v), 0)).toBeLessThan(a.pos.length / 3)
+      expect(a.idx.every(v => v < a.pos.length / 3)).toBe(true)
       walls += a.idx.length / 3
     }
   }

@@ -1,4 +1,11 @@
 export type Quality = 'low' | 'high' | 'ultra'
+/** Some phones, including iPhones, do not report RAM. Don't assume they have 8 GB. */
+export function initialQuality(saved: string | null, memory: number | undefined, mobile: boolean): Quality {
+  if (saved === 'low' || saved === 'high' || saved === 'ultra') return saved
+  const light = memory === undefined ? mobile : memory < 6
+  return light ? 'low' : 'high'
+}
+
 /** What to change: a lighter setting, fewer pixels, or the first number of pixels again. */
 export type Change = 'high' | 'low' | 'less' | 'back' | null
 

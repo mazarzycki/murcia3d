@@ -54,20 +54,25 @@ If time gets short, move step 5 forward and do step 4 afterwards.
 
 ## 1. Speed on real phones
 
-**Why now:** every tweet brings people with phones we have never tried. We only know the Galaxy S25 Ultra (69 to 109 pictures per second).
+**Why now:** every tweet brings people with phones we have never tried. So far we have results from the Galaxy S25 Ultra (69 to 109 pictures per second) and an iPhone (29 on Low).
 
-**First: the game crashes on an iPhone 15** (Chrome, 28 December 2026): it loads the city and the browser closes the page. The likely reason is memory. In Chromium the page takes about 1.2 GB in the menu and 1.3 GB in the street, 600 MB of it JavaScript, and Low saves almost nothing (`python3 tools/memory.py`). The real limit of the iPhone was not measured.
+**First: the game crashed on an iPhone 15** (Chrome, 28 December 2026): it loaded the city and the browser closed the page. Memory is a likely cause, not confirmed. The first measurements counted the largest renderer on the computer and switched to Low only after loading.
+
+**29 December, local test on the real map:** `python3 tools/memory.py --quality low --travel --switch` now starts on Low. In Chromium at phone resolution, the renderer peak to the menu went from 1,055 to 793 MiB. The peak through the trip (Cathedral, Avenida Alfonso X, Nueva Condomina and back) went from 1,146 to 888 MiB, before switching settings. Loaded street geometry at the menu fell from 145 to 62 MiB. These are single runs on Linux, not total device memory or an iPhone result. Try `--quality auto` to check the iPhone question and default setting.
 
 - [ ] Find what fills the memory: the parsed map, collisions, ways for people and cars, finished pieces of the city
 - [ ] Keep only the part of the map around the player, or pack it into typed arrays. Goal: less than half of today
-- [ ] Start on Low when the browser does not tell the memory of the device (`main.ts` assumes 8 GB then, which is wrong for iPhones)
+- [x] Start on Low on phones that do not report memory, unless a graphics setting was saved
+- [x] Share city and motorway textures, use smaller textures on Low and pack the colours and indices of street geometry
+- [x] 29 December: Marek found the local test build playable on an iPhone. Settings showed 29 frames per second on Low.
+- [ ] Confirm ten minutes of play on the iPhone 15 without a crash or reload, including a trip to Nueva Condomina and back, before removing the warning.
 - [x] Until it works: a friendly message on iPhones before anything big is loaded (`iphone.ts`, in the test version since 28 December). Take it out when the memory is solved
 
 **Slow computers:** a Linux PC with Intel UHD Graphics (Jasper Lake) gets 19 pictures per second on Low in full screen and 25 in a small window. So pixels are not the main cost there. Goal: 30 in full screen.
 
 A first count on Low (`python3 tools/triangles.py`, rough numbers): 2.2 to 2.5 million triangles in view. Trees and other repeated things more than 500 m away are the biggest part: about 1.06 of 2.5 million on Avenida Alfonso X, 0.7 of 2.2 million at the Jardín de Floridablanca.
 
-- [ ] On Low, leave out or simplify trees and small things beyond about 300 m. If simple shapes are needed, `meshopt_simplifier` already comes with Three.js
+- [x] On Low, omit tree groups wholly beyond 300 m and load street tiles within 350 m instead of 690 m. The avenue view in the travel test dropped from about 1.36 million to 0.86 million triangles.
 
 - [ ] Measure Avenida Alfonso X, Gran Vía, Plaza de Santo Domingo and Nueva Condomina on the S25 Ultra
 - [ ] The same on one older or cheaper Android phone

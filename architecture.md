@@ -150,7 +150,7 @@ murcia-open-world/
     │   ├── count.ts              Anonymous event counts (GoatCounter)
     │   ├── interiors.ts          Buildings you can enter, each a room far outside the map
     │   ├── chunk.ts, chunk.worker.ts  The city in pieces of 200 m, built by a worker around the player
-    │   ├── cityMesh.ts           Shows and drops those pieces (690 m in, 900 m out), river banks, bridges
+    │   ├── cityMesh.ts           Loads and drops pieces (350/460 m on Low, 690/900 m otherwise), river banks, bridges
     │   ├── mapSheets.ts          The drawn map: a rough picture, and sharp sheets on demand
     │   ├── lots.ts               Parking bays on car parks
     │   ├── motorway.ts           The A-7 in its cutting, with traffic to look at
@@ -297,7 +297,9 @@ This is not legal advice.
 - `horizon.ts` draws the land around Murcia from real heights: a ring of 900 directions and 46 distances up to 52 km (`horizon.bin`, 86 KB, made by `build_horizon.py` from Terrain Tiles, which `fetch_horizon.py` in the branch `map-area-north` downloads). Points keep their true direction, but they are drawn behind the city. It also holds a simple rock of Monteagudo, only for the case that `hill.bin` cannot be loaded.
 - `iphone.ts`: iPhones are asked before anything big is loaded, because an iPhone 15 closed the page. `<save name>-iphone` in the browser remembers `trying` (it never finished, so the next text says sorry) or `works` (played for a minute, no more questions). It counts `iPhone tried` and `iPhone played a minute`.
 - `loading.ts`: the map is read piece by piece, so the bar shows the real progress. GitHub sends the file packed and only tells the packed size, so `vite.config.ts` writes the real size into the build. The bar is a CSS transition: it keeps moving while the city is being built.
-- `pace.ts`: looks at the time of one picture every few seconds. From Ultra to High, then fewer pixels, then Low. It never leaves High if the player chose it, and it knows phones that save battery with 30 pictures a second.
+- `pace.ts`: starts with the saved graphics setting. Without one, devices reporting less than 6 GB and phones not reporting memory start on Low. It looks at the time of one picture every few seconds. From Ultra to High, then fewer pixels, then Low. It never leaves High if the player chose it, and it knows phones that save battery with 30 pictures a second.
+- Low uses 256-pixel wall textures and shop pictures, shared with the motorway. The street fades out at 300 m (490 m on the opening flight), and tree groups wholly outside the 300 m circle are skipped. This changes what is drawn, not the map used for collisions and routes.
+- `chunk.ts` packs colours and normals into three bytes each. Positions and surface codes stay at full float precision. Indices use 16 bits unless a batch has more than 65,535 vertices; WebGL reserves index 65,535.
 - `coach.ts`: six steps (walk, look, get in, drive, map, Lola). Each waits until you did it. `hail` in `main.ts` brings a parked taxi to the nearest kerb. Settings > First steps shows it again.
 - `cab.ts`: the Taxi button on the map. `stop` finds where you get out: the pavement of the nearest street for cars, or a footpath a few steps from the place. `exact` is only for the test version, where a ride is free and goes exactly to the point you tapped, also on the rock. `callCab`, `travel` and `arrive` in `main.ts` do the ride: dark, the clock runs, light again when the streets are loaded. `depart` in `traffic.ts` lets the taxi drive away.
 - `tours.ts`: `TOURS` holds the six walks. A stop is the name of a postcard, or any name with `at`. `Guide` keeps the walk in the wallet (`walk`, and `stamps` for finished ones). Work, missions, races and matches come first; afterwards `plan` goes back to the walk. On foot the way comes from `Sidewalks.walk` (pavements and crossings), in a car from `Navigation.route`. The About page groups the postcards by walk (`WALKS`).

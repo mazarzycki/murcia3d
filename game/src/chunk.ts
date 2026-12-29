@@ -35,22 +35,36 @@ const STONES: Record<string, [colour: string, layer: number, along?: number, acr
   avenue: ['#b3b4b1', L.paving, 4.6, 4.6], guide: ['#a99c7f', L.paving, 0.8, 0.8], lane: ['#969a9d', L.paving, 4.6, 4.6],
 }
 
-export interface Arrays { pos: Float32Array; nor: Int8Array; col: Float32Array; sur: Float32Array; idx: Uint32Array }
+export interface Arrays { pos: Float32Array; nor: Int8Array; col: Uint8Array; sur: Float32Array; idx: Uint16Array | Uint32Array }
 /** Copies of one shape: 16 numbers for the place of each, 3 for its colour. */
 export interface Many { x: number; z: number; m: Float32Array; c: Float32Array | null }
 /** buildings and streets can be reached, far and rest are only looked at. around: streets of the neighbours, for the kerbs. */
 export interface ChunkData { key: string; buildings: City['buildings']; far: City['buildings']; streets: Ring[][]; /** Streets without kerbs. */ level: Ring[][]; around: Ring[][]; ground: City['surfaces']; roads: City['roads']; area: Ring; bays: number[]; x: number; z: number }
 export interface Chunk { key: string; body: Arrays | null; water: Arrays | null; lines: Arrays | null; wear: Traces | null; shade: { pos: Float32Array; col: Float32Array } | null; spill: { pos: Float32Array; sur: Float32Array } | null; balconies: Many[]; awnings: Many[]; tops: Many[]; rails: Arrays | null; fine: { x: number; z: number; r: number; a: Arrays }[] }
 
+const channel = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 255)
+
 export class Batch {
   pos: number[] = []
-  nor: number[] = []
-  col: number[] = []
-  sur: number[] = []
+  // Pack these as we build. Otherwise a busy tile holds millions of JS numbers
+  // alongside the final buffers. Keep positions unrounded for collision cuts.
+  private nor = new Int8Array(0)
+  private col = new Uint8Array(0)
+  private sur = new Float32Array(0)
   idx: number[] = []
   get count() { return this.pos.length / 3 }
   vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, c: THREE.Color, u: number, v: number, layer: number, dim = 1) {
-    this.pos.push(x, y, z); this.nor.push(nx, ny, nz); this.col.push(c.r * dim, c.g * dim, c.b * dim); this.sur.push(u, v, layer)
+    const i = this.pos.length
+    if (i === this.nor.length) {
+      const n = Math.max(768, i * 2)
+      const nor = new Int8Array(n), col = new Uint8Array(n), sur = new Float32Array(n)
+      nor.set(this.nor); col.set(this.col); sur.set(this.sur)
+      this.nor = nor; this.col = col; this.sur = sur
+    }
+    this.pos.push(x, y, z)
+    this.nor[i] = Math.round(nx * 127); this.nor[i + 1] = Math.round(ny * 127); this.nor[i + 2] = Math.round(nz * 127)
+    this.col[i] = channel(c.r * dim); this.col[i + 1] = channel(c.g * dim); this.col[i + 2] = channel(c.b * dim)
+    this.sur[i] = u; this.sur[i + 1] = v; this.sur[i + 2] = layer
   }
   /** both: seen from either side. */
   quad(p: number[][], n: number[], c: THREE.Color, layer = 0, both = false) {
@@ -82,7 +96,11 @@ export class Batch {
     }
   }
   get arrays(): Arrays | null {
-    return this.count ? { pos: new Float32Array(this.pos), nor: new Int8Array(this.nor.map(v => Math.round(v * 127))), col: new Float32Array(this.col), sur: new Float32Array(this.sur), idx: new Uint32Array(this.idx) } : null
+    if (!this.count) return null
+    const n = this.pos.length
+    // Index 65535 is reserved for primitive restart in WebGL 2.
+    const idx = this.count <= 65535 ? new Uint16Array(this.idx) : new Uint32Array(this.idx)
+    return { pos: new Float32Array(this.pos), nor: this.nor.slice(0, n), col: this.col.slice(0, n), sur: this.sur.slice(0, n), idx }
   }
 }
 
