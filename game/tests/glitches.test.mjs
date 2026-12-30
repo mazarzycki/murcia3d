@@ -178,19 +178,20 @@ test('paved probes exclude holes, visit thin strips and distinguish a missing fl
 })
 
 test('only two level surfaces within a centimetre form a rounding seam, not a ledge or a hole', () => {
-  const check = (gap, next) => {
+  const check = (gap, next, off = 0) => {
     const ground = new Ground(), found = [], counts = []
     const slab = (x,h) => indexMesh({pos:[x,h,-1, x,h,1, Math.sign(x),h,0]},ground)
     slab(-gap/2,0)
     if (next !== null) slab(gap/2,next)
     const line = checkFloors({world:street(),audit:{STREET,THINGS},city:{surfaces:[]},rise:()=>0},
       ground,{count:k=>counts.push(k),add:k=>found.push(k)})
-    line({x:0,z:-0.1},{x:0,z:0.1},'pavement')
+    line({x:off,z:-0.1},{x:off,z:0.1},'pavement')
     return {found,counts}
   }
   expect(check(0.004,0)).toEqual({found:[],counts:['floor probes','paving seams']})
-  for (const [gap,h] of [[0.004,null],[0.004,-0.4],[0.02,0],[0.31,0]])
-    expect(check(gap,h).found).toEqual(['missing floor'])
+  expect(check(0.0055,0,0.0025).found).toEqual([]) // close to one side of the seam
+  for (const [gap,h,off] of [[0.004,null],[0.004,-0.4],[0.012,0],[0.012,0,0.005],[0.02,0],[0.31,0]])
+    expect(check(gap,h,off).found).toEqual(['missing floor'])
 })
 
 test('a hole in a flight of stairs is reported even when the player still climbs', () => {
@@ -495,3 +496,31 @@ test('the way to a shop door stays free, beside the door there is room', () => {
   // The same door, on a house that looks the other way.
   expect(new Signs([{x:0,z:0,nx:0,nz:-1,wide:4.4,door:1.3}]).atDoor(-1.3,-1,0.3)).toBe(true)
 })
+
+test('no stone base runs across a door or a shop, in any of the real houses', () => {
+  const city = JSON.parse(readFileSync('public/world/city.json','utf8'))
+  if (city.sample) return
+  addMuseum(city)
+  addOldTown(city)
+  const none = () => ({count:0,vert(){},quad(){},idx:{push(){}}}), P = Front.prototype, {open,shop} = P, parent = Object.getPrototypeOf(P), {box} = parent
+  let fronts = new Map(), bases = 0, doors = 0
+  const crossed = [], of = f => { if (!fronts.has(f)) fronts.set(f,{boxes:[],ways:[]}); return fronts.get(f) }
+  try {
+    parent.box = function(...o) { of(this).boxes.push(o); return box.apply(this,o) }
+    P.open = function(list,p,d=0) { for (const o of list) if (o.y < 0.45 && o.h > 1.9) of(this).ways.push([o.m,o.w,o.y,d-(o.dark ? 1.4 : o.set ?? 0.22)]); return open.call(this,list,p,d) }
+    P.shop = function(a,b,...r) { of(this).ways.push([(a+b)/2,b-a,0,r[3] ?? 0]); return shop.call(this,a,b,...r) }
+    for (const b of city.buildings) if (b.f !== undefined) {
+      fronts = new Map()
+      drawHouse(b,none(),none(),none(),none(),{lit:[],asked:[],got:b.ids})
+      for (const {boxes,ways} of fronts.values()) {
+        bases += boxes.filter(o => o[2] < 0.1 && o[3] >= 0.4 && o[3] <= 1.6 && o[1]-o[0] > 1.2).length
+        doors += ways.length
+        for (const [m,w,y,d] of ways) for (const [a,e,y0,y1,,out] of boxes)
+          if (a < m-w/4 && e > m+w/4 && y0 < 0.1 && y1 > y+0.5 && y1 <= 1.6 && out > 0 && out > d) crossed.push(HOUSES[b.f].name)
+      }
+    }
+  } finally { parent.box = box; P.open = open; P.shop = shop }
+  expect(bases).toBeGreaterThan(100) // the bases are still there
+  expect(doors).toBeGreaterThan(100)
+  expect(crossed).toEqual([])
+},60000)

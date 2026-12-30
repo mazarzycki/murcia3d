@@ -568,9 +568,10 @@ export function addOldTown(city: City) {
 }
 /** Draws the fronts and the roof of one house. Returns the shop windows, for their light on the pavement. */
 export function drawHouse(b: Building, body: Batch, mid: Batch, fine: Batch, rails: Batch, shopping: Shops = { lit: [], asked: [], got: b.ids }, stairs?: Pick<Collision, 'addTread'>): Lit[] {
-  const o = HOUSES[b.f!], all = b.line!.flat()
-  o.fronts.forEach(([, draw], i) => draw(new Front(b.line![i], body, mid, fine, rails, luck(b.f! * 31 + i), shopping, b.tops![i] || b.h, stairs)))
-  o.loose?.((p, high = b.h) => new Front(p, body, mid, fine, rails, luck(b.f! * 31 + 17), shopping, high, stairs), body)
+  const o = HOUSES[b.f!], all = b.line!.flat(), made: Front[] = [], keep = (g: Front) => { made.push(g); return g }
+  o.fronts.forEach(([, draw], i) => draw(keep(new Front(b.line![i], body, mid, fine, rails, luck(b.f! * 31 + i), shopping, b.tops![i] || b.h, stairs))))
+  o.loose?.((p, high = b.h) => keep(new Front(p, body, mid, fine, rails, luck(b.f! * 31 + 17), shopping, high, stairs)), body)
+  for (const g of made) g.finish()
   o.roof?.(body, (x, z) => { let best: P2 = [x, z], d = 4; for (const c of all) { const q = Math.hypot(c[0] - x, c[1] - z); if (q < d) { d = q; best = c } } return best })
   return shopping.lit
 }

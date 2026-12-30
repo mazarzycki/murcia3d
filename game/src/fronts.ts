@@ -48,6 +48,26 @@ export class Front extends Draw {
     if (this.stairs && floor > 0.05) for (const [s, t, i] of this.row.pieces(a, b))
       this.stairs.addTread([...this.row.point(s, 0, i), ...this.row.point(t, 0, i), ...this.row.point(t, -deep, i), ...this.row.point(s, -deep, i)], floor)
   }
+  private feet: Parameters<Draw['box']>[] = []
+  private ways: { a: number; b: number; y: number; d: number }[] = []
+  /** The stone base of a wall waits for `finish`, because it has to stop at each door and shop. */
+  override box(...o: Parameters<Draw['box']>) {
+    const [a, b, y0, y1, , d1] = o
+    if (y0 < 0.1 && y1 >= 0.4 && y1 <= 1.6 && b - a > 1.2 && d1 > 0) this.feet.push(o)
+    else super.box(...o)
+  }
+  /** Call this when the front is drawn. */
+  finish() {
+    for (const [a, b, y0, y1, d0, d1, ...how] of this.feet) {
+      let s = a
+      for (const w of this.ways.filter(w => w.a > a - 0.2 && w.b < b + 0.2 && w.y + 0.5 < y1 && w.d < d1).sort((p, q) => p.a - q.a)) {
+        if (w.a - s > 0.05) super.box(s, w.a, y0, y1, d0, d1, ...how)
+        s = Math.max(s, w.b)
+      }
+      if (b - s > 0.05) super.box(s, b, y0, y1, d0, d1, ...how)
+    }
+    this.feet = []; this.ways = []
+  }
   /** How long the front is. */
   get long() { return this.row.length }
 
@@ -114,6 +134,7 @@ export class Front extends Draw {
         for (const q of [0.2, 0.55, 0.9]) this.panel(x0, x1, y + h * q, y + h * q + 0.04, d - set + 0.014, '#2a211b', L.plain, this.fine)
       } else this.glass(x0, x1, y, top, d - set, frame, o.many ?? (w > 1.9 ? 2 : 1), o.clear)
       const back = o.dark ? 1.4 : set
+      if (y < 0.45 && h > 1.9) this.ways.push({ a: x0 - (o.trim ? wide : 0), b: x1 + (o.trim ? wide : 0), y, d: d - back })
       if (back - d >= 0.5 && y < 0.5 && h > 1.9) this.recess(x0, x1, back - d, y) // tall enough to walk in
       this.end(x0, y, spring, d - back, d, side, 1, this.mid, L.plain, 0.84); this.end(x1, y, spring, d - back, d, side, -1, this.mid, L.plain, 0.84)
       this.flat(x0, x1, y, d - back, d, side)
@@ -208,6 +229,7 @@ export class Front extends Draw {
   }
   /** Ground floor with a shop window, 8 awning, 9 glass, 11 café. */
   shop(a: number, b: number, y1: number, wish: number, front = 9, d = 0, c = '#cfc8ba') {
+    this.ways.push({ a, b, y: 0, d })
     const { asked, got, lit } = this.shopping, id = got?.[asked.length] ?? wish, middle = this.row.point((a + b) / 2, d, this.row.wall((a + b) / 2))
     const way = this.row.normal((a + b) / 2, this.row.wall((a + b) / 2)); asked.push([middle[0], middle[1], wish, way[0], way[1]])
     const k = colour(c), u = ((this.cell++ * 5) % 16) + 0.001
