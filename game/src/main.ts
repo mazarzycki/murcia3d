@@ -12,6 +12,7 @@ import { parkingBays } from './lots'
 import { FEET, isCathedral } from './cathedral'
 import { CENTRE, DRY, hallOf } from './condomina'
 import { buildChunk } from './chunk'
+import { indoors } from './indoors'
 import { lookOf } from './granvia'
 import { addDryland, plantLots } from './dryland'
 import { Motorway } from './motorway'
@@ -2083,7 +2084,7 @@ async function start() {
   if (manual) Object.assign(window, { game: { guide, trail, fans, food, rise, rock, coach, get quality() { return quality }, get ratio() { return ratio }, cab, callCab, frame, get trip() { return trip }, get goal() { return goal }, set goal(v: Goal | null) { goal = v }, set now(v: number) { now = v }, crowd, terraces, dogs, riders, grass, choose, stage, get choosing() { return choosing }, clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, get camYaw() { return yaw }, set pitch(v: number) { pitch = v },
     // The offline city checker needs the very same models and obstacles as a player. Only exposed with ?manual.
-    audit: { solids, segura, HOUSES, houseDoors, buildChunk, lookOf, hallOf, isCathedral, streetAt, STREET, THINGS: LOOSE, QUAY,
+    audit: { indoors, solids, segura, HOUSES, houseDoors, buildChunk, lookOf, hallOf, isCathedral, streetAt, STREET, THINGS: LOOSE, QUAY,
       things, avenueBenches, nameOf, unitsOf, Mesh: THREE.Mesh, Matrix4: THREE.Matrix4, Raycaster: THREE.Raycaster },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); paint() },
@@ -2141,8 +2142,9 @@ function parkCars(city: City, world: Collision, roads: Navigation, bays: number[
   }
   // White vans of the stallholders in front of the market
   if (!city.sample) for (let i = 0, k = 0; i < bays.length; i += 3) { const [x, z] = [bays[i], bays[i + 1]]; if (x > -458 && x < -424 && z > 36 && z < 60 && k++ % 3 !== 2 && cars.every(c => Math.hypot(c.x - x, c.z - z) > 2.3)) cars.push(new Vehicle(x, z, bays[i + 2] + (k % 4 ? 0 : Math.PI), 0xf1f1ee, k % 5 === 1 ? 0 : 3)) }
-  if (!cars.length) cars.push(new Vehicle(city.spawn[0], city.spawn[1], 0, PAINT[0]))
-  return cars
+  const inside = indoors(city), out = cars.filter(c => !inside(c.x, c.z)) // some car parks on the map reach under a building
+  if (!out.length) out.push(new Vehicle(city.spawn[0], city.spawn[1], 0, PAINT[0]))
+  return out
 }
 
 function turnTo(from: number, to: number, share: number) {

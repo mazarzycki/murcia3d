@@ -1,7 +1,7 @@
 import { scanWalks } from './walk.mjs'
 import { cityGeometry } from './geometry.mjs'
 import { checkFloors } from './floors.mjs'
-import { checkProps } from './props.mjs'
+import { checkProps, checkWalls } from './props.mjs'
 
 export function scan(g) {
   const { audit, city } = g
@@ -25,8 +25,9 @@ export function scan(g) {
   }
   const ground = cityGeometry(g, report)
   const floor = checkFloors(g, ground, report), props = checkProps(g, report)
+  checkWalls(g, report)
   scanWalks(g, report, (a,b,kind) => { floor(a,b,kind); props(a,b,kind) })
-  for (const key of ['along','corner','cross','doors','fronts','paved areas','floor probes','hill stairways','hill probes','quay probes','props','sign views']) {
+  for (const key of ['along','corner','cross','doors','fronts','paved areas','floor probes','hill stairways','hill probes','quay probes','props','standing things','sign views']) {
     if (!counts[key]) throw Error('Incomplete city audit: no '+key)
   }
   return { counts, findings }

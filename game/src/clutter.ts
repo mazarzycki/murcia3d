@@ -9,6 +9,7 @@ import * as THREE from 'three'
 import { seeded, type City } from './city'
 import type { Collision, Vec } from './collision'
 import type { Navigation } from './navigation'
+import { indoors } from './indoors'
 import { box, Copies, join, tinted } from './shapes'
 import { frontOf, hasTables, kindOf } from './shopList'
 import type { Sidewalks } from './sidewalks'
@@ -30,6 +31,8 @@ const TRAITS: Record<Kind, { max: number; size: number; solid?: boolean; printed
   parking: { max: 24, size: 0.12, printed: true, low: 0.2 }, noentry: { max: 24, size: 0.12, printed: true, low: 0.2 }, speed: { max: 24, size: 0.12, printed: true, low: 0.2 },
 }
 const CELL = 40, REACH = 135
+/** How far a parked one reaches: to the left and right, back and front. They are much longer than the circle for bumping into them. */
+const LONG: Partial<Record<Kind, [number, number, number, number]>> = { scooter: [-0.25, 0.46, -0.95, 0.98], motorbike: [-0.25, 0.56, -1.02, 1.1], kick: [-0.14, 0.4, -0.56, 0.57] }
 
 const cyl = (r1: number, r0: number, h: number, x: number, y: number, z: number, c: string, n = 10) => tinted(new THREE.CylinderGeometry(r1, r0, h, n).translate(x, y + h / 2, z), c)
 const leaves = (n: number, x: number, y: number, z: number, wide: number, tall: number, size: number, hues: string[], seed: number) => {
@@ -162,12 +165,24 @@ export class Clutter {
       const u = Math.abs(x - px), v = Math.abs(z - pz), q = 0.4
       return u < 2 && v < 2 && (u < q && v < q ? q - Math.max(u, v) : Math.hypot(Math.max(0, u - q), Math.max(0, v - q))) < size
     })
+    // A place behind a wall is far enough from the wall too, so it has to be asked separately.
+    const inside = indoors(city)
+    /** Does a wall go through it? */
+    const cutBy = (kind: Kind, x: number, z: number, a: number) => {
+      const size = LONG[kind]
+      if (!size) return false
+      const [l, m, b, f] = size, at = (u: number, v: number): Vec => ({ x: x + u * Math.cos(a) + v * Math.sin(a), z: z - u * Math.sin(a) + v * Math.cos(a) })
+      const [p, q, s, t] = [at(l, b), at(m, b), at(m, f), at(l, f)]
+      return [[p, q], [q, s], [s, t], [t, p], [p, s], [q, t]].some(([v, w]) => world.clear(v, w, 0.4) < 1)
+    }
+    const stands = (kind: Kind, x: number, z: number, a: number) => !inside(x, z) && !cutBy(kind, x, z, a)
     let below = true // first the tables below the awnings, then everything else
     /** gap: distance to the line where people walk. */
     const fits = (x: number, z: number, size: number, gap: number) => free(x, z, size) && !net.onRoad(x, z, size * 0.8) && !walked(x, z, gap) && !kept(x, z, size) && !world.onBridge(x, z) && !isBare(x, z) && !isBare(x + size, z) && !isBare(x - size, z) && !isBare(x, z + size) && !isBare(x, z - size)
     const put = (kind: Kind, x: number, z: number, a: number, c: string | null = null, own = true) => {
       const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`, item: Item = { kind, x, z, a, c: c ? new THREE.Color(c) : null, fly: null }, l = this.cells.get(key)
       if (inGarden(x, z) || (!below && (onGlorieta(x, z) || furnished(x, z) || onAvenue(x, z))) || ((kind === 'bench' || kind === 'planter') && ownBenches(x, z))) return item // these places have their own furniture
+      if (!stands(kind, x, z, a)) return item
       if (l) l.push(item); else this.cells.set(key, [item])
       this.count++
       if (own) mark(x, z, TRAITS[kind].size)
@@ -205,8 +220,8 @@ export class Clutter {
               if (!fits(x, z, 0.95, 1.25) || net.onStreet(x, z, -1.6)) continue
               const table = put('table', x, z, r() * 6)
               if (row > 3 || s >= 0) put('parasol', x, z, r() * 6, c, false)
-              const turn = r() * 6
-              for (let m = 0; m < 2 + Math.floor(r() * 2); m++) { const a = turn + m * 2.09, X = x + Math.sin(a) * 0.68, Z = z + Math.cos(a) * 0.68; if (free(X, Z, 0.25)) put('chair', X, Z, a + Math.PI + (r() - 0.5) * 0.5, seat, false).table = table }
+              const turn = r() * 6, hidden = inside(x, z) // no chairs without their table
+              for (let m = 0; m < 2 + Math.floor(r() * 2); m++) { const a = turn + m * 2.09, X = x + Math.sin(a) * 0.68, Z = z + Math.cos(a) * 0.68; if (!free(X, Z, 0.25)) continue; const facing = a + Math.PI + (r() - 0.5) * 0.5; if (!hidden) put('chair', X, Z, facing, seat, false).table = table }
             }
             if (r() < 0.6) { const [x, z] = spot(mid - wide * 0.42, 1); if (fits(x, z, 0.35, 0.6)) put('board', x, z, out + (r() - 0.5) * 0.7) }
           } else if (shop === 1 || shop === 6) { const [x, z] = spot(mid - wide * 0.14, 0.62); if (fits(x, z, 0.5, 0.95)) put(shop === 1 ? 'crates' : 'pots', x, z, out) }
@@ -229,9 +244,23 @@ export class Clutter {
             if (luck < 0.2) { const [x, z] = at(0, 0.42); if (fits(x, z, 0.24, 0.42)) put('bin', x, z, road) }
             else if (luck < 0.36) { const [x, z] = at(0, 0.5); if (fits(x, z, 0.4, 0.55)) put('planter', x, z, road, pick(POTS)) }
             else if (luck < 0.5) { for (const off of [2.5, 3.4, 0.55]) { const [x, z] = at(0, off); if (!fits(x, z, 0.75, off < 1 ? 0.6 : 0.8)) continue; put('bench', x, z, road + (off > 1 ? 0 : Math.PI)); break } }
-            else if (luck < 0.62 && town) { const n = 1 + Math.floor(r() * r() * 5); for (let k = 0; k < n; k++) { const [x, z] = at(k * 0.95, 1.15); if (!fits(x, z, 0.42, 0.62) || !free(...at(k * 0.95, 1.8), 0.3) || net.onRoad(...at(k * 0.95, 0.3), 0)) { const [X, Z] = at(k * 2, 0.5); if (fits(X, Z, 0.4, 0.55)) put(two(), X, Z, Math.atan2(dx * s, dz * s), pick(SCOOTERS)); continue } put(two(), x, z, road + 0.25, pick(SCOOTERS)) }
+            else if (luck < 0.62 && town) {
+              const n = 1 + Math.floor(r() * r() * 5), along = Math.atan2(dx * s, dz * s)
+              for (let k = 0; k < n; k++) { // side by side, or one behind the other along the kerb where a wall is too close
+                const [x, z] = at(k * 0.95, 1.15), [X, Z] = at(k * 2, 0.5)
+                const square = fits(x, z, 0.42, 0.62) && free(...at(k * 0.95, 1.8), 0.3) && !net.onRoad(...at(k * 0.95, 0.3), 0)
+                if (!square && !fits(X, Z, 0.4, 0.55)) continue
+                const kind = two(), colour = pick(SCOOTERS)
+                if (square && stands(kind, x, z, road + 0.25)) put(kind, x, z, road + 0.25, colour)
+                else if (fits(X, Z, 0.4, 0.55)) put(kind, X, Z, along, colour)
+              }
               // Sometimes an electric scooter stands next to them.
-              if (more() < 0.75) for (const d of [-0.95, n * 0.95 + 0.1, -1.6]) { const [x, z] = at(d, 1); if (!fits(x, z, 0.3, 0.55) || net.onRoad(...at(d, 0.3), 0)) continue; put('kick', x, z, road + 0.4, SCOOTERS[Math.floor(more() * SCOOTERS.length)]); break } }
+              if (more() < 0.4) {
+                const places = [-0.95, n * 0.95 + 0.1, -1.6].filter(d => !net.onRoad(...at(d, 0.3), 0))
+                const spot = [...places.map(d => [...at(d, 1), road + 0.4]), ...places.map(d => [...at(d, 0.45), along])].find(([x, z, a]) => fits(x, z, 0.3, 0.55) && stands('kick', x, z, a))
+                if (spot) put('kick', spot[0], spot[1], spot[2], SCOOTERS[Math.floor(more() * SCOOTERS.length)])
+              }
+            }
             else if (luck < 0.7 && !small && town) { const first = Math.floor(r() * 4); for (let k = 0; k < 3; k++) { const [x, z] = at(k * 1.6, 0.85); if (fits(x, z, 0.75, 0.95)) put('container', x, z, road, WASTE[(first + k) % 4]) } }
             else if (luck < 0.79 && !small) {
               const [x, z] = at(0, 0.6)
@@ -258,6 +287,8 @@ export class Clutter {
       if (fits(x, z, 0.12, 0.35)) put('noentry', x, z, Math.atan2(dx, dz))
     }
     for (const l of this.cells.values()) for (const o of l) if (o.kind.startsWith('poster')) world.addRail([o.x - Math.cos(o.a) * 0.5, o.z + Math.sin(o.a) * 0.5, o.x + Math.cos(o.a) * 0.5, o.z - Math.sin(o.a) * 0.5], 2.6) // you get past its ends
+    // A poster can come to stand beside a bike that was there first.
+    for (const l of this.cells.values()) for (let i = l.length - 1; i >= 0; i--) if (cutBy(l[i].kind, l[i].x, l[i].z, l[i].a)) { l.splice(i, 1); this.count-- }
   }
 
   private *near(x: number, z: number, reach: number) {

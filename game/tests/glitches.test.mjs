@@ -6,6 +6,7 @@ import { addMuseum } from '../src/mubam'
 import { Solids } from '../src/solid'
 import { expect, test } from 'vitest'
 import { porch } from '../src/nooks'
+import { indoors } from '../src/indoors'
 import { Collision, STREET, THINGS } from '../src/collision'
 import { Navigation } from '../src/navigation'
 import { Sidewalks } from '../src/sidewalks'
@@ -363,3 +364,27 @@ test('walk under the real arcades without walking through a column, shop or gate
   for (let i=1; i<5; i++) enter(side,side.length*i/5,2)
   for (let i=1; i<5; i++) enter(last,(first.length+last.length)*i/5-first.length,2)
 },60000)
+
+test('nothing stands inside a building, and no parked bike sticks through a wall', () => {
+  // On one side the house begins just behind the kerb, on the other there is room.
+  const house = (z0,z1) => ({h:9,s:1,e:[-1,-1,-1,-1],r:[[-200,z0, 200,z0, 200,z1, -200,z1]]})
+  const city = {buildings:[house(3.1,30),house(-30,-9)],surfaces:[],roads:[{n:'',p:[-190,0,190,0],w:5,c:1,o:0,j:0}],
+    area:[-250,-50, 250,-50, 250,50, -250,50],trees:[],groves:[],rails:[],river:[],deck:[]}
+  const world = new Collision(city), net = new Navigation(city), inside = indoors(city)
+  expect(world.isFree(0,15,0.5)).toBe(true) // why the distance to a wall is not enough
+  expect(inside(0,15)).toBe(true)
+  expect(inside(0,0)).toBe(false)
+  const all = [...new Clutter(null,city,world,net,new Sidewalks(net,world),[],[]).cells.values()].flat()
+  expect(all.length).toBeGreaterThan(0)
+  expect(all.filter(o => inside(o.x,o.z))).toEqual([])
+  for (const o of all) if (['scooter','motorbike','kick'].includes(o.kind)) for (const v of [-0.9,0.9])
+    expect(inside(o.x+v*Math.sin(o.a),o.z+v*Math.cos(o.a))).toBe(false)
+})
+
+test('the outline of a passage or a recessed front counts as outside', () => {
+  const r = [0,0, 10,0, 10,10, 0,10], foot = [0,2, 10,2, 10,10, 0,10]
+  const inside = indoors({buildings:[{r:[r],foot:[foot]}]})
+  expect(inside(5,1)).toBe(false)
+  expect(inside(5,5)).toBe(true)
+  expect(indoors({buildings:[{r:[r,[4,4, 6,4, 6,6, 4,6]]}]})(5,5)).toBe(false) // courtyard
+})

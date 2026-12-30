@@ -114,6 +114,26 @@ function* shops(g) {
   }
 }
 
+// The middle of a house is far from every wall, so distance alone calls it free. Look at the whole drawn
+// outline of long things: a scooter can stand outside with its back wheel in a shop window.
+export function checkWalls(g, report) {
+  // An older build used for comparing may not have this yet.
+  const inside = g.audit.indoors?.(g.city) ?? (() => false)
+  const bikes = ['scooter','motorbike','kick']
+  for (const list of g.clutter.cells.values()) for (const {kind,x,z,a} of list) {
+    report.count('standing things')
+    if (inside(x,z)) { report.add('prop in building',{x,z},kind); continue }
+    if (!bikes.includes(kind)) continue
+    const geo = g.clutter.copies[kind].mesh.geometry
+    if (!geo.boundingBox) geo.computeBoundingBox()
+    const {min,max} = geo.boundingBox
+    const at = (u,v) => ({x:x+u*Math.cos(a)+v*Math.sin(a),z:z-u*Math.sin(a)+v*Math.cos(a)})
+    const [p,q,s,t] = [at(min.x,min.z),at(max.x,min.z),at(max.x,max.z),at(min.x,max.z)]
+    if ([[p,q],[q,s],[s,t],[t,p],[p,s],[q,t]].some(([v,w]) => g.world.clear(v,w,0.4) < 1)) report.add('prop in wall',{x,z},kind)
+  }
+  for (const c of g.cars ?? []) if (inside(c.x,c.z)) report.add('prop in building',c,'car')
+}
+
 export function checkProps(g, report) {
   const objects = collect(g,report)
   function check(a,b,kind) {
