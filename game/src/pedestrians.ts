@@ -17,10 +17,8 @@ export class Person implements Figure {
 export class Pedestrians {
   list: Person[] = []
   share = 1 // part of the people who are out now
-  readonly walks: Sidewalks
   onFall = (_: Person, __: Vehicle) => {}
-  constructor(net: Navigation, private world: Collision, private rnd: () => number, count: number) {
-    this.walks = new Sidewalks(net, world)
+  constructor(net: Navigation, private world: Collision, private rnd: () => number, count: number, readonly walks = new Sidewalks(net, world)) {
     this.resize(count)
   }
   resize(n: number) {

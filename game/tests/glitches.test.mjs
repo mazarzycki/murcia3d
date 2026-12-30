@@ -15,6 +15,7 @@ import { Sidewalks } from '../src/sidewalks'
 import { Clutter } from '../src/clutter'
 import { furniture } from '../src/street'
 import { Tram } from '../src/tram'
+import { Lights } from '../src/lamps'
 import { displaced, walkEdge, scanWalks } from '../qa/walk.mjs'
 import { Ground, front, indexMesh } from '../qa/geometry.mjs'
 import { spans, support, checkFloors } from '../qa/floors.mjs'
@@ -446,4 +447,51 @@ test('trees and parasols leave the shop names readable, and only the parasols in
   expect(removed.length).toBeGreaterThan(0)
   expect(removed).not.toContain(side)
   expect(gone([left,right,side,front].filter(p=>!removed.includes(p)))).toEqual([])
+})
+
+test('people pass beside a row of trees where there is room, but not behind a railing', () => {
+  const net = new Navigation({roads:[{p:[-9,0,9,0],w:5,c:1}]})
+  const rows = w => [...new Set(new Sidewalks(net,w).points.map(p => +p.z.toFixed(2)))].sort((p,q) => p-q)
+  expect(rows(street())).toEqual([-3.75,3.75])
+  const trees = street()
+  for (const x of [-6,-3,0,3,6]) trees.addPost(x,3.75,0.2)
+  const [far,near] = rows(trees)
+  expect(far).toBe(-3.75)
+  expect(Math.abs(near-3.75)).toBeGreaterThan(0.3)
+  const w = street()
+  for (const x of [-6,-3,0,3,6]) w.addPost(x,3.4,0.2)
+  w.addRail([-9,4,9,4],1)
+  expect(rows(w)[1]).toBeLessThan(4)
+})
+
+test('the distance to the walking lines is right on both sides of a line', () => {
+  const walks = new Sidewalks(new Navigation({roads:[{p:[-9,0,9,0],w:5,c:1}]}),street())
+  expect(walks.near(0,3.75,0.1)).toBe(true)
+  expect(walks.near(0,4.2,0.5)).toBe(true)
+  expect(walks.near(0,4.2,0.4)).toBe(false)
+  expect(walks.near(0,3.3,0.4)).toBe(false)
+})
+
+test('street lamps stand beside the people who walk there, not in front of them', () => {
+  const city = {area:[-200,-30, 200,-30, 200,30, -200,30],roads:[{n:'',p:[-190,0,190,0],w:7,c:1,o:0,j:0}],
+    buildings:[],surfaces:[],trees:[],groves:[],rails:[],river:[],deck:[]}
+  const world = new Collision(city), net = new Navigation(city), walks = new Sidewalks(net,world)
+  // There is no canvas here to draw the glow of a lamp on.
+  const pen = {createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}}),fillRect(){}}
+  globalThis.document ??= {createElement:()=>({getContext:()=>pen})}
+  const {spots} = new Lights(new THREE.Scene(),city,world,net,walks)
+  expect(spots.length).toBeGreaterThan(8)
+  for (const [x,z] of spots) {
+    expect(walks.near(x,z,0.45)).toBe(false)
+    expect(net.onRoad(x,z)).toBe(false)
+  }
+})
+
+test('the way to a shop door stays free, beside the door there is room', () => {
+  const signs = new Signs([{x:0,z:0,nx:0,nz:1,wide:4.4,door:1.3}])
+  expect(signs.atDoor(1.3,1,0.3)).toBe(true)
+  expect(signs.atDoor(-1.3,1,0.3)).toBe(false)
+  expect(signs.atDoor(1.3,2.4,0.3)).toBe(false)
+  // The same door, on a house that looks the other way.
+  expect(new Signs([{x:0,z:0,nx:0,nz:-1,wide:4.4,door:1.3}]).atDoor(-1.3,-1,0.3)).toBe(true)
 })

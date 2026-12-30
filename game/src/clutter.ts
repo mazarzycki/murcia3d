@@ -12,7 +12,7 @@ import type { Navigation } from './navigation'
 import { inTheWay } from './signs'
 import { indoors } from './indoors'
 import { box, Copies, join, tinted } from './shapes'
-import { frontOf, hasTables, kindOf } from './shopList'
+import { doorOf, frontOf, hasTables, kindOf } from './shopList'
 import type { Sidewalks } from './sidewalks'
 import type { Vehicle } from './vehicle'
 
@@ -134,17 +134,7 @@ export class Clutter {
   }
   private place(city: City, walks: Sidewalks, cars: Vec[], avoid: [number, number, number][], tables: { x: number; z: number; a: number }[]) {
     const r = seeded(88), more = seeded(89), two = () => (more() < 0.3 ? 'motorbike' : 'scooter'), { net, world } = this
-    // Where people walk, in small squares
-    const W = 6, lines = new Map<string, [number, number, number, number][]>()
-    walks.points.forEach((p, i) => { for (const l of p.to) { if (l.n < i) continue; const q = walks.points[l.n], n = Math.max(1, Math.ceil(l.d / 3)), seen = new Set<string>(); for (let k = 0; k <= n; k++) { const key = `${Math.floor((p.x + ((q.x - p.x) * k) / n) / W)},${Math.floor((p.z + ((q.z - p.z) * k) / n) / W)}`; if (seen.has(key)) continue; seen.add(key); const list = lines.get(key); if (list) list.push([p.x, p.z, q.x, q.z]); else lines.set(key, [[p.x, p.z, q.x, q.z]]) } } })
-    const walked = (x: number, z: number, gap: number) => {
-      const cx = Math.floor(x / W), cz = Math.floor(z / W)
-      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [ax, az, bx, bz] of lines.get(`${cx + a},${cz + b}`) ?? []) {
-        const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)))
-        if (Math.hypot(x - ax - dx * t, z - az - dz * t) < gap) return true
-      }
-      return false
-    }
+    const walked = (x: number, z: number, gap: number) => walks.near(x, z, gap)
     const keep = new Map<string, [number, number, number][]>(), mark = (x: number, z: number, d: number) => { const k = `${Math.floor(x / 10)},${Math.floor(z / 10)}`, l = keep.get(k); if (l) l.push([x, z, d]); else keep.set(k, [[x, z, d]]) }
     for (const c of cars) mark(c.x, c.z, 2.7)
     for (const [x, z, d] of avoid) mark(x, z, d)
@@ -179,7 +169,7 @@ export class Clutter {
     const stands = (kind: Kind, x: number, z: number, a: number) => !inside(x, z) && !cutBy(kind, x, z, a)
     let below = true // first the tables below the awnings, then everything else
     /** gap: distance to the line where people walk. */
-    const fits = (x: number, z: number, size: number, gap: number) => free(x, z, size) && !net.onRoad(x, z, size * 0.8) && !walked(x, z, gap) && !kept(x, z, size) && !world.onBridge(x, z) && !isBare(x, z) && !isBare(x + size, z) && !isBare(x - size, z) && !isBare(x, z + size) && !isBare(x, z - size)
+    const fits = (x: number, z: number, size: number, gap: number) => free(x, z, size) && !city.signs?.atDoor(x, z, Math.min(size, 0.6)) && !net.onRoad(x, z, size * 0.8) && !walked(x, z, gap) && !kept(x, z, size) && !world.onBridge(x, z) && !isBare(x, z) && !isBare(x + size, z) && !isBare(x - size, z) && !isBare(x, z + size) && !isBare(x, z - size)
     const put = (kind: Kind, x: number, z: number, a: number, c: string | null = null, own = true) => {
       const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`, item: Item = { kind, x, z, a, c: c ? new THREE.Color(c) : null, fly: null }, l = this.cells.get(key)
       if (inGarden(x, z) || (!below && (onGlorieta(x, z) || furnished(x, z) || onAvenue(x, z))) || ((kind === 'bench' || kind === 'planter') && ownBenches(x, z))) return item // these places have their own furniture
@@ -207,26 +197,26 @@ export class Clutter {
       for (const q of b.r) for (let i = 0; i < q.length; i += 2) {
         const ids = b.shops?.[e], kind = b.e[e++], j = (i + 2) % q.length, len = Math.hypot(q[j] - q[i], q[j + 1] - q[i + 1])
         if (kind !== -1 || len < 2) continue
-        const front = frontOf(b, i), units = Math.max(1, Math.round(len / 4.4)), dx = (q[j] - q[i]) / len, dz = (q[j + 1] - q[i + 1]) / len, nx = -dz, nz = dx, out = Math.atan2(nx, nz)
+        const front = frontOf(b, i), away = doorOf(front) < 0.5 ? 1 : -1, units = Math.max(1, Math.round(len / 4.4)), dx = (q[j] - q[i]) / len, dz = (q[j + 1] - q[i + 1]) / len, nx = -dz, nz = dx, out = Math.atan2(nx, nz)
         const spot = (along: number, o: number): [number, number] => [q[i] + dx * along + nx * o, q[i + 1] + dz * along + nz * o]
         for (let k = 0; k < units; k++) {
           const wide = len / units, mid = (k + 0.5) * wide
-          if (front === 10 || front === 12) { if (front === 10 && r() < 0.16) { const [x, z] = spot(mid - wide * 0.28, 0.42); if (fits(x, z, 0.32, 0.55)) put('tree', x, z, r() * 6, pick(POTS)) } continue } // front doors and garages
+          if (front === 10 || front === 12) { if (front === 10 && r() < 0.16) { const [x, z] = spot(mid - wide * 0.28, 0.42); if (fits(x, z, 0.32, 0.64)) put('tree', x, z, r() * 6, pick(POTS)) } continue } // front doors and garages
           if (!ids) continue
           const shop = kindOf(ids[k])
           if (hasTables(shop, front)) {
             const c = PARASOLS[(b.s + k) % 5], seat = CHAIRS[(b.s >> 2) % 4]
             for (const row of [1.55, 3.9]) for (const s of wide > 3.6 ? [-1, 1] : [0]) {
-              const [x, z] = spot(mid + s * wide * 0.25, row)
+              const [x, z] = spot(mid + (s * 0.25 || away * 0.18) * wide, row)
               if (!fits(x, z, 0.95, 1.25) || net.onStreet(x, z, -1.6)) continue
               const table = put('table', x, z, r() * 6)
               if (row > 3 || s >= 0) put('parasol', x, z, r() * 6, c, false)
               const turn = r() * 6, hidden = inside(x, z) // no chairs without their table
               for (let m = 0; m < 2 + Math.floor(r() * 2); m++) { const a = turn + m * 2.09, X = x + Math.sin(a) * 0.68, Z = z + Math.cos(a) * 0.68; if (!free(X, Z, 0.25)) continue; const facing = a + Math.PI + (r() - 0.5) * 0.5; if (!hidden) put('chair', X, Z, facing, seat, false).table = table }
             }
-            if (r() < 0.6) { const [x, z] = spot(mid - wide * 0.42, 1); if (fits(x, z, 0.35, 0.6)) put('board', x, z, out + (r() - 0.5) * 0.7) }
+            if (r() < 0.6) { const [x, z] = spot(mid + away * wide * 0.42, 1); if (fits(x, z, 0.35, 0.64)) put('board', x, z, out + (r() - 0.5) * 0.7) }
           } else if (shop === 1 || shop === 6) { const [x, z] = spot(mid - wide * 0.14, 0.62); if (fits(x, z, 0.5, 0.95)) put(shop === 1 ? 'crates' : 'pots', x, z, out) }
-          else if (r() < 0.2) { const [x, z] = spot(mid + wide * 0.44, 0.42); if (fits(x, z, 0.3, 0.55)) put('tree', x, z, r() * 6, pick(POTS)) }
+          else if (r() < 0.2) { const [x, z] = spot(mid + away * wide * 0.44, 0.42); if (fits(x, z, 0.3, 0.64)) put('tree', x, z, r() * 6, pick(POTS)) }
         }
       }
     }
@@ -273,7 +263,7 @@ export class Clutter {
                 !walked(x + d * Math.cos(a), z - d * Math.sin(a), 0.51)))
               if (facing !== undefined) put(k, x, z, facing)
             }
-            else if (luck < 0.88) { const [x, z] = at(0, 0.35); if (fits(x, z, 0.12, 0.35)) put(small ? 'speed' : r() < 0.6 ? 'parking' : 'speed', x, z, Math.atan2(-dx * s, -dz * s)) }
+            else if (luck < 0.88) { const [x, z] = at(0, 0.35); if (fits(x, z, 0.12, 0.46)) put(small ? 'speed' : r() < 0.6 ? 'parking' : 'speed', x, z, Math.atan2(-dx * s, -dz * s)) }
           }
           next -= len
         }
@@ -285,7 +275,7 @@ export class Clutter {
       const p = o.o === 1 ? o.p.slice(-4) : [o.p[2], o.p[3], o.p[0], o.p[1]], len = Math.hypot(p[2] - p[0], p[3] - p[1])
       if (len < 9) continue
       const dx = (p[2] - p[0]) / len, dz = (p[3] - p[1]) / len, x = p[2] - dx * 6 - dz * (o.w / 2 + 0.35), z = p[3] - dz * 6 + dx * (o.w / 2 + 0.35)
-      if (fits(x, z, 0.12, 0.35)) put('noentry', x, z, Math.atan2(dx, dz))
+      if (fits(x, z, 0.12, 0.46)) put('noentry', x, z, Math.atan2(dx, dz))
     }
     for (const l of this.cells.values()) for (const o of l) if (o.kind.startsWith('poster')) world.addRail([o.x - Math.cos(o.a) * 0.5, o.z + Math.sin(o.a) * 0.5, o.x + Math.cos(o.a) * 0.5, o.z - Math.sin(o.a) * 0.5], 2.6) // you get past its ends
     // You can read the name of every shop: a parasol that hides it from all sides goes, its table stays.

@@ -36,7 +36,8 @@ import { Signals } from './signals'
 import { Clutter, type Item } from './clutter'
 import { Ultra } from './ultra'
 import { addOldTown, houseShops, HOUSES } from './oldtown'
-import { assignShops, LIVELY, nameOf, unitsOf } from './shopList'
+import { assignShops, frontOf, LIVELY, nameOf, unitsOf } from './shopList'
+import { Sidewalks } from './sidewalks'
 import { shopSigns, Signs } from './signs'
 import { Squares, tables } from './squares'
 import { Florida, plantGarden } from './floridablanca'
@@ -177,7 +178,8 @@ async function start() {
   const avenue = isOld ? new Avenue(world) : null; if (avenue) scene.add(avenue.group)
   if (dig) { scene.add(dig.group); guardJuan(world); guardEsteban(world); guardMuseum(world); guardPrison(world) }
   for (const m of scenery.standOut) cut(world, m.geometry.getAttribute('position').array, m.geometry.index?.array ?? null)
-  const lights = new Lights(scene, city, world, roads)
+  // Where people walk comes first: the lamps stand beside it.
+  const walks = new Sidewalks(roads, world), lights = new Lights(scene, city, world, roads, walks)
   const fans = new Fans(scene, world, things.userData.shelters, proudLamps(city, lights.spots), !city.sample)
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700)
 
@@ -197,7 +199,7 @@ async function start() {
   let begun = false, hour = 16.5, era: 'auto' | 'day' | 'night' = 'auto'
   try { const k = localStorage.getItem(`${SAVE}-time`); if (k === 'day' || k === 'night') era = k } catch { /* moving time */ }
   const now24 = () => (era === 'day' ? 14.5 : era === 'night' ? 23 : hour)
-  const walkers = new Pedestrians(roads, world, dice, 0)
+  const walkers = new Pedestrians(roads, world, dice, 0, walks)
   /** True if the player cannot see this spot, so things may appear there. */
   const hidden = (x: number, z: number) => {
     if (!begun) return true // seen from above, nobody notices
@@ -2086,7 +2088,7 @@ async function start() {
   if (manual) Object.assign(window, { game: { guide, trail, fans, food, rise, rock, coach, get quality() { return quality }, get ratio() { return ratio }, cab, callCab, frame, get trip() { return trip }, get goal() { return goal }, set goal(v: Goal | null) { goal = v }, set now(v: number) { now = v }, crowd, terraces, dogs, riders, grass, choose, stage, get choosing() { return choosing }, clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, get camYaw() { return yaw }, set pitch(v: number) { pitch = v },
     // The offline city checker needs the very same models and obstacles as a player. Only exposed with ?manual.
-    audit: { indoors, solids, segura, HOUSES, houseDoors, buildChunk, lookOf, hallOf, isCathedral, streetAt, STREET, THINGS: LOOSE, QUAY,
+    audit: { indoors, solids, segura, HOUSES, houseDoors, frontOf, buildChunk, lookOf, hallOf, isCathedral, streetAt, STREET, THINGS: LOOSE, QUAY,
       things, avenueBenches, nameOf, unitsOf, Mesh: THREE.Mesh, Matrix4: THREE.Matrix4, Raycaster: THREE.Raycaster },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); paint() },

@@ -79,7 +79,26 @@ export class Sidewalks {
             best = o // prefer a clear shoulder, but keep a narrow path if the centre is open
             if (clear(o + s * 0.35)) break
           }
-          if (best !== undefined) rows.push(best)
+          // Rows of trees stand just where people would walk. Pass beside them where there is room.
+          if (best !== undefined) {
+            const open = (o: number) => [0, -0.35, 0.35].every(k => world.clear(spot(from, o + k), spot(d - to, o + k), 0.5) === 1)
+            const posts = (o: number) => { let n = 0; for (let at = from; at < d - to; at += 0.4) { const p = spot(at, o); if (!world.isFree(p.x, p.z, 0.35)) n++ } return n }
+            if (!open(best)) {
+              const first = best
+              let fewest = posts(first)
+              for (const gap of [1.6, 1.95, 0.9, 0.6]) {
+                if (!fewest) break
+                const o = (t.w / 2 + gap) * s
+                // Not to the other side of a railing
+                if ([from, d - to].some(at => world.clear(spot(at, first), spot(at, o), 0.5) < 1)) continue
+                if (!fits(o, -0.1) || !clear(o) || !clear(o + s * 0.35)) continue
+                if (world.clear(spot(from, o), spot(d - to, o), 0.5) < 1) continue // something stands right on it
+                const n = open(o) ? 0 : posts(o)
+                if (n < fewest) { fewest = n; best = o }
+              }
+            }
+            rows.push(best)
+          }
         }
         // Narrow old streets have no pavement at all: people keep close to the walls.
         if (!rows.length && t.w < 6.3) for (const s of [-1, 1]) {
@@ -142,6 +161,35 @@ export class Sidewalks {
     }
     // Every part that is long enough for a walk may have people.
     this.stretches = this.stretches.filter(e => sizes[group[e.a]] > 160)
+  }
+
+  private squares?: Map<string, [number, number, number, number][]>
+  /** Do people walk closer than `gap` metres to this place? */
+  near(x: number, z: number, gap: number) {
+    const W = 6
+    if (!this.squares) {
+      const lines = (this.squares = new Map())
+      this.points.forEach((p, i) => {
+        for (const l of p.to) {
+          if (l.n < i) continue
+          const q = this.points[l.n], n = Math.max(1, Math.ceil(l.d / 3)), seen = new Set<string>()
+          for (let k = 0; k <= n; k++) {
+            const key = `${Math.floor((p.x + ((q.x - p.x) * k) / n) / W)},${Math.floor((p.z + ((q.z - p.z) * k) / n) / W)}`
+            if (seen.has(key)) continue
+            seen.add(key)
+            const list = lines.get(key)
+            if (list) list.push([p.x, p.z, q.x, q.z])
+            else lines.set(key, [[p.x, p.z, q.x, q.z]])
+          }
+        }
+      })
+    }
+    const cx = Math.floor(x / W), cz = Math.floor(z / W)
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [ax, az, bx, bz] of this.squares.get(`${cx + a},${cz + b}`) ?? []) {
+      const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)))
+      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < gap) return true
+    }
+    return false
   }
 
   private closest(p: Vec) {

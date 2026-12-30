@@ -10,6 +10,7 @@ import { EULALIA_LAMPS } from './eulaliasquare'
 import { FLORES_LAMPS } from './flowersquare'
 import { noLamps } from './gardens'
 import { GLORIETA_LAMPS, onGlorieta } from './glorieta'
+import type { Sidewalks } from './sidewalks'
 import type { Navigation } from './navigation'
 import { Copies, join, tinted } from './shapes'
 import { MUSEUM_LAMPS } from './mubam'
@@ -33,6 +34,11 @@ function glow(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void)
   return new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
 }
 
+/** How far a post stays away from the line where people walk. */
+const BESIDE = 0.48
+/** Where to try a lamp: metres along the street, and away from it. The closest places first. */
+const PLACES = [0, -0.35, 0.35, 0.7, 1.1, 1.5, 1.9].flatMap(o => [0, 1.5, -1.5, 3, -3, 4.5, -4.5].map(a => [a, o])).sort(([a, o], [b, p]) => Math.abs(a) + 2 * Math.abs(o) - Math.abs(b) - 2 * Math.abs(p))
+
 /** Street lamps along the streets and paths, plus the lights of the cars. */
 export class Lights {
   readonly spots: [number, number, number, number][] = []
@@ -54,7 +60,7 @@ export class Lights {
   /** The only real light: the headlights of the player's own car. */
   private head = new THREE.SpotLight('#fff1d0', 0, 52, 0.5, 1, 0.35)
 
-  constructor(scene: THREE.Scene, city: City, world: Collision, net: Navigation) {
+  constructor(scene: THREE.Scene, city: City, world: Collision, net: Navigation, walks: Sidewalks) {
     const spots = this.spots // x, z, direction to the street, reach
     const grid = new Map<string, [number, number][]>()
     const add = (x: number, z: number, turn: number, reach: number) => {
@@ -75,8 +81,11 @@ export class Lights {
           const o = (r.w / 2 + (cars ? 0.75 : 0.35)) * side
           // If that side is another street or a wall, try the opposite kerb.
           for (const s of [o, -o]) {
-            const x = ax + dx * next - dz * s, z = az + dz * next + dx * s
-            if (net.onStreet(x, z) || !world.isFree(x, z, 0.3)) continue
+            const at = (along: number, out: number): [number, number] => { const o = s + out * Math.sign(s); return [ax + dx * (next + along) - dz * o, az + dz * (next + along) + dx * o] }
+            const [x0, z0] = at(0, 0)
+            if (net.onStreet(x0, z0) || !world.isFree(x0, z0, 0.3)) continue
+            // Not where people walk: a little further along the street, closer to the kerb, or on the other side of the path.
+            const [x, z] = PLACES.map(([a, o]) => at(a, o)).find(([x, z]) => !walks.near(x, z, BESIDE) && !city.signs?.atDoor(x, z, 0.1) && !net.onStreet(x, z) && world.isFree(x, z, 0.2)) ?? [x0, z0]
             add(x, z, Math.atan2(dz * Math.sign(s), -dx * Math.sign(s)), cars ? Math.min(1.5, r.w / 6) : 0.4)
             break
           }
