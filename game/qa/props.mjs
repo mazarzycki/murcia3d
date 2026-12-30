@@ -96,6 +96,9 @@ export function obstruction(audit, eye, shop, objects) {
   return hits >= 3 ? last : null
 }
 
+// The middle of the door in each picture of a shop front, as a share of its 256 pixels.
+const DOORS = {8:204/256, 9:209/256, 11:64/256}
+
 function* shops(g) {
   for (const [x,z,id,nx,nz] of g.audit.houseDoors) yield {x,z,id,nx,nz,width:4.4}
   for (const b of g.city.buildings) {
@@ -108,7 +111,8 @@ function* shops(g) {
       if (!length || !g.audit.unitsOf(b,i,b.e[edge],length)) continue
       for (const [k,id] of ids.entries()) {
         const t = (k+0.5)/ids.length
-        yield {x:r[i]+dx*t,z:r[i+1]+dz*t,id,nx:-dz/length,nz:dx/length,width:length/ids.length}
+        const width = length/ids.length, door = ((DOORS[b.s === -3 ? 9 : g.audit.frontOf?.(b,i)] ?? 0.5)-0.5)*width
+        yield {x:r[i]+dx*t,z:r[i+1]+dz*t,id,nx:-dz/length,nz:dx/length,width,door}
       }
     }
   }
@@ -143,7 +147,8 @@ export function checkProps(g, report) {
   for (const shop of shops(g)) {
     report.count('shops')
     const at = d => ({x:shop.x+shop.nx*d,z:shop.z+shop.nz*d})
-    check(at(0.35),at(1.5),'shop approach')
+    const door = d => { const p = at(d), s = shop.door ?? 0; return {x:p.x+s*shop.nz,z:p.z-s*shop.nx} }
+    check(door(0.35),door(1.5),'shop approach')
     const clear = p => g.world.clear(at(0.25),p,1.6)===1 && g.world.isFree(p.x,p.z,RADIUS)
     const eye = [4.5,3.5,2.5].map(at).find(clear)
     if (!eye) { report.count('no viewpoint'); continue }

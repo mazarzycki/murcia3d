@@ -38,6 +38,8 @@ export const KINDS = SHOPS.length, NAMES = 12
 const CAFE = 11, TAPAS = 16, RESTAURANT = 17, PIZZA = 18
 /** Ground floors in turn: awning, glass, front door, café, glass, garage, awning, front door. The numbers are layers of the wall textures. */
 export const FRONTS = [8, 9, 10, 11, 9, 12, 8, 10]
+/** Where the door is drawn, as a share of the width of the shop from the left. See textures.ts. */
+export const doorOf = (front: number) => ({ 8: 0.8, 9: 0.82, 10: 0.7, 11: 0.25 })[front] ?? 0.5
 /** On Gran Vía there are shops all along, mostly with large windows. */
 const MAIN = [9, 9, 8, 9, 11, 9]
 /** In the village below Monteagudo most ground floors are homes: front doors and garages. */
