@@ -1,5 +1,7 @@
 import { plain, stone, tileRing, type Front, type Win } from './fronts'
 import type { P2 } from './granvia'
+import { porch } from './nooks'
+import { setBack } from './recess'
 import { at, flats, letters, shopOf, shops, type House } from './parts'
 import { L } from './textures'
 
@@ -12,8 +14,18 @@ const CREAM = '#e2d5b4', GREY = '#cfcac4', LILAC = '#ddd0ca', GROOVE = '#a8938c'
 /** The temple front with the Virgin, m: its middle. */
 function shrine(g: Front, m: number) {
   const D = 1.15, BASE = 3.05, CAP = 11.05, B = '#d9d2c2'
-  // Base of large blocks with two steps
-  g.box(m - 5, m + 5, 0, BASE - 0.2, 0, D + 0.45, B, g.body, L.stone); g.box(m - 5.15, m + 5.15, BASE - 0.2, BASE, 0, D + 0.6, '#e4ddcd'); g.box(m - 5.1, m + 5.1, 0, 0.45, 0, D + 0.6, '#c9c0ae', g.body, L.stone)
+  // The foot projects 15 cm in front of the solid stone. Only the exposed
+  // rim is horizontal; a full slab would put a second floor inside the block.
+  const foot = '#c9c0ae', face = D + 0.45, lip = D + 0.6
+  g.box(m - 5, m + 5, 0, BASE - 0.2, 0, face, B, g.body, L.stone)
+  g.box(m - 5.15, m + 5.15, BASE - 0.2, BASE, 0, lip, '#e4ddcd')
+  g.panel(m - 5.1, m + 5.1, 0, 0.45, lip, foot, L.stone)
+  g.flat(m - 5.1, m + 5.1, 0.45, face, lip, foot, false, g.body, L.stone)
+  for (const k of [-1, 1] as const) {
+    const edge = m + k * 5.1
+    g.end(edge, 0, 0.45, 0, lip, foot, k, g.body, L.stone)
+    g.flat(Math.min(edge, m + k * 5), Math.max(edge, m + k * 5), 0.45, 0, face, foot, false, g.body, L.stone)
+  }
   for (let y = 0.95; y < BASE - 0.3; y += 0.5) g.panel(m - 5, m + 5, y, y + 0.025, D + 0.455, '#b3aa98', L.plain, g.fine)
   g.wall(m - 4.7, m + 4.7, BASE, 13, plain('#d6cebd'), [], 0.12)
   for (const k of [-1, 1]) {
@@ -94,6 +106,8 @@ const yellowRiver = (g: Front) => yellowWall(g, 0, g.long, [...at(7, 0.4, g.long
 function yellowStreet(g: Front) {
   const E = g.long; yellowWall(g, 0, 14.6, [2.4, 7.4, 11.9]); g.wall(14.6, 17.4, 0, EAVES, plain(YELLOW)); for (let y = 3.9; y < 12; y += 1.62) g.panel(14.85, 17.15, y, y + 1.56, 0.05, y > 9 ? '#4f86c4' : '#3a6aa6'); g.panel(14.75, 17.25, 3.8, 12, 0.04, '#26323c')
   const S = stone('#d9c6a4'), a = 17.4; shops(g, a, E - 6.5, 3.9, [shopOf(27, 5), shopOf(16, 9), shopOf(5, 2), shopOf(12, 7), shopOf(24, 1), shopOf(18, 8)], S, '#cbb896'); g.panel(E - 6.5, E, 0, 3.7, -2.5, '#6b6052', L.plain, g.body, 0.7); g.box(E - 0.6, E - 0.1, 0, 3.8, -0.5, 0, '#d8d2c4'); g.box(E - 6.5, E, 3.6, 3.9, -2.5, 0.05, '#cbb896')
+  // Close the sides of the covered entrance, not its opening onto the pavement.
+  g.end(E - 6.5, 0, 3.6, -2.5, 0, '#cbb896', 1, g.body); g.end(E, 0, 3.6, -2.5, 0, '#cbb896', -1, g.body)
   flats(g, a, E, 3.9, EAVES - 0.35, 3, 'bbWWbbWWbb', S, { trim: '#d9c6a4', bars: '#24282f', frame: '#3b3632', slab: '#eee9de', reach: 0.8 }); g.box(a, E, EAVES - 0.35, EAVES - 0.1, -0.02, 0.24, '#e6d8b4'); g.box(a, E, EAVES - 0.1, EAVES + 0.08, -0.1, 0.5, '#e9dcbc')
 }
 const CORNER: P2 = [-256.4, 142.45], EN: P2 = [0.909, 0.416], EW: P2 = [0.352, 0.936]
@@ -110,7 +124,7 @@ export const PUENTE: House[] = [
   { name: 'house with the shrine of the Virgen de los Peligros', s: 244, at: [-278, 158], far: 14, h: h => (h > 9 ? TOP + 0.5 : h), fit: true, side: '#cdbfb8', bare: true,
     fronts: [[[[-266.5, 150], [-292, 155.3]], river], [[[-264.3, 159.4], [-266.5, 150]], g => lilac(g, 0, g.long, [1.75, 4.6, 7.4])], [[[-292, 155.3], [-291.7, 160.6]], g => lilac(g, 0, g.long, [1.5, 3.8])]] },
   { name: 'metal bays behind the shrine', s: 139, at: [-269, 167], far: 12, h: h => (h > 9 ? 13.4 : h), side: '#d2c4a8', fronts: [[[[-261, 174.2], [-264.3, 159.4]], metal], [[[-279, 175.7], [-261, 174.2]], metal]] },
-  { name: 'yellow house at Puente Viejo', s: 173, at: [-236, 168], far: 14, h: () => EAVES, side: '#efcb60', bare: true,
+  { name: 'yellow house at Puente Viejo', footprint: (r, l) => porch(1, 2.5, n => [n - 6.5, n])(setBack(0, [1], 0.8)(r, l), l), s: 173, at: [-236, 168], far: 14, h: () => EAVES, side: '#efcb60', bare: true,
     fronts: [[[[-219.5, 162.8], [-230.6, 154.6], [-244.5, 147.7], [-256.3, 142.3]], yellowRiver], [[[-256.5, 142.4], [-238.7, 190.7]], yellowStreet], [[[-238.7, 190.7], [-219.2, 187.1]], g => { flats(g, 0, g.long, 3.9, EAVES - 0.35, 3, 'bwwb', stone('#d9c6a4'), { trim: '#d9c6a4', bars: '#24282f', frame: '#3b3632', slab: '#eee9de' }); shops(g, 0, g.long, 3.9, [shopOf(14, 2), shopOf(11, 5), shopOf(2, 9)], stone('#d9c6a4'), '#cbb896'); g.box(0, g.long, EAVES - 0.35, EAVES + 0.08, -0.1, 0.4, '#e9dcbc') }]],
     loose: f => {
       lookout(f)

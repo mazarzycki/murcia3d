@@ -17,7 +17,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment:
       name: github-pages
       url: ${{ steps.pages.outputs.page_url }}
@@ -53,6 +53,7 @@ jobs:
 
       # New things are tried first in the branch north, which is a test version at /next/. If it fails, the normal game is published anyway.
       - name: Build the test version
+        id: candidate
         continue-on-error: true
         run: |
           git fetch --depth 1 origin north || exit 0
@@ -65,6 +66,35 @@ jobs:
           python mapbuilder/build_city.py build
           cd game && npm ci && npm run build
           cp -r dist "$GITHUB_WORKSPACE/game/dist/next"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      # Use the same cameras and scanner for both builds. Findings are advisory;
+      # neither a false positive nor an unavailable browser should unpublish /next/.
+      - name: Walk the test city and compare 30 views
+        id: glitches
+        if: steps.candidate.outputs.ready == 'true'
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          (cd /tmp/next/game && npm test -- glitches.test.mjs)
+          python -m pip install playwright pillow
+          python -m playwright install --with-deps --only-shell chromium
+          python /tmp/next/tools/test_glitches.py
+          python /tmp/next/tools/glitches.py /tmp/next/game/dist --before game/dist --out "$RUNNER_TEMP/glitches"
+          cat "$RUNNER_TEMP/glitches/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Save the review outside the published game
+        if: steps.glitches.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@v5
+        with:
+          name: murcia-glitches
+          path: ${{ runner.temp }}/glitches
+          if-no-files-found: error
+      - name: Report an incomplete check
+        if: steps.glitches.outcome == 'failure'
+        run: |
+          echo '::warning::City check did not finish. Check the log before reviewing /next/.'
+          echo '### Murcia · city check incomplete. No clean result is available.' >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

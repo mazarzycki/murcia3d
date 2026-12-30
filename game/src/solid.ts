@@ -25,8 +25,9 @@ export function cut(world: Collision, pos: ArrayLike<number>, idx: ArrayLike<num
     const key = at.map(q => Math.round(q * 10)), one = `${key[0]},${key[1]}`, two = `${key[2]},${key[3]}`, name = one < two ? one + two : two + one
     if (done.has(name)) continue
     done.add(name)
-    const x = (at[0] + at[2]) / 2 + 0.003, z = (at[1] + at[3]) / 2 + 0.002, off = world.push({ x, z }, 0.12)
-    if (off.x || off.z) continue // the wall itself
+    // Lines along the wall are the wall itself. One that only crosses it, like the slanted side of a pier, still stands in your way.
+    const long = Math.hypot(at[2] - at[0], at[3] - at[1]), along = long < 0.6 ? [0.5] : [0.15, 0.5, 0.85]
+    if (along.every(s => { const off = world.push({ x: at[0] + (at[2] - at[0]) * s + 0.003, z: at[1] + (at[3] - at[1]) * s + 0.002 }, 0.12); return off.x || off.z })) continue
     world.addThing(at)
   }
 }
@@ -42,7 +43,7 @@ export class Solids {
       for (let i = 0; i < r.length; i += 2) { x += r[i] / n; z += r[i + 1] / n }
       this.jobs.push({ x, z, draw: () => {
         const body = new Batch(), mid = new Batch(), rest = new Batch()
-        if (b.f !== undefined) drawHouse(b, body, mid, rest, rest)
+        if (b.f !== undefined) drawHouse(b, body, mid, rest, rest, undefined, world)
         else if (hall) drawHall(hall, b, body, () => mid, rest)
         else drawFronts(look!.tall ? { ...b, h: heightOf(b, look!), e: b.e.map(k => (k > 0 ? k * look!.tall! : k)) } : b, look!, body, mid, rest, rest)
         return [body, mid]

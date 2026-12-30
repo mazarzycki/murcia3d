@@ -2,7 +2,8 @@ import type { Batch } from './chunk'
 import type { City } from './city'
 import type { Collision } from './collision'
 import { brick, type Front, type Win } from './fronts'
-import type { P2 } from './granvia'
+import { colour, type P2 } from './granvia'
+import { porch } from './nooks'
 import { at, gable, letters, type House } from './parts'
 import { jail } from './places'
 import { L } from './textures'
@@ -39,6 +40,11 @@ function gate(g: Front) {
   g.panel(m - r, m + r, 0, y + r, -2.6, '#d8d6cf', L.plain, g.body); g.panel(m - 1.15, m + 1.15, 0, 3.4, -2.58, '#3b4649', L.plain, g.body); for (let i = 0; i < 12; i++) g.panel(m - 1.08 + i * 0.196 - 0.014, m - 1.08 + i * 0.196 + 0.014, 0.6, 3.4, -2.56, '#141a1c', L.plain, g.mid); g.box(m - 1.15, m + 1.15, 0, 0.62, -2.58, -2.5, '#141a1c', g.mid); g.box(m - 1.15, m + 1.15, 2.4, 2.52, -2.58, -2.5, '#141a1c', g.mid); for (const k of [-1, 1] as const) { g.end(m + k * r, 0, y, -2.6, 0, '#dedcd5', (-k) as K, g.body) } g.flat(m - r, m + r, y + 0.95, -2.6, -0.3, '#cfcdc6', true, g.body); g.flat(m - r, m + r, 0.03, -2.6, 0, '#b9b2a4', false, g.body, L.rubble)
   g.box(m - r, m - 0.02, 0.05, y, -0.45, -0.3, '#4b2e22', g.body); g.plate([[m - r, y], [m - 0.02, y], ...g.bow(m, r * 2 - 0.04, y, r - 0.02, 14).slice(0, 8).reverse()], -0.3, '#4b2e22', g.body); for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) { const x = m - 1.1 + i * 0.7, v = 0.55 + j * 0.62; g.panel(x - 0.27, x + 0.27, v - 0.22, v + 0.22, -0.29, '#5e3b2b', L.plain, g.mid); g.oval(x, v, 0.06, 0.06, -0.28, '#8d7a64', g.fine, 6) }
   for (const k of [-1, 1]) { const [p, q] = k > 0 ? [m + 2.15, E - 0.35] : [0.35, m - 2.15]; stack(g, p, q, 1.05, 5.3) } g.box(0, E, 5.5, 5.68, -0.05, 0.14, B2, g.body, L.brickwork); g.box(0, E, 6.35, 6.55, -0.05, 0.16, B2, g.body, L.brickwork); for (let s = 0.2; s < E; s += 0.42) if (Math.abs(s - m) > 1) g.panel(s, s + 0.2, 5.78, 6.26, 0.05, '#c98f70', L.brickwork, g.mid)
+  // The whole passage is open behind the half-closed door. Give the door
+  // a back as well: the player can now look at it from beside the iron gate.
+  const i = g.row.wall(m), [nx, nz] = g.row.normal(m, i)
+  const back = (s: number, h: number) => { const [x, z] = g.row.point(s, -0.45, i); return [x, h, z] }
+  g.body.quad([back(m - 0.02, 0.05), back(m - r, 0.05), back(m - r, y), back(m - 0.02, y)], [-nx, 0, -nz], colour('#4b2e22'))
   // The stone with the name of the house, its bracket and the shield of Murcia
   g.box(m - 1.75, m + 1.75, 4.95, 5.45, 0.05, 0.3, '#cdb088', g.body); letters(g, 'PRISION', m - 1.66, 5.09, 0.031, 0.305, '#6f5638'); letters(g, 'PREVENTIVA', m + 0.33, 5.12, 0.0215, 0.305, '#6f5638'); g.box(m - 0.26, m + 0.26, 4.15, 5.5, 0, 0.42, '#c0a27a', g.mid); g.column(m, 0.4, 5.15, 5.5, 0.28, '#cdb088')
   g.box(m - 0.75, m + 0.75, 5.75, 7.6, 0, 0.2, '#cdb088', g.body, L.stone); g.oval(m, 6.6, 0.56, 0.78, 0.3, '#b8986f', g.mid, 14, 0.1); g.oval(m, 6.6, 0.4, 0.6, 0.35, '#d2b78f', g.mid, 12); for (const [o, v] of [[0, 6.92], [-0.14, 6.72], [0.14, 6.72], [-0.14, 6.52], [0.14, 6.52], [-0.12, 6.32], [0.12, 6.32]]) { g.box(m + o - 0.08, m + o + 0.08, v, v + 0.06, 0.34, 0.4, '#8d6d47', g.fine); for (const e of [-0.06, 0, 0.06]) g.box(m + o + e - 0.016, m + o + e + 0.016, v + 0.06, v + 0.12, 0.34, 0.39, '#8d6d47', g.fine) } g.oval(m, 7.5, 0.4, 0.22, 0.34, '#b8986f', g.mid, 10, 0.25)
@@ -82,7 +88,7 @@ export function guardPrison(world: Collision) {
 
 const J = (...p: number[]) => { const r: P2[] = []; for (let i = 0; i < p.length; i += 2) r.push(jail(p[i], p[i + 1])); return r }
 export const PRISON: House[] = [
-  { name: 'Cárcel Vieja', s: 230, at: jail(18.6, 12), far: 8, h: () => EAVE, side: '#d3b08b', bare: true,
+  { name: 'Cárcel Vieja', footprint: porch(3, 2.6, l => [l / 2 - 1.5, l / 2 + 1.5], 1), s: 230, at: jail(18.6, 12), far: 8, h: () => EAVE, side: '#d3b08b', bare: true,
     fronts: [[J(0, 0, 11.4, 0.1), block([2.45, 5.65, 8.85])], [J(11.4, 0.1, 11.4, 1.1), block([])], [J(11.4, 1.1, 15.7, 1.2), block([2.15])], [J(15.7, 1.2, 15.8, 1.6, 21.5, 1.6, 21.5, 1.2), gate], [J(21.5, 1.2, 26, 1.2), block([2.25])], [J(26, 1.2, 26, 0.2), block([])], [J(26, 0.2, 37.2, 0.2), block([2.35, 5.6, 8.8])],
       [J(37.2, 0.2, 37.1, 23), block(at(7, 1.2, 21.8), { door: 2 })], [J(37.1, 23, 27.8, 23), block([], { blind: true })], [J(27.8, 23, 26.2, 21.1, 11.3, 21.1, 9.2, 22.9), block([4, 7, 9.7, 12.8, 16])], [J(9.2, 22.9, -0.2, 22.8), block([], { blind: true })], [J(-0.2, 22.8, 0, 0), block(at(7, 1.2, 21.8), { door: 4 })]],
     loose: outer,

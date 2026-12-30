@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LineString, Point, Polygon, box
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build_city as bc
@@ -32,6 +32,30 @@ def test_surfaces_do_not_overlap_and_fill_the_map(city):
     a, b, c, d = city["bounds"]
     total = sum(poly(s["r"]).area for s in city["surfaces"])
     assert total == pytest.approx((c - a) * (d - b), rel=0.002)
+
+
+def test_small_pieces_at_tram_crossing_survive_tiling():
+    # La Flota: a tile boundary cuts the tram bed and adjoining footpath.
+    for kind, corners in [
+        ("tram", [(332.05, 1002.93), (332.55, 1002.56), (331.77, 1002.56)]),
+        ("path", [(333.08, 1002.24), (333.05, 1002.19), (332.05, 1002.93)]),
+    ]:
+        shape = Polygon(corners)
+        parts = list(bc.ground_pieces(kind, shape))
+        assert len(parts) == 1
+        assert poly(parts[0]["r"]).area == pytest.approx(shape.area)
+        assert parts[0]["k"] == kind
+
+
+@pytest.mark.parametrize("length", [0.55, 6, 48, 230])
+def test_mapped_footways_keep_a_passage_even_at_a_corner_or_under_a_long_roof(length):
+    wall = box(0, -6, length, 6)
+    path = LineString([(-5, 0), (length + 5, 0)])
+    opening = bc.passage_opening(path.intersection(wall), 2.5, False)
+    remaining = wall.difference(opening).simplify(0.15)
+    assert remaining.distance(path) >= 0.7
+    assert remaining.contains(Point(length / 2, 3))
+    assert remaining.contains(Point(length / 2, -3))
 
 
 def test_courtyards_stay_open(city):
@@ -109,7 +133,6 @@ def test_every_wall_is_described_and_shared_walls_are_hidden(city):
 
 
 def test_a_wall_behind_a_shorter_neighbour_has_no_hole():
-    from shapely.geometry import box
     house, shed, low = box(0, 0, 30, 10), box(3, -4, 20, 0), box(20, -4, 30, 0)  # 3 m stay free, then two houses of different height
     parts = [{"h": h, "s": 1, "r": bc.rings(p)} for p, h in ((house, 20), (shed, 7), (low, 4))]
     bc.describe_walls(parts, [house, shed, low], [])
@@ -135,7 +158,6 @@ def test_streets_continue_beyond_the_map(city):
 
 
 def test_car_parks_listed_as_buildings_are_left_out():
-    from shapely.geometry import box
     lot, hall = box(-1800, 6000, -1700, 6200), box(-1950, 6000, -1850, 6200)
     known = [(hall, {"building": "retail"})]
     assert bc.is_ground(box(-1790, 6010, -1750, 6060), [lot], known)  # a row of parking places

@@ -3,6 +3,7 @@ import type { Collision } from './collision'
 import { brick, plain, stone, type Front, type Win } from './fronts'
 import { colour as tone, type P2 } from './granvia'
 import { bowl, figure, pyramid, tiled, turned, type House } from './parts'
+import { setBack } from './recess'
 import { L } from './textures'
 
 /**
@@ -40,7 +41,7 @@ function front(g: Front) {
   both(k => { const [a, b] = sp(k, 4.55, 5.35), [c, d] = sp(k, 7.7, HALF), [e, f] = sp(k, 5.35, 7.7), x = (e + f) / 2; blocks(g, a, b, 1.25, 8.9, 0.09); blocks(g, c, d, 1.25, 8.9, 0.09); g.box(e, f, 1.35, 8.1, 0, 0.05, CREAM.c); inset(g, x, 0.86, 1.75, 4.1, 0.06); inset(g, x, 0.86, 5.5, 7.65, 0.06); if (k > 0) { g.box(x - 0.6, x + 0.6, 4.4, 5.2, 0.05, 0.13, '#d9d0bd', g.mid); for (let i = 0; i < 4; i++) g.panel(x - 0.5, x + 0.5, 4.54 + i * 0.15, 4.58 + i * 0.15, 0.135, '#8f8778', L.plain, g.fine) } g.end(m + k * HALF, 0, LOW, -0.05, 0.09, RED, k, g.body, L.stone); g.lantern(m + k * (HALF - 0.5), 3.4, 0.1) })
   g.box(m - HALF, m + HALF, 8.1, 8.9, 0, 0.12, RED, g.body, L.stone); for (let s = m - HALF + 0.1; s < m + HALF - 0.1; s += 0.3) if (Math.abs(s - m) > 1.6) g.box(s, s + 0.13, 8.42, 8.56, 0.1, 0.22, RED2, g.fine)
   // Door with steps
-  for (let i = 0; i < 3; i++) g.box(m - 2.5 + i * 0.18, m + 2.5 - i * 0.18, i * 0.15, 0.15 + i * 0.15, 0, 1.55 - i * 0.36, '#c39a6d', g.body, L.stone)
+  for (let i = 0; i < 3; i++) g.step(m - 2.5 + i * 0.18, m + 2.5 - i * 0.18, i * 0.15, 0.15 + i * 0.15, 1.55 - i * 0.36, '#c39a6d')
   g.panel(m - 1.45, m + 1.45, 0.45, 6, -0.5, '#2f3431', L.plain, g.body); g.panel(m - 0.02, m + 0.02, 0.45, 6, -0.49, '#161a18', L.plain, g.mid); for (const k of [-1, 1]) { g.end(m + k * 1.45, 0.45, 6, -0.5, 0, RED2, (-k) as K, g.body, L.stone); for (let i = 0; i < 4; i++) g.box(m + k * 0.74 - 0.55, m + k * 0.74 + 0.55, 0.7 + i * 1.33, 1.85 + i * 1.33, -0.5, -0.46, '#39403c', g.mid) } g.flat(m - 1.45, m + 1.45, 6, -0.5, 0, RED2, true, g.body)
   both(k => { const [a, b] = sp(k, 1.45, 1.78); g.box(a, b, 0.45, 6, 0, 0.24, RED); const [c, d] = sp(k, 1.35, 1.95); g.box(c, d, 5.75, 6.3, 0, 0.3, RED2, g.mid) }); g.box(m - 1.95, m + 1.95, 6, 6.35, 0, 0.32, RED); g.box(m - 1.5, m + 1.5, 6.35, 6.5, 0, 0.24, RED2, g.mid)
   // Pillars in two layers on both sides, on grey stone, with a cornice that comes forward over them
@@ -115,7 +116,7 @@ export const SANJUAN: House[] = [
       tiled(t, up(P(-0.2, -0.3), 6.3), up(P(M - HALF, -0.3), 6.3), up(P(M - HALF, 2.6), 7.3), up(P(-0.2, 2.6), 7.3), '#8b86a0'); tiled(t, up(P(19.6, -0.3), 6.3), up(P(26.3, -0.3), 6.3), up(P(26.3, 1.4), 6.9), up(P(19.6, 1.4), 6.9), '#8b86a0')
       tiled(t, up(P(M - HALF, -0.1), LOW + 0.02), up(P(M + HALF, -0.1), LOW + 0.02), up(P(M + HALF, 1), LOW + 0.1), up(P(M - HALF, 1), LOW + 0.1), '#b07a5a')
     } },
-  { name: 'offices beside San Juan de Dios', s: 113, at: [45, 90], far: 40, side: '#8d6b50', bare: true,
+  { name: 'offices beside San Juan de Dios', footprint: setBack(0, [0], 0.8), s: 113, at: [45, 90], far: 40, side: '#8d6b50', bare: true,
     fronts: [[[[54.94, 45.77], [50.39, 48.17], [45.31, 50.01]], tall], [[[45.31, 50.01], [48.89, 57.79], [52.94, 66.24]], office(16.5, 6)], [[[51.33, 67.46], [53.87, 73.19]], office(16.5)], [[[50.86, 74.98], [53.2, 79.27], [50.75, 86]], office(16.5)], [[[73.31, 84.12], [54.94, 45.77]], office(13.4)], [[[71.43, 88.29], [73.31, 84.12]], office(13.4)],
       [[[59.65, 92.75], [38.25, 83.09], [20.4, 75.38]], office(16.5)], [[[20.4, 75.38], [10.05, 98.09], [5.34, 109.4]], office(13.4)], [[[5.34, 109.4], [37.47, 123.76], [52.63, 130.54]], office(13.4)], [[[52.63, 130.54], [66.62, 99.01]], office(10.3)]] },
 ]

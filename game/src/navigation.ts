@@ -104,19 +104,20 @@ export class Navigation {
     return null
   }
 
-  /** The nearest spot on the network, for cars or people. */
-  spot(p: Vec, cars: boolean): Vec & { heading: number; w: number } {
-    const c = this.closest(p, cars)
+  /** Use connected streets for routing, but any mapped street for placing scenery. */
+  spot(p: Vec, cars: boolean, scope: 'main' | 'all' = 'main'): Vec & { heading: number; w: number } {
+    const c = this.closest(p, cars, scope)
     if (!c) return { ...p, heading: 0, w: 5 }
     const [a, b] = c.there ? [this.nodes[c.a], this.nodes[c.b]] : [this.nodes[c.b], this.nodes[c.a]]
     return { x: c.x, z: c.z, heading: Math.atan2(b.x - a.x, b.z - a.z), w: this.nodes[c.a].to.find(e => e.n === c.b)?.w ?? 5 }
   }
 
-  private closest(p: Vec, cars: boolean) {
+  private closest(p: Vec, cars: boolean, scope: 'main' | 'all' = 'main') {
     const net = this.main[cars ? 'car' : 'foot']
     let best = Infinity, hit = { a: 0, b: 0, x: 0, z: 0, there: true, back: true }
     for (const e of this.edges) {
-      if ((cars && !e.there && !e.back) || !net.has(e.a) || !net.has(e.b)) continue
+      if (cars && !e.there && !e.back) continue
+      if (scope === 'main' && (!net.has(e.a) || !net.has(e.b))) continue
       const a = this.nodes[e.a], b = this.nodes[e.b], dx = b.x - a.x, dz = b.z - a.z
       const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)))
       const x = a.x + dx * t, z = a.z + dz * t, d = Math.hypot(x - p.x, z - p.z)

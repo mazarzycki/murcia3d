@@ -1,6 +1,7 @@
 import type { Batch } from './chunk'
 import { brick, plain, stone, tileRing, type Front, type Win } from './fronts'
 import { colour as tone, type P2 } from './granvia'
+import { porch } from './nooks'
 import { at, bowl, figure, flats, gable, IRON, letters, pyramid, shopOf, shops, tiled, turned, type House } from './parts'
 import { L } from './textures'
 
@@ -241,6 +242,7 @@ function stoneFlats(g: Front) { // pale stone, and long balconies around the cor
 function brownBands(g: Front) { // long parapets of brown brick, dark red columns below
   const E = g.long, B = brick('#9a7b61'), y0 = 4.6, n = Math.round((g.H - y0) / 3.05), h = (g.H - y0) / n
   g.panel(0, E, 0, y0, -2.2, '#2f2a27', 0, g.body, 0.8); g.flat(0, E, 0.02, -2.2, 0, '#a59e92', false, g.body); g.flat(0, E, y0, -2.2, 0, '#c9beac', true, g.body, 0, 0.6); for (let i = 0; i < 4; i++) g.shop(1 + i * (E / 4), (i + 1) * (E / 4) - 0.6, 3.4, shopOf([13, 5, 12, 23][i], 5 + i), 9, -2.15)
+  g.end(0, 0, y0, -2.2, 0, '#7a3a33', 1, g.body); g.end(E, 0, y0, -2.2, 0, '#7a3a33', -1, g.body)
   for (let s = 0.3; s < E; s += (E - 0.6) / 6) g.box(s - 0.3, s + 0.3, 0, y0, -0.7, 0, '#7a3a33')
   for (let f = 0; f < n; f++) {
     const y = y0 + f * h
@@ -492,7 +494,7 @@ function redModern(g: Front) { const E = g.long; g.storey(0, E, 0, 4, stone('#8d
 /** Brown brick with dark glass bays between concrete slabs. */
 const darkBays = (c: string, floors: number, H: number, attic = false) => (g: Front) => {
   const E = g.long, B = brick(c), K = '#b9b1a4', G = '#4a3b33', y0 = 4.2, h = (H - y0) / floors, n = Math.max(1, Math.round(E / 6.2)), w = E / n
-  g.panel(0, E, 0, y0, -0.9, '#2f2a27', 0, g.body); g.flat(0, E, 0.02, -0.9, 0, '#a59e92', false, g.body); g.flat(0, E, y0, -0.9, 0, K, true, g.body, 0, 0.6)
+  g.recess(0, E, 0.85); g.panel(0, E, 0, y0, -0.9, '#2f2a27', 0, g.body); g.flat(0, E, 0.02, -0.9, 0, '#a59e92', false, g.body); g.flat(0, E, y0, -0.9, 0, K, true, g.body, 0, 0.6)
   for (let i = 0; i < n; i++) { g.shop(i * w + 0.5, (i + 1) * w - 0.5, 3.5, shopOf([11, 6, 9, 13, 8][i % 5], 1 + ((i * 3) % 11)), 9, -0.85); g.box(i * w, i * w + 0.5, 0, y0, -0.9, 0, B.c, g.body, 20); g.box((i + 1) * w - 0.5, (i + 1) * w, 0, y0, -0.9, 0, B.c, g.body, 20) }
   for (let f = 0; f < floors; f++) {
     const y = y0 + f * h
@@ -529,7 +531,7 @@ export const NORTH: House[] = [
     fronts: [[[[-95.5, -433], [-97.1, -430.8], [-96.4, -427.4], [-93.1, -412.9], [-92.3, -409.1], [-90.1, -407.5], [-86.2, -407.6], [-75.8, -407.9], [-71.6, -407.9]], cerdaMain], [[[-78.5, -433.8], [-95.5, -433]], cerdaBack]], roof: cerdaDome },
   { name: 'round bays', s: 14, at: [-69, -422], far: 14, fit: true, h: h => (h < 27 ? 23 : 25.6), side: '#d9d3c7', fronts: [[[[-71.6, -407.9], [-64.1, -408.4], [-62.8, -409.9]], bowWindows], [[[-62.8, -409.9], [-63.2, -426.3], [-63.3, -429.8], [-63.4, -434.7]], bowWindows]] },
   { name: 'pale stone', s: 133, at: [-54, -422], far: 14, side: '#d3c8b6', fronts: [[[[-58.3, -434.8], [-57.9, -410.9], [-55.7, -408.8], [-48.8, -408.8]], stoneFlats]] },
-  { name: 'brown bands', s: 5, at: [-36, -421], far: 18, side: '#a48b74', fronts: [[[[-48.8, -408.8], [-21.9, -409]], brownBands]] },
+  { name: 'brown bands', footprint: porch(0, 2.2), s: 5, at: [-36, -421], far: 18, side: '#a48b74', fronts: [[[[-48.8, -408.8], [-21.9, -409]], brownBands]] },
   { name: 'cream block', s: 63, at: [-19, -416], far: 12, side: '#ddd3c1', fronts: [[[[-21.9, -409], [-13.9, -409.1]], creamBlock('Wb', 8, '#ddd3c1', [shopOf(8, 6), shopOf(24, 3)])]] },
   { name: 'Palacio de los Pagán', s: 183, at: [-70, -333], far: 24, h: h => (h > 15 ? 18 : h), side: '#d3aa8c', bare: true, fronts: [[[[-84.6, -344.4], [-83.5, -319]], pagan([3, 7.8, 12.7, 17.6, 22.4], 2)], [[[-65.3, -351.9], [-84.6, -344.4]], pagan([2.2, 6.2, 10.35, 14.5, 18.5], null)], [[[-83.5, -319], [-67.8, -320.7], [-54.2, -322.6]], paganSouth]],
     roof: (t, c) => tileRing(t, [c(-65.3, -351.9), c(-84.6, -344.4), c(-83.5, -319), c(-54.2, -322.6)], 18, 0.95, 4.2, 1.5, '#c07a55') },

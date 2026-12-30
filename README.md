@@ -33,6 +33,34 @@ python mapbuilder/build_city.py build
 
 `npm run dev` also prints a network address you can open on a phone on the same Wi-Fi.
 
+## Check the city for glitches
+
+Run [setup](tools/setup.sh) once. After a change to the [map builder](mapbuilder/), run `bash tools/map.sh` first: rebuilding the game alone reuses the old map. Then run from the project root:
+
+```bash
+bash tools/build.sh
+python3 tools/glitches.py game/dist --before .work/live
+```
+
+[live.sh](tools/live.sh) builds `main` with the local map. To compare a map change, keep a copy of the previous real-city build **before** rebuilding and pass its directory to `--before` instead. Omit `--before` for a single geometry scan.
+
+The checker uses Playwright, Chromium and Pillow, not a phone or a player save. It serves the builds only on loopback, mutes audio and closes its browser. It rejects the invented map. The [checks](game/qa/) are not loaded by players.
+
+Open `.work/glitches/report.html`. With a comparable reference, **Before** and **Now** count findings in each build. **New** counts current findings with no previous match by check, detail and coordinates rounded to metres. It is not the difference between the totals. Select a check to see its locations; when **Now** is zero, the link shows the old locations instead. See the [December example](ROADMAP.md#ground-and-walking-routes).
+
+Start with new locations, then use **Centre only** (within 600 m of the map origin). Filter by street or object and use X and Z in game metres to find the spot. Several checks can flag the same place. A finding is a lead, not a confirmed bug:
+
+- The test walker follows each unique pavement, corner and crossing link with the player's 35 cm radius. **Blocked** means no continuous route was found within 1.2 m either side. **Detour** means there was a way through. Moving traffic is excluded.
+- The tool samples paved areas and stairs and compares feet with the drawn floor. On hand-built fronts, it compares the drawing and collision at 80 cm above ground. A **front offset** means it hit both, but more than 50 cm apart. It leaves out windows behind a low sill, and places where something visible stands before the wall, such as a fence, a tree or a shelter. The controls remove the drawing and then the barrier from a matching front, only in the checker.
+- The map stores vertices to the nearest centimetre. If a probe misses but finds level ground within 5 mm on **both** sides, the tool counts a paving seam separately. A one-sided edge or a wider hole still fails.
+- **Prop in building** means the middle of an object or parked car is inside a house. **Prop in wall** means a wall goes through a parked bike. Both should be zero.
+- Object overlaps use estimated footprints. Shop signs use five rays against tree and parasol meshes, with sideways viewpoints when available. Not every frontage has a clear place to stand. Leaves, camera effects, decorative steps and intentional barriers can explain a flag.
+- Both builds use the same 30 [camera positions](tools/views.json), time, seed and Low graphics. Red marks pixels with a colour channel difference above 32/255. A view is flagged from 1% changed pixels. Older reference builds without the checker still supply pictures, but no geometry comparison.
+
+The [publish workflow](.github/workflows/deploy.yml) is set up to compare the test build with the normal game. The check is advisory: it does not block publication. Look for the summary in the run and extract the `murcia-glitches` artifact before opening the report. The compact JSON is for other tools.
+
+Run `python3 tools/test_glitches.py` for the report and `(cd game && npm test -- glitches.test.mjs)` for the focused game checks. Use `bash tools/test.sh` for the full suite on both maps: the invented city alone cannot test the [real staircases, arcades and Los Cubos crossing](game/tests/glitches.test.mjs). After map builder changes, also run `python3 -m pytest -q mapbuilder`.
+
 ## What comes next
 
 The next steps, in order, are in [ROADMAP.md](ROADMAP.md).
