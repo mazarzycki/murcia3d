@@ -274,6 +274,27 @@ def simple_pieces(geom) -> list[Polygon]:
     return done
 
 
+def passage_opening(inside, width: float, cars: bool):
+    """Space to leave where a street or footway crosses a registry footprint."""
+    if inside.length > 1 and (cars or inside.length < 40):
+        return inside.buffer(min(max(width, 3.2), 6) / 2, cap_style="square")
+    # A corner can clip just half a metre of a path. Conversely, paths
+    # through long roofs can run for whole blocks. Keep a narrow walking
+    # corridor in both cases rather than opening the whole street width.
+    if not cars and inside.length > 0:
+        return inside.buffer(1, cap_style="square")
+    return None
+
+
+def ground_pieces(kind: str, clipped):
+    # A crossing can leave a small triangle between the track and path.
+    # Keep these to the same precision as the individually paved squares.
+    minimum = 0.02 if kind in ("tram", "path") else 0.3
+    for poly in simple_pieces(clipped):
+        if poly.area > minimum:
+            yield {"k": kind, "r": rings(poly)}
+
+
 def rings(poly: Polygon) -> list[list[float]]:
     """Flat [x, z, x, z...] rings: outline first, then holes."""
     p = orient(poly, 1.0)
@@ -526,8 +547,9 @@ def build(sample: bool = False) -> dict:
                 passages.append(lane)
         for i in index.query(line, predicate="intersects"):
             inside = line.intersection(footprints[i][0])
-            if inside.length > 1 and (cars or inside.length < 40):
-                passages.append(inside.buffer(min(max(width, 3.2), 6) / 2, cap_style="square"))
+            opening = passage_opening(inside, width, cars)
+            if opening is not None:
+                passages.append(opening)
     openings = unary_union(passages)
 
     if arena is not None:
@@ -619,9 +641,7 @@ def build(sample: bool = False) -> dict:
         for j in range(math.floor(by0 / TILE), math.ceil(by1 / TILE)):
             cell = box(i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE)
             for name, geom in ground:
-                for poly in simple_pieces(geom.intersection(cell)):
-                    if poly.area > 0.3:
-                        surfaces.append({"k": name, "r": rings(poly)})
+                surfaces.extend(ground_pieces(name, geom.intersection(cell)))
             for name, stones, lie, geom in real:
                 if stones != "pit" and geom.intersects(cell):
                     surfaces += [{"k": name, "m": stones, **({"t": lie} if lie else {}), "r": rings(poly)} for poly in simple_pieces(geom.intersection(cell)) if poly.area > 0.02]

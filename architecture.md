@@ -2,7 +2,7 @@
 
 **Goal now:** a web app that anyone can open from a link
 **Later:** offline install on Android
-**Updated:** 28 December 2026
+**Updated:** 30 December 2026
 
 ## 1. Status
 
@@ -35,7 +35,7 @@
 | Graphics setting: high or low | Built, in the menu |
 | Sound: engine, traffic, steps, crashes, horn, river, birds, Cathedral bells | Built from 63 public domain recordings (CC0) |
 | Tram, Nueva Condomina with league matches, Plaza Circular, your own flat | Built |
-| Frame rate on a real phone | 69 to 109 per second on a Galaxy S25 Ultra. Older phones not measured |
+| Frame rate on real phones | 69 to 109 per second on a Galaxy S25 Ultra; 29 on Low in the [29 December iPhone test](ROADMAP.md#1-speed-on-real-phones) |
 
 ## 2. What changed from the first plan
 
@@ -246,6 +246,25 @@ Saves belong to one browser. The game starts at the normal spawn point if a new 
 7. Open the passages that run under buildings.
 8. Stop the build if there are too few buildings or streets.
 
+### Ground and walking routes
+
+**When building the map** ([build_city.py](mapbuilder/build_city.py)):
+
+- `ground_pieces` keeps path and tram pieces larger than 0.02 m² after clipping to a tile. The usual 0.3 m² cut-off dropped two triangles at the Avenida de la Flota crossing.
+- `passage_opening` leaves a narrow passage (1 m on each side) even when a footpath clips a building corner for 1 m or less, or runs under a roof for 40 m or more. Other footpaths use the street width, limited to 3.2–6 m. The car rule is unchanged.
+
+**When playing:**
+
+- [nooks.ts](game/src/nooks.ts): for a recessed entrance, set the house's `footprint` with `porch` using the front number, depth and opening along the wall. `addOldTown` uses the same snapped corners as the drawing. For a covered walk that turns a corner, see `treasuryFoot` in [alfonso.ts](game/src/alfonso.ts): both parts must meet at the same inset corner. Collisions use `foot` at street level; roofs and upper floors still use `r`. The old mills entrance is a fixed cut in `NOOKS`.
+- [solid.ts](game/src/solid.ts): `cut` slices nearby fronts at hip height (80 cm) to make projecting stonework and columns solid. These lines, benches, shelters and fountains have the level `THINGS`: they stop the player and vehicles, but not pedestrians following their own lines.
+- [fronts.ts](game/src/fronts.ts): use `Front.step` for entrance stairs. The drawing pass builds stone boxes; the collision pass registers the same treads with `Collision.addTread` instead of cutting them as walls. [collision.ts](game/src/collision.ts) indexes treads in 10 m cells. Where steps overlap, `stepHeight` returns the highest one underfoot. In [main.ts](game/src/main.ts), `rise` uses it before checking the hill, and footsteps on the stone sound hard.
+- [sidewalks.ts](game/src/sidewalks.ts): traffic can continue beyond the playable city. Trim paths 40 cm inside the edge and never join their cut ends to a junction outside. Between the usual 4 m samples, check the whole walking line and prefer 35 cm of shoulder room past projecting corners. Move shared endpoints clear of obstacles before joining bends.
+- [clutter.ts](game/src/clutter.ts) checks both ends of a 1.1 m poster and turns it along the kerb if needed. [street.ts](game/src/street.ts) uses `Navigation.spot` with `'all'` to put bus shelters and taxi signs beside the nearest physical street, even when cars cannot route back from it. [tram.ts](game/src/tram.ts) checks the full 6 m of the bench and glass back for crossing paths, not just the shelter centre.
+
+To reduce work when building the walking network, `Collision.nearCells` returns the walls one cell at a time instead of yielding individual walls. Scans before and after that change gave identical findings.
+
+The [offline checker](game/qa/scan.mjs) prepares every building front before it walks the map. The game normally prepares one nearby front per frame. See [how to run the checker](README.md#check-the-city-for-glitches) and the [December results](ROADMAP.md#ground-and-walking-routes).
+
 ## 7. Milestones
 
 | # | Milestone | Done when |
@@ -304,9 +323,8 @@ This is not legal advice.
 - `cab.ts`: the Taxi button on the map. `stop` finds where you get out: the pavement of the nearest street for cars, or a footpath a few steps from the place. `exact` is only for the test version, where a ride is free and goes exactly to the point you tapped, also on the rock. `callCab`, `travel` and `arrive` in `main.ts` do the ride: dark, the clock runs, light again when the streets are loaded. `depart` in `traffic.ts` lets the taxi drive away.
 - `tours.ts`: `TOURS` holds the six walks. A stop is the name of a postcard, or any name with `at`. `Guide` keeps the walk in the wallet (`walk`, and `stamps` for finished ones). Work, missions, races and matches come first; afterwards `plan` goes back to the walk. On foot the way comes from `Sidewalks.walk` (pavements and crossings), in a car from `Navigation.route`. The About page groups the postcards by walk (`WALKS`).
 - `fans.ts`: one picture of 2048 by 1280 points holds all motifs. `BOARDS` and `SHEETS` were chosen with a search over the map (free ground beside wide roads, not on the tram; blind walls that can be seen from the street) and then looked at one by one.
-- `nooks.ts`: the opposite case. An entrance that lies deep in a front needs a line in `NOOKS`, or you bump into air at the outline on the map. `Collision` cuts them out of the walls.
-- `solid.ts`: some fronts stand out from the outline on the map (Cathedral, Teatro Romea, Banco de España, the shopping centre). `cut` slices the drawn model at the height of a hip and makes every line outside the wall solid. These lines, benches, shelters and fountains have the level `THINGS`: they stop you and what you drive, but not the walkers, who keep to their own lines.
-- `hill.ts`: the rock of Monteagudo, the only ground that is not level. `hill.bin` (113 KB) is a grid of heights every 3 m, made by `build_hill.py` from the official heights.
+- For recessed entrances, solid fronts, steps and pavements, see [Ground and walking routes](#ground-and-walking-routes).
+- `hill.ts`: the rock of Monteagudo. `hill.bin` (113 KB) is a grid of heights every 3 m, made by `build_hill.py` from the official heights.
   - `lay` makes one net of triangles, finer beside the paths, and `at` looks up the height in that same net. So the ground you walk on is exactly the ground you see. The player keeps `y = 0` there like on every street; `rise` in `main.ts` adds the height only for the drawing, the camera, the shadows and the light marks. So nothing else in the game has to know about hills.
   - Each path in `hill.bin` has its own line and heights (`HillPath`). `hillPaths.ts` draws the steps from edge to edge and puts handrails on the side of the valley and wherever the ground falls away. The same lines go to the collisions, with an opening where another path arrives.
   - `walk` stops you where it is too steep. Wheels stop at the foot (`SLOPE` in `collision.ts`).

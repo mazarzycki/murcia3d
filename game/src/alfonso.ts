@@ -1,5 +1,6 @@
 import { brick, plain, stone, tileRing, type Front, type Paint, type Win } from './fronts'
-import type { P2 } from './granvia'
+import { Row, type P2 } from './granvia'
+import { porch } from './nooks'
 import { at, letters, shopOf, shops, type House } from './parts'
 import { L } from './textures'
 
@@ -212,10 +213,32 @@ function waves(f: (p: P2[], high?: number) => Front, line: P2[], side = 1) {
 }
 
 const METAL = plain('#e6e8ea')
+// A single covered walk turns the corner and crosses the joint between two
+// cadastral buildings. Move their shared vertex together, with no return wall
+// across the middle of the walk. The upper storeys keep the original outline.
+const ARCADE = 2
+function treasuryFoot(r: number[], [side, face]: P2[][]) {
+  const path = [...side.slice(0, -1), ...face], row = new Row(path, path.map(() => false))
+  const out: number[] = []
+  for (let i = 0; i < r.length; i += 2) {
+    const k = path.findIndex(([x, z]) => x === r[i] && z === r[i + 1])
+    if (k <= 0) out.push(r[i], r[i + 1])
+    if (k >= 0) out.push(...row.point(row.at[k], -ARCADE, Math.min(k, path.length - 2)))
+    if (k === path.length - 1) out.push(r[i], r[i + 1])
+  }
+  return out
+}
+
 /** The treasury of social security: white metal, strips of brown glass, steel columns around a dark ground floor. */
 const treasury = (front: boolean) => (g: Front) => {
   const E = g.long, G = 4.6, H = 22.7, n = 5, h = (H - 1.6 - G) / n, m = Math.round(E / 1.9)
-  g.panel(0, E, 0, G, -2, '#2f2c2b', L.plain, g.body, 0.8); g.glass(1, E - 1, 0.1, 3, -1.95, '#4c4a48', Math.round(E / 2), true); g.flat(0, E, G, -2, 0, '#c9ccce', true, g.body, L.plain, 0.75); g.flat(0, E, 0.04, -2, 0, '#9b9a98', false, g.body); for (const s of at(Math.round(E / 6), 0, E)) g.column(s, -0.55, 0, G, 0.28, '#a9adb0', 1)
+  // Meet just past the inside corner instead of running the glass out through the other walkway.
+  const a = front ? ARCADE - 0.1 : 0, b = front ? E : E - ARCADE + 0.1
+  g.panel(a, b, 0, G, -ARCADE, '#2f2c2b', L.plain, g.body, 0.8)
+  g.glass(Math.max(1, a), Math.min(E - 1, b), 0.1, 3, 0.05 - ARCADE, '#4c4a48', Math.round(E / 2), true)
+  g.end(front ? E : 0, 0, G, -ARCADE, 0, '#9b9a98', front ? -1 : 1, g.body)
+  g.flat(0, E, G, -ARCADE, 0, '#c9ccce', true, g.body, L.plain, 0.75); g.flat(0, E, 0.04, -ARCADE, 0, '#9b9a98', false, g.body)
+  for (const s of at(Math.round(E / 6), 0, E)) g.column(s, -0.55, 0, G, 0.28, '#a9adb0', 1)
   for (let f = 0; f < n; f++) { const y = G + f * h; g.panel(0, E, y, y + 1.55, 0, METAL.c); g.glass(0.35, E - 0.35, y + 1.55, y + h, -0.1, '#e4e6e8', m, true); g.panel(0, 0.35, y + 1.55, y + h, 0, METAL.c); g.panel(E - 0.35, E, y + 1.55, y + h, 0, METAL.c); g.flat(0.35, E - 0.35, y + 1.55, -0.1, 0, '#d3d6d9'); for (let i = 1; i < m; i++) g.box(0.35 + ((E - 0.7) * i) / m - 0.05, 0.35 + ((E - 0.7) * i) / m + 0.05, y + 1.55, y + h, -0.1, 0.02, '#eef0f1', g.mid); for (const v of [y + 0.02, y + 0.8]) g.panel(0, E, v, v + 0.03, 0.006, '#bfc3c7', L.plain, g.mid) }
   g.panel(0, E, H - 1.6, H, 0, METAL.c); crown(g, 0, E, H, 0.5, METAL.c, 0); for (let i = 0; i <= m / 2; i++) g.panel((E * i * 2) / m - 0.015, (E * i * 2) / m + 0.015, G, H + 0.5, 0.005, '#c6cace', L.plain, g.fine)
   if (front) for (const [i, c] of (['#a3203c', '#d9ab2d', '#2b4796'] as const).entries()) { const s = E * 0.52 + i * 0.95; g.box(s - 0.03, s + 0.03, G + 0.4, G + 3.4, 0.5, 0.56, '#e8e6e0', g.mid); g.box(s - 0.03, s + 0.03, G + 0.45, G + 0.5, 0, 0.55, '#c9c9c4', g.mid); g.plate([[s + 0.02, G + 1.2], [s + 0.4, G + 1], [s + 0.5, G + 2.6], [s + 0.02, G + 3.3]], 0.53, c, g.mid); if (i === 1) g.plate([[s + 0.14, G + 1.12], [s + 0.28, G + 1.06], [s + 0.36, G + 2.78], [s + 0.14, G + 3.1]], 0.535, '#b3202c', g.mid) }
@@ -244,7 +267,7 @@ export const ALFONSO: House[] = [
     fronts: [[[[-159.21, -803.17], [-154.59, -772.96]], shelves], [[[-154.59, -772.96], [-141.97, -774.97]], blind], [[[-146.37, -813.89], [-160.56, -811.61], [-159.21, -803.17]], g => { const E = g.long; shops(g, 0, E, 3.4, [shop(4, 11), shop(15, 3), shop(9, 2), shop(23, 10)], stone('#77756f')); g.panel(0, E, 3.4, 4.1, 0, '#6b6963'); crown(g, 0, E, 4.1, 0.6, SLAB) }], [[[-146.9, -805.03], [-159.21, -803.17]], g => { g.wall(0, g.long, 0, 28.9, PANEL); for (let y = 7.2; y < 28; y += 3.1) g.panel(0, g.long, y, y + 0.05, 0.01, '#9a968b', L.plain, g.mid); crown(g, 0, g.long, 28.65, 1.75, SLAB) }]] },
   { name: 'orange brick corners', s: 116, at: [-157, -547], far: 14, side: '#ded6c6', fronts: [[[[-167.16, -533.15], [-145.81, -534.01], [-149.68, -557.57], [-150.26, -560.06]], brickCorner]] },
   { name: 'cream bands and wood', s: 154, at: [-163, -562], far: 16, side: '#dcd2bd', fronts: [[[[-150.09, -560.1], [-152.08, -572.2]], bands('wpwpwpq', 32, arches([shop(2, 10), shop(19, 1), shop(0, 7)]))], [[[-152.08, -572.2], [-177.19, -567.97]], bands('qpwpwpwpwpwpw', 32, arches([shop(5, 1), shop(12, 5), shop(8, 9), shop(1, 10), shop(26, 6), shop(3, 2)]))]] },
-  { name: 'cream bands with deep balconies', s: 232, at: [-166, -591], far: 14, side: '#dcd2bd', fronts: [[[[-179.47, -581.98], [-154.55, -586.06]], bands('bpwpwpwpwpb', 32, passage([shop(20, 10), shop(24, 11), shop(9, 7), shop(7, 6), shop(13, 11)]))], [[[-154.55, -586.06], [-156.71, -598.17]], bands('wpwpb', 32, passage([shop(14, 2), shop(6, 1)]))]] },
+  { name: 'cream bands with deep balconies', footprint: porch(1, 1.6, l => [l * 0.58, l]), s: 232, at: [-166, -591], far: 14, side: '#dcd2bd', fronts: [[[[-179.47, -581.98], [-154.55, -586.06]], bands('bpwpwpwpwpb', 32, passage([shop(20, 10), shop(24, 11), shop(9, 7), shop(7, 6), shop(13, 11)]))], [[[-154.55, -586.06], [-156.71, -598.17]], bands('wpwpb', 32, passage([shop(14, 2), shop(6, 1)]))]] },
   { name: 'white tiles with a red corner', s: 5, at: [-171, -606], far: 14, side: '#ddd8cb',
     fronts: [[[[-158.89, -597.82], [-161.7, -615.89]], corner([win(2.1, TILE, 1.05), recess(7.8, TILE, TB), win(2.1, TILE, 1.05), win(2.1, TILE, 1.05)], [], 'right')], [[[-161.7, -615.89], [-183.95, -612.42]], corner([], [win(2.2, TILE, 1.05), recess(8.4, TILE, TB), win(2.2, TILE, 1.05), win(2.2, TILE, 1.05), recess(4.4, TILE, TB)], 'left')]] },
   { name: 'beige brick with orange awnings', s: 0, at: [-191, -703], far: 22, side: '#cdb68f',
@@ -252,5 +275,5 @@ export const ALFONSO: House[] = [
   { name: 'wavy balconies', s: 237, at: [-193, -751], far: 14, side: '#d3c5b2',
     fronts: [[[[-202.25, -736.24], [-182.71, -739.73]], travertine('bwbxb', [shop(12, 1), shop(19, 6), shop(5, 5), shop(23, 1)])], [[[-182.71, -739.73], [-180.9, -742.06]], travertine('b', [shop(6, 10)])], [[[-180.9, -742.06], [-184.44, -762.38]], travertine('bwwbwb', [shop(17, 4), shop(1, 9), shop(15, 1), shop(4, 8)])], [[[-184.44, -762.38], [-186.95, -764.27]], travertine('b', [shop(17, 8)])], [[[-186.95, -764.27], [-206.27, -761]], travertine('bxbwb', [shop(22, 1), shop(2, 7), shop(8, 3), shop(13, 3)])]],
     loose: f => { waves(f, [[-196, -737.35], [-182.71, -739.73], [-180.9, -742.06], [-181.9, -747.8]]); waves(f, [[-182.9, -753.5], [-184.44, -762.38], [-186.95, -764.27], [-197, -762.57]], -1) } },
-  { name: 'treasury of social security', s: 198, at: [-207, -806], far: 26, h: h => (h > 15 ? 22.7 : h), fit: true, side: '#d5d8da', bare: true, fronts: [[[[-218.46, -788.46], [-189.92, -793.16]], treasury(false)], [[[-189.92, -793.16], [-190.68, -797.61], [-194.92, -822.54]], treasury(true)]] },
+  { name: 'treasury of social security', footprint: treasuryFoot, s: 198, at: [-207, -806], far: 26, h: h => (h > 15 ? 22.7 : h), fit: true, side: '#d5d8da', bare: true, fronts: [[[[-218.46, -788.46], [-189.92, -793.16]], treasury(false)], [[[-189.92, -793.16], [-190.68, -797.61], [-194.92, -822.54]], treasury(true)]] },
 ]

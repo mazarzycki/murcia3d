@@ -2,7 +2,7 @@
 
 What we can build next in Murcia Open World, in the order we recommend.
 
-**Updated:** 28 December 2026. What the game can do today is in [architecture.md](architecture.md). Sources for real places are in [FACTS.md](FACTS.md).
+**Updated:** 30 December 2026. What the game can do today is in [architecture.md](architecture.md). Sources for real places are in [FACTS.md](FACTS.md).
 
 ## How we work
 
@@ -64,7 +64,7 @@ If time gets short, move step 5 forward and do step 4 afterwards.
 - [ ] Keep only the part of the map around the player, or pack it into typed arrays. Goal: less than half of today
 - [x] Start on Low on phones that do not report memory, unless a graphics setting was saved
 - [x] Share city and motorway textures, use smaller textures on Low and pack the colours and indices of street geometry
-- [x] 29 December: Marek found the local test build playable on an iPhone. Settings showed 29 frames per second on Low.
+- [x] 29 December: Marek found the local test build playable on an iPhone. Settings showed 29 frames per second on Low. The memory changes and iPhone message went to `main` that day.
 - [ ] Confirm ten minutes of play on the iPhone 15 without a crash or reload, including a trip to Nueva Condomina and back, before removing the warning.
 - [x] Until it works: a friendly message on iPhones before anything big is loaded (`iphone.ts`, in the test version since 28 December). Take it out when the memory is solved
 
@@ -86,14 +86,47 @@ A first count on Low (`python3 tools/triangles.py`, rough numbers): 2.2 to 2.5 m
 
 **Why now:** most reports from players were of one kind: walls you can walk through, walls you cannot see, walking in the air, benches in the way, missing stairs. A program can look for these before we publish.
 
-- [ ] Send a test player along every pavement, square and stair, and note where it gets stuck, floats or sinks
-- [ ] Compare what is drawn with what is solid, on all fronts we built by hand
-- [ ] Check that no bench, lamp, tree or sign stands on a crossing, a door or a walking line
-- [ ] Check that no parasol or tree covers a shop name
-- [ ] Take the same 30 pictures of the city before and after a change and show the differences
-- [ ] Run it before every test version and write the result into the run on GitHub
+- [x] Probe the walking network, paved areas, Monteagudo paths and steps, and the river landing for obstructions and floor gaps
+- [x] Compare drawn and solid walls on the hand-built frontage lines, including a deliberately removed wall
+- [x] Check benches, lamps, trees and signs against crossings, entrances and walking lines
+- [x] Check views of shop names through trees and parasols
+- [x] Take the same 30 pictures of the city before and after a change and show the differences
+- [x] Review the first 31 invisible-wall reports: open the recessed entrances and covered walks, close the gaps under the school landing and check projecting stonework and internal walls from the street
+- [x] Review the 21 ground warnings and 399 blocked links. [Neither remained in the rebuilt city](#ground-and-walking-routes).
+- [ ] Next: check the 118 front offsets, starting with the 104 within 600 m of the centre. Both the drawing and the collision were found, but more than 50 cm apart. The three new readings are at the shopping centre; check for objects in front of the wall before moving it.
+- [ ] Review the 82 obscured signs (48 in the centre), then objects on crossings, corners, pavements and shop approaches. Check the [locations](README.md#check-the-city-for-glitches) in the game before changing them.
+- [ ] Verify the [automatic check](.github/workflows/deploy.yml) and its report on GitHub. It starts only once this workflow file is on `main`: GitHub uses the file from there, also for a test release
 
 **Done when:** the list is empty for the whole old town, and a wall we remove on purpose is found.
+
+### Ground and walking routes
+
+**30 December 2026 · local `north` build, Chromium on Low.** The rebuilt map had **no blocked links and no missing floor, sinking or floating warnings**. “Before” is the 29 December scan after the invisible-wall work, not the published game. None of the 30 pictures reached the change threshold in that earlier run. The scan in the table checked geometry only; we did not repeat the iPhone test.
+
+Before publishing, the same 30 pictures were compared with the normal game: 15 changed by 1% to 12%. All 15 were looked at. The rebuilt map gives other sizes to trees and other places to benches, planters and invented shop names; no building or ground was missing.
+
+| Check | Before | Now | New |
+|---|---:|---:|---:|
+| Blocked | 399 | 0 | 0 |
+| Missing floor | 6 | 0 | 0 |
+| Sinking | 14 | 0 | 0 |
+| Floating | 1 | 0 | 0 |
+| Front offset | 115 | 118 | 3 |
+| Obscured sign | 86 | 82 | 50 |
+| Prop on crossing | 83 | 59 | 4 |
+| Prop on corner | 161 | 117 | 5 |
+| Prop on pavement | 2,277 | 1,333 | 103 |
+| Prop on shop approach | 445 | 445 | 151 |
+| Detour (passable) | 2,465 | 1,311 | 139 |
+| **Total** | **6,052** | **3,465** | **455** |
+
+These are candidates for review, not a bug count. The checker no longer flagged 3,042 earlier findings. A moved object can lose its old flag and pick up a new one.
+
+- **Walking:** clipping paths at the playable edge brought blocked links from 399 to 65. Opening mapped passages under buildings brought that to 40. Adjusting posters, corners and bends left two: a bus shelter near Puente del Hospital and a tram shelter at Los Cubos. Both routes are now clear. Rebuilding the network changed the number of links from 37,035 to 36,836.
+- **Sinking:** 11 warnings came from stone steps at San Juan de Dios, Museo de Bellas Artes, Colegio Andrés Baquero, Colegio Jesús María and Museo Arqueológico. The player's feet now follow the steps instead of staying at street level. The other three came from hidden stonework at the Puente Viejo shrine. Only exposed edges are drawn now; the base is still solid.
+- **Gaps:** the builder had dropped two small pieces at the Avenida de la Flota tram crossing, leaving a gap about 31 cm wide. Four other locations were rounding seams, now counted separately. At Monteagudo the checker missed the pavement and first tread above the soil, causing one missing-floor and one floating warning.
+
+**Verification:** the scan covered 2,217,515 floor probes and 1,062 frontage segments. The checker caught both deliberate faults: a missing drawing and a missing barrier. Type checking and the production build passed, as did 114 game tests on each map, 32 map builder tests and 5 report tests. [How the fixes work](architecture.md#ground-and-walking-routes) · [How to repeat the checks](README.md#check-the-city-for-glitches).
 
 ## 3. Map to the west
 

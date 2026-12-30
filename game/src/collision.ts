@@ -24,6 +24,7 @@ export const INDOORS = 3000
 /** The city is flat, so walls are lines on the ground looked up through a grid. */
 export class Collision {
   private grid = new Map<number, Wall[]>()
+  private treads = new Map<number, { rings: Ring[]; top: number }[]>()
   private area: Ring
   private river: Ring[]
   private deck: Ring[]
@@ -33,7 +34,7 @@ export class Collision {
     this.addLine(city.area, 0, EDGE, true)
     this.river = city.river
     this.deck = city.deck
-    for (const b of city.buildings) for (const r of b.r) this.addLine(nooked(r), b.h, STREET | RIVER, true)
+    for (const b of city.buildings) for (const r of b.foot ?? b.r) this.addLine(nooked(r), b.h, STREET | RIVER, true)
     for (const r of city.river) this.addLine(r, 0, RIVER, true) // banks: you can fall in, not walk out
     for (const r of city.rails) this.addLine(r, 1, STREET, false)
     const trunks = [...city.trees, ...city.groves, ...(city.palms ?? [])]
@@ -45,6 +46,23 @@ export class Collision {
 
   /** Walls and furniture of a room. */
   addRoom(r: number[], h: number) { this.addLine(r, h, STREET, true) }
+  /** One stone step. The boxes overlap, so the uppermost tread supports the feet. */
+  addTread(r: Ring, top: number) {
+    const xs = r.filter((_, i) => !(i % 2)), zs = r.filter((_, i) => i % 2)
+    const tread = { rings: [r], top }
+    for (let i = Math.floor(Math.min(...xs) / CELL); i <= Math.floor(Math.max(...xs) / CELL); i++)
+      for (let j = Math.floor(Math.min(...zs) / CELL); j <= Math.floor(Math.max(...zs) / CELL); j++) {
+        const key = this.key(i, j), list = this.treads.get(key)
+        if (list) list.push(tread)
+        else this.treads.set(key, [tread])
+      }
+  }
+  stepHeight({ x, z }: Vec) {
+    const list = this.treads.get(this.key(Math.floor(x / CELL), Math.floor(z / CELL)))
+    let height = 0
+    if (list) for (const t of list) if (t.top > height && within(t.rings, x, z)) height = t.top
+    return height
+  }
   /** A solid post, such as a bollard. */
   addPost(x: number, z: number, s = 0.12) { this.addLine([x - s, z - s, x + s, z - s, x + s, z + s, x - s, z + s], 1, STREET, true) }
   /** A handrail or a net: a line you cannot step through. */
@@ -59,7 +77,7 @@ export class Collision {
   addSlope(line: number[]) { this.addLine(line, 0, SLOPE, false) }
   /** At the border of the map? */
   atEdge(p: Vec, reach = 1.3) {
-    for (const w of this.near(p.x, p.z, reach + 1)) {
+    for (const walls of this.nearCells(p.x, p.z, reach + 1)) for (const w of walls) {
       if (w.level !== EDGE) continue
       const dx = w.bx - w.ax, dz = w.bz - w.az, t = Math.max(0, Math.min(1, ((p.x - w.ax) * dx + (p.z - w.az) * dz) / (dx * dx + dz * dz || 1)))
       if (Math.hypot(p.x - w.ax - dx * t, p.z - w.az - dz * t) < reach) return true
@@ -88,12 +106,13 @@ export class Collision {
     }
   }
 
-  private *near(x: number, z: number, reach: number) {
+  /** Yield a whole cell at a time: routing checks the walls of thousands of cells at startup. */
+  private *nearCells(x: number, z: number, reach: number) {
     const x1 = Math.floor((x + reach) / CELL), z1 = Math.floor((z + reach) / CELL)
     for (let cx = Math.floor((x - reach) / CELL); cx <= x1; cx++)
       for (let cz = Math.floor((z - reach) / CELL); cz <= z1; cz++) {
         const list = this.grid.get(this.key(cx, cz))
-        if (list) yield* list
+        if (list) yield list
       }
   }
 
@@ -102,7 +121,7 @@ export class Collision {
     const sx = p.x, sz = p.z
     for (let pass = 0; pass < 3; pass++) {
       let hit = false
-      for (const w of this.near(p.x, p.z, radius + 1)) {
+      for (const walls of this.nearCells(p.x, p.z, radius + 1)) for (const w of walls) {
         if (!(w.level & level) && (w.level !== EDGE || level & OUTSIDE)) continue
         const dx = w.bx - w.ax, dz = w.bz - w.az
         const t = Math.max(0, Math.min(1, ((p.x - w.ax) * dx + (p.z - w.az) * dz) / (dx * dx + dz * dz || 1)))
@@ -130,7 +149,7 @@ export class Collision {
   /** Where someone in the river can climb out, or null if no bank is close. */
   climbSpot(p: Vec): Vec | null {
     let reach = 1.6, spot: Vec | null = null
-    for (const w of this.near(p.x, p.z, reach)) {
+    for (const walls of this.nearCells(p.x, p.z, reach)) for (const w of walls) {
       if (w.level !== RIVER) continue
       const dx = w.bx - w.ax, dz = w.bz - w.az
       const t = Math.max(0, Math.min(1, ((p.x - w.ax) * dx + (p.z - w.az) * dz) / (dx * dx + dz * dz || 1)))
@@ -146,7 +165,7 @@ export class Collision {
   clear(a: Vec, b: Vec, height: number, level = STREET): number {
     const rx = b.x - a.x, rz = b.z - a.z
     let best = 1
-    for (const w of this.near((a.x + b.x) / 2, (a.z + b.z) / 2, Math.hypot(rx, rz) / 2 + 1)) {
+    for (const walls of this.nearCells((a.x + b.x) / 2, (a.z + b.z) / 2, Math.hypot(rx, rz) / 2 + 1)) for (const w of walls) {
       if (w.h < height || !(w.level & level)) continue
       const sx = w.bx - w.ax, sz = w.bz - w.az
       const den = rx * sz - rz * sx

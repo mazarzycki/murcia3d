@@ -42,7 +42,7 @@ export class Solids {
       for (let i = 0; i < r.length; i += 2) { x += r[i] / n; z += r[i + 1] / n }
       this.jobs.push({ x, z, draw: () => {
         const body = new Batch(), mid = new Batch(), rest = new Batch()
-        if (b.f !== undefined) drawHouse(b, body, mid, rest, rest)
+        if (b.f !== undefined) drawHouse(b, body, mid, rest, rest, undefined, world)
         else if (hall) drawHall(hall, b, body, () => mid, rest)
         else drawFronts(look!.tall ? { ...b, h: heightOf(b, look!), e: b.e.map(k => (k > 0 ? k * look!.tall! : k)) } : b, look!, body, mid, rest, rest)
         return [body, mid]

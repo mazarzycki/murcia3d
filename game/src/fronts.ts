@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Batch } from './chunk'
+import type { Collision } from './collision'
 import { colour, Draw, Row, under, type P2 } from './granvia'
 import { L } from './textures'
 
@@ -38,9 +39,18 @@ export interface Lit { ax: number; az: number; bx: number; bz: number; id: numbe
 export interface Shops { lit: Lit[]; asked: [x: number, z: number, wish: number, nx: number, nz: number][]; got?: number[] }
 
 export class Front extends Draw {
-  constructor(p: P2[], body: Batch, mid: Batch, fine: Batch, rails: Batch, dice: () => number, readonly shopping: Shops, readonly H = 0) { super(new Row(p, p.map(() => false)), body, mid, fine, rails, dice); this.cell = Math.floor(dice() * 400) }
+  constructor(p: P2[], body: Batch, mid: Batch, fine: Batch, rails: Batch, dice: () => number, readonly shopping: Shops, readonly H = 0, private readonly stairs?: Pick<Collision, 'addTread'>) { super(new Row(p, p.map(() => false)), body, mid, fine, rails, dice); this.cell = Math.floor(dice() * 400) }
   /** How long the front is. */
   get long() { return this.row.length }
+
+  /** In the collision pass register the top instead of cutting the riser as a hip-high wall. */
+  step(a: number, b: number, base: number, top: number, depth: number, colour: string) {
+    if (!this.stairs) return this.box(a, b, base, top, 0, depth, colour, this.body, L.stone)
+    for (const [s, t, i] of this.row.pieces(a, b)) {
+      this.stairs.addTread([...this.row.point(s, depth, i), ...this.row.point(t, depth, i),
+        ...this.row.point(t, 0, i), ...this.row.point(s, 0, i)], top)
+    }
+  }
 
   wall(a: number, b: number, y0: number, y1: number, p: Paint, holes: Hole[] = [], d = 0) {
     const cuts = [...new Set([a, b, ...holes.flatMap(h => [h.a, h.b])])].filter(s => s >= a - 1e-6 && s <= b + 1e-6).sort((x, y) => x - y)

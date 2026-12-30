@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Murcia · Glitch check</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:auto; padding:24px; max-width:1100px; font:16px/1.5 system-ui,sans-serif; color:#19333b; background:#f6f7f3 }
+  h1,h2 { letter-spacing:-.03em; margin:0 }
+  h1 { font-size:clamp(28px,5vw,46px) }
+  h2 { margin-top:32px }
+  nav,.filters,.pages { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:16px 0 }
+  a { color:#00685d }
+  label,small,figcaption { font-size:14px; font-weight:600 }
+  input,select,button { padding:9px 10px; border:1px solid #aebfbd; background:white; border-radius:5px; font:inherit; max-width:100% }
+  input[type=search] { flex:1; min-width:180px }
+  input[type=checkbox] { accent-color:#00685d }
+  button,summary { cursor:pointer }
+  button:enabled { color:white; background:#00685d; border-color:#00685d }
+  .scroll { overflow:auto; background:white }
+  table { width:100%; border-collapse:collapse; font-size:14px }
+  th,td { text-align:left; padding:10px; border-bottom:1px solid #e2e8e4 }
+  th { color:white; background:#254951 }
+  td:last-child { white-space:nowrap; font-variant-numeric:tabular-nums }
+  details { margin:12px 0; padding:12px; background:white }
+  summary { font-weight:600 }
+  .photos { display:grid; grid-template-columns:repeat(3,1fr); gap:8px }
+  img { width:100%; display:block }
+  figure { margin:12px 0 0 }
+  .flag { color:#a3300b }
+  #number { margin-right:auto }
+  #changes :is(td,th):not(:first-child) { text-align:right; font-variant-numeric:tabular-nums }
+  #changes td { padding-block:5px }
+  #changes td a { display:block }
+  #changes .clear { color:#00685d; font-weight:700 }
+  @media(max-width:680px) { body { padding:14px } .photos { grid-template-columns:1fr } td,th { padding:6px } }
+</style>
+<h1>Murcia · Glitch check</h1>
+<p id="coverage"></p>
+<nav><a href="#review">Locations</a><a href="#views" id="pictures"></a><a href="report.json">Raw data</a></nav>
+<p><strong>These are leads, not confirmed bugs.</strong> A blocked link has no continuous route within 1.2 m of its centre.
+A detour has a way around. The same place can trigger more than one check.</p>
+<details><summary>What was tested?</summary>
+  <p>Wall probes compare visible triangles with player collisions at 80 cm. An offset means both were hit, but over 50 cm apart.
+  A missing floor means no support was found at the probe. Matching surfaces within 5 mm on opposite sides of a street-level probe count separately as paving seams, reflecting the map’s centimetre precision.</p>
+  <p>Objects are checked against walking lines and approaches, not a guarantee of obstruction.
+  Signs are tested with five rays across the estimated nameplate and a sideways step where possible. Foliage and shaders can change what a player sees.</p>
+  <p>Coordinates are game metres, X and Z. “Centre” is a 600 m radius around the map origin, not an administrative boundary.</p>
+  <div id="counts"></div>
+</details>
+<details id="changes" open>
+  <summary>Before and after by check</summary>
+  <p>Choose a check to see its locations. When none remain, the link shows the old locations.</p>
+  <table>
+    <thead><tr><th>Check</th><th>Before</th><th>Now</th><th>New</th></tr></thead>
+    <tbody id="totals"></tbody>
+  </table>
+</details>
+<h2 id="review">Locations to review</h2>
+<p id="baseline"></p>
+<div class="filters">
+  <select id="status" aria-label="Comparison"><option value="">All current</option><option value="new">New</option><option value="existing">Existing</option><option value="cleared">No longer flagged</option></select>
+  <select id="kind" aria-label="Check"><option value="">All checks</option></select>
+  <label><input id="centre" type="checkbox"> Centre only</label>
+  <input id="search" type="search" aria-label="Search locations" placeholder="Street, building or object">
+</div>
+<div class="pages"><span id="number" aria-live="polite"></span><button id="back">Previous</button><button id="next">Next</button></div>
+<div class="scroll"><table>
+  <thead><tr><th>Check</th><th>Detail</th><th>Nearest street</th><th>X, Z</th></tr></thead>
+  <tbody id="results"></tbody>
+</table></div>
+<section id="views"></section>
+<script id="data" type="application/json">__RESULTS__</script>
+<script>
+  const el = id => document.getElementById(id)
+  const {counts:c,findings,views,baseline,cleared,checks} = JSON.parse(el('data').textContent)
+  const fmt = n => n.toLocaleString('en-GB')
+  const add = (parent,tag,text) => {const node = document.createElement(tag); node.textContent = text; parent.append(node); return node}
+  el('coverage').textContent = [fmt(c.along+c.corner+c.cross)+' walking links',fmt(c.fronts)+' front segments',
+    fmt(c['floor probes'])+' floor probes',fmt(c['sign views'])+' sign views'].join('  ·  ')
+  el('counts').textContent = Object.entries(c).map(([k,n])=>k+': '+fmt(n)).join('  ·  ')
+  el('status').hidden = !baseline
+  el('baseline').textContent = baseline ? fmt(findings.filter(f=>f.status==='new').length)+' new · '+fmt(cleared.length)+' no longer flagged'
+    : 'First geometry scan or older reference without test hooks. No locations are labelled new.'
+  el('changes').hidden = !baseline
+  for (const {kind,before,now,new:fresh} of checks) {
+    el('kind').add(new Option(kind,kind))
+    if (!baseline) continue
+    const row = el('totals').insertRow(), link = add(row.insertCell(),'a',kind)
+    link.href = '#review'
+    link.onclick = () => {
+      el('kind').value = kind
+      el('status').value = now ? '' : 'cleared'
+      el('centre').checked = false
+      el('search').value = ''
+      start = 0
+      display()
+    }
+    for (const n of [before,now,fresh]) row.insertCell().textContent = fmt(n)
+    if (!now) row.cells[2].className = 'clear'
+  }
+  const pageSize = 50
+  let start = 0
+  function display() {
+    const status = el('status').value, kind = el('kind').value, q = el('search').value.toLowerCase().trim()
+    const matches = (status==='cleared'?cleared:findings).filter(f=>
+      (!status||status==='cleared'||status===f.status) && (!kind||kind===f.kind) &&
+      (!el('centre').checked||Math.hypot(f.x,f.z)<=600) &&
+      (!q||[f.kind,f.detail,f.street].join(' ').toLowerCase().includes(q)))
+    el('number').textContent = matches.length ? (start+1)+'–'+Math.min(start+pageSize,matches.length)+' of '+fmt(matches.length) : 'No matches'
+    el('back').disabled = start===0
+    el('next').disabled = start+pageSize>=matches.length
+    el('results').replaceChildren()
+    for (const f of matches.slice(start,start+pageSize)) {
+      const row = el('results').insertRow()
+      for (const v of [(f.status==='new'?'New · ':'')+f.kind,f.detail,f.street||'—',f.x+', '+f.z]) row.insertCell().textContent = v
+    }
+  }
+  for (const filter of ['status','kind','search','centre']) el(filter).oninput = () => {start=0;display()}
+  el('back').onclick = () => {start-=pageSize;display()}
+  el('next').onclick = () => {start+=pageSize;display()}
+  display()
+  if (views.length) {
+    el('pictures').textContent = views.filter(v=>v.changed).length+' of '+views.length+' views changed'
+    add(el('views'),'h2','Before and after · Low')
+    add(el('views'),'p','Red marks pixels where a colour channel changed by more than 32 of 255. Views with at least 1% changed pixels are open below.')
+    for (const v of views.sort((a,b)=>b.percent-a.percent)) {
+      const panel = add(el('views'),'details','')
+      panel.open = v.changed
+      const title = add(panel,'summary',v.view+' · X '+v.pose[0]+', Z '+v.pose[2]+' · '+v.percent+'% changed')
+      if (v.changed) title.className = 'flag'
+      const photos = add(panel,'div','')
+      photos.className = 'photos'
+      for (const folder of ['before','after','diff']) {
+        const fig = add(photos,'figure','')
+        add(fig,'figcaption',folder)
+        const link = add(fig,'a',''), img = add(link,'img','')
+        img.loading = 'lazy'
+        img.alt = v.view+' '+folder
+        link.href = img.src = folder+'/'+v.view+'.png'
+      }
+    }
+  }
+</script>
+</html>

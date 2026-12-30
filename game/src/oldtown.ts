@@ -1,5 +1,6 @@
 import type { Batch } from './chunk'
 import type { Building, City } from './city'
+import type { Collision } from './collision'
 import { SOUTH } from './carmen'
 import { CENTRE } from './casino'
 import { CIRCULAR } from './circular'
@@ -531,6 +532,7 @@ export function addOldTown(city: City) {
     const lines = o.fronts.map(([p]) => p.map(snap)), on = (x: number, z: number, l: P2[]) => { let d = 1e9; for (let i = 0; i + 1 < l.length; i++) { const [ax, az] = l[i], dx = l[i + 1][0] - ax, dz = l[i + 1][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t)) } return d }
     const tops = lines.map(() => 0)
     for (const b of mine) {
+      if (o.footprint) b.foot = b.r.map(r => o.footprint!(r, lines))
       b.own = n; b.side = o.side; if (o.bare) b.bare = true
       const old = b.h
       if (o.h) { const r = b.r[0]; let x = 0, z = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; z += r[i + 1] } b.h = o.h(old, (x * 2) / r.length, (z * 2) / r.length) }
@@ -562,10 +564,10 @@ export function addOldTown(city: City) {
   return found > 0
 }
 /** Draws the fronts and the roof of one house. Returns the shop windows, for their light on the pavement. */
-export function drawHouse(b: Building, body: Batch, mid: Batch, fine: Batch, rails: Batch, shopping: Shops = { lit: [], asked: [], got: b.ids }): Lit[] {
+export function drawHouse(b: Building, body: Batch, mid: Batch, fine: Batch, rails: Batch, shopping: Shops = { lit: [], asked: [], got: b.ids }, stairs?: Pick<Collision, 'addTread'>): Lit[] {
   const o = HOUSES[b.f!], all = b.line!.flat()
-  o.fronts.forEach(([, draw], i) => draw(new Front(b.line![i], body, mid, fine, rails, luck(b.f! * 31 + i), shopping, b.tops![i] || b.h)))
-  o.loose?.((p, high = b.h) => new Front(p, body, mid, fine, rails, luck(b.f! * 31 + 17), shopping, high), body)
+  o.fronts.forEach(([, draw], i) => draw(new Front(b.line![i], body, mid, fine, rails, luck(b.f! * 31 + i), shopping, b.tops![i] || b.h, stairs)))
+  o.loose?.((p, high = b.h) => new Front(p, body, mid, fine, rails, luck(b.f! * 31 + 17), shopping, high, stairs), body)
   o.roof?.(body, (x, z) => { let best: P2 = [x, z], d = 4; for (const c of all) { const q = Math.hypot(c[0] - x, c[1] - z); if (q < d) { d = q; best = c } } return best })
   return shopping.lit
 }

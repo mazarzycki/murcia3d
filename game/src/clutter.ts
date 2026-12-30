@@ -233,7 +233,16 @@ export class Clutter {
               // Sometimes an electric scooter stands next to them.
               if (more() < 0.75) for (const d of [-0.95, n * 0.95 + 0.1, -1.6]) { const [x, z] = at(d, 1); if (!fits(x, z, 0.3, 0.55) || net.onRoad(...at(d, 0.3), 0)) continue; put('kick', x, z, road + 0.4, SCOOTERS[Math.floor(more() * SCOOTERS.length)]); break } }
             else if (luck < 0.7 && !small && town) { const first = Math.floor(r() * 4); for (let k = 0; k < 3; k++) { const [x, z] = at(k * 1.6, 0.85); if (fits(x, z, 0.75, 0.95)) put('container', x, z, road, WASTE[(first + k) % 4]) } }
-            else if (luck < 0.79 && !small) { const [x, z] = at(0, 0.6); if (fits(x, z, 0.55, 0.6)) { const k = (['poster1', 'poster3', 'poster0', 'poster4', 'poster5', 'poster2'] as const)[Math.floor(r() * 6)]; mark(x, z, TRAITS[k].size); const o = put(k, x, z, road + Math.PI / 2, null, false); [o.x, o.z] = at(0, 0.5) } }
+            else if (luck < 0.79 && !small) {
+              const [x, z] = at(0, 0.6)
+              if (!fits(x, z, 0.55, 0.6)) continue
+              const k = (['poster1', 'poster3', 'poster0', 'poster4', 'poster5', 'poster2'] as const)[Math.floor(r() * 6)]
+              // The centre fits, but the 1.1 m panel can still cut across a pavement.
+              // Try turning it along the kerb. Keep the tested position for the mesh and rail.
+              const facing = [road + Math.PI / 2, road].find(a => [-0.55, 0.55].every(d =>
+                !walked(x + d * Math.cos(a), z - d * Math.sin(a), 0.51)))
+              if (facing !== undefined) put(k, x, z, facing)
+            }
             else if (luck < 0.88) { const [x, z] = at(0, 0.35); if (fits(x, z, 0.12, 0.35)) put(small ? 'speed' : r() < 0.6 ? 'parking' : 'speed', x, z, Math.atan2(-dx * s, -dz * s)) }
           }
           next -= len

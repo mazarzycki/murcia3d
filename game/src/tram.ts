@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { City } from './city'
 import type { Collision, Vec } from './collision'
+import type { Navigation } from './navigation'
 import { box, Copies, join, tinted } from './shapes'
 import type { Vehicle } from './vehicle'
 
@@ -20,7 +21,7 @@ export class Tram {
   private tracks: Track[] = []
   private body: Copies; private cab: Copies; private lamps: Copies; private bulb = new THREE.MeshBasicMaterial({ color: '#fff3d0', toneMapped: false })
 
-  constructor(city: City, world: Collision) {
+  constructor(city: City, world: Collision, roads: Navigation) {
     const green = '#a3c52f', white = '#b8d64a', dark = '#1c242a', grey = '#6e7478', mat = new THREE.MeshLambertMaterial({ vertexColors: true })
     const wall = (len: number, z = 0) => [box(HALF * 2, 0.75, len, 0, 0.7, z, green), box(HALF * 2, 0.35, len, 0, 1.22, z, white), box(HALF * 2 - 0.04, 1.05, len, 0, 1.9, z, dark), box(HALF * 2, 0.45, len, 0, 2.62, z, white), box(HALF * 2 - 0.5, 0.3, len - 0.8, 0, 2.98, z, grey)]
     const posts = (len: number) => [-1, 1].flatMap(s => [-0.5, -0.17, 0.17, 0.5].map(k => box(0.05, 1.07, 0.14, s * HALF, 1.9, k * len, white)))
@@ -29,10 +30,10 @@ export class Tram {
     this.cab = new Copies(this.group, join([...wall(PART - 1.4, -0.5), ...posts(PART - 2.2), tinted(nose.clone().scale(1, 0.34, 1).translate(0, 0.7, PART / 2 - 1.2), green), tinted(nose.clone().scale(0.985, 0.62, 0.93).translate(0, 1.75, PART / 2 - 1.2), dark), tinted(nose.clone().scale(1, 0.2, 0.9).translate(0, 2.62, PART / 2 - 1.2), white),
       box(HALF * 2 - 0.5, 0.35, PART - 2, 0, 0.25, -0.4, '#26292c'), box(1.1, 0.24, 0.05, 0, 2.6, PART / 2 - 0.42, '#ffb52e')]), mat, UNITS * 2 * 2)
     this.lamps = new Copies(this.group, join([-0.75, 0.75].map(x => tinted(new THREE.SphereGeometry(0.11, 10, 8).scale(1.3, 0.8, 0.5).translate(x, 0.85, PART / 2 - 0.6)))), this.bulb, UNITS * 2 * 2, false)
-    if (city.tram.length) this.lay(city, world)
+    if (city.tram.length) this.lay(city, world, roads)
   }
   /** Finds the two tracks in the mapped rails, puts down rails, platforms and trams. */
-  private lay(city: City, world: Collision) {
+  private lay(city: City, world: Collision, roads: Navigation) {
     const ids = new Map<string, number>(), P: Vec[] = [], to: { n: number; d: number }[][] = [], used = new Set<string>()
     const id = (x: number, z: number) => { const k = `${x},${z}`; let n = ids.get(k); if (n === undefined) { ids.set(k, (n = P.push({ x, z }) - 1)); to.push([]) } return n }
     for (const l of city.tram) for (let i = 0; i + 3 < l.length; i += 2) { const a = id(l[i], l[i + 1]), b = id(l[i + 2], l[i + 3]), d = Math.hypot(P[a].x - P[b].x, P[a].z - P[b].z); to[a].push({ n: b, d }); to[b].push({ n: a, d }) }
@@ -76,7 +77,16 @@ export class Tram {
     for (const [name, x, z] of STOPS) {
       let spot: (Vec & { heading: number }) | null = null
       for (const t of this.tracks) for (const along of [-6, 0, 6, -12, 12]) {
-        const p = this.at(t, Math.max(2, Math.min(t.long - 2, this.nearest(t, { x, z }).d + along))), off = [3.1, 3.8, -3.1, -3.8, 4.8, -4.8].find(q => { const a = this.beside(p, q); return world.isFree(a.x, a.z, 0.9) && this.tracks.every(u => this.nearest(u, a).off > 2.6) })
+        const p = this.at(t, Math.max(2, Math.min(t.long - 2, this.nearest(t, { x, z }).d + along)))
+        const off = [3.1, 3.8, -3.1, -3.8, 4.8, -4.8].find(q => {
+          const a = this.beside(p, q)
+          if (!world.isFree(a.x, a.z, 0.9) || this.tracks.some(u => this.nearest(u, a).off <= 2.6)) return false
+          // Keep the whole bench and glass back off paths crossing the tracks.
+          const back = this.beside(p, q + Math.sign(q) * 0.5)
+          for (let d = -3; d <= 3; d += 0.5)
+            if (roads.onStreet(back.x + d * Math.sin(p.h), back.z + d * Math.cos(p.h))) return false
+          return true
+        })
         if (off === undefined) continue
         const a = this.beside(p, off), face = off > 0 ? p.h + Math.PI / 2 : p.h - Math.PI / 2 // the open side looks at the rails
         const m = new THREE.Matrix4().makeRotationY(face).setPosition(a.x, 0, a.z)

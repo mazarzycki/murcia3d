@@ -1,4 +1,4 @@
-import type { Collision, Vec } from './collision'
+import { STREET, THINGS, type Collision, type Vec } from './collision'
 import type { Navigation, Route } from './navigation'
 import { alongRedonda } from './places'
 
@@ -7,6 +7,16 @@ export interface Link { n: number; d: number; kind: 'along' | 'corner' | 'cross'
 interface Point extends Vec { to: Link[] }
 /** A metre on the roadway counts as much as this many on the pavement. */
 const CROSS = 1.6
+
+/** Streets continue out of town for traffic. A pavement ends a step before the map wall. */
+function lastFooting(world: Collision, inside: Vec, outside: Vec) {
+  while (Math.hypot(inside.x - outside.x, inside.z - outside.z) > 0.02) {
+    const mid = { x: (inside.x + outside.x) / 2, z: (inside.z + outside.z) / 2 }
+    if (world.atEdge(mid, 0.4)) outside = mid
+    else inside = mid
+  }
+  return inside
+}
 
 /** Where people can walk: a pavement on each side of every street that has room for one, footpaths, corners and crossings. */
 export class Sidewalks {
@@ -17,6 +27,13 @@ export class Sidewalks {
   constructor(net: Navigation, private world: Collision) {
     const N = net.nodes, round = new Map<number, { p: number; angle: number; edge: number }[]>()
     const add = (p: Vec) => this.points.push({ x: p.x, z: p.z, to: [] }) - 1
+    // At bends the two paths can meet right against a wall. Move their
+    // common endpoint by the same amount, before measuring or linking them.
+    const stand = (p: Vec, radius: number) => {
+      const q = { ...p }, shift = world.push(q, radius, STREET | THINGS)
+      if ((!shift.x && !shift.z) || world.overWater(q.x, q.z) || world.clear(p, q, 0, STREET | THINGS) < 1) return p
+      return q
+    }
     const back = (n: number, dx: number, dz: number, road: boolean) => { // how far to stay away from the middle of a junction
       let half = 0
       for (const t of N[n].to) {
@@ -48,15 +65,50 @@ export class Sidewalks {
       const rows: number[] = []
       if (!t.road) rows.push(0)
       else {
-        for (const s of [-1, 1]) { const o = [1.25, 0.9, 0.6, 0.35].map(v => (t.w / 2 + v) * s).find(v => fits(v, -0.1)); if (o !== undefined) rows.push(o) }
+        // A projecting corner can fall between the four-metre samples. Trace
+        // the whole line and the walker's outer shoulder past building walls.
+        const clear = (o: number) => world.clear(spot(from, o), spot(d - to, o), 1.5) === 1
+        for (const s of [-1, 1]) {
+          let pinched = false, best: number | undefined
+          for (const gap of [1.25, 0.9, 0.6, 0.35, 0, -0.4]) {
+            if (gap <= 0 && !pinched) break // only use the kerb to get past a corner
+            const o = (t.w / 2 + gap) * s
+            if (!fits(o, -0.1)) continue
+            pinched = true
+            if (!clear(o)) continue
+            best = o // prefer a clear shoulder, but keep a narrow path if the centre is open
+            if (clear(o + s * 0.35)) break
+          }
+          if (best !== undefined) rows.push(best)
+        }
         // Narrow old streets have no pavement at all: people keep close to the walls.
-        if (!rows.length && t.w < 6.3) for (const s of [-1, 1]) { const o = (t.w / 2 - 0.3) * s; if (fits(o, 0)) rows.push(o) }
+        if (!rows.length && t.w < 6.3) for (const s of [-1, 1]) {
+          const o = (t.w / 2 - 0.3) * s
+          if (!fits(o, 0)) continue
+          if (clear(o)) rows.push(o)
+          else if (fits(o - 0.1 * s, 0) && clear(o - 0.1 * s)) rows.push(o - 0.1 * s)
+        }
       }
       for (const o of rows) {
-        const p = add(spot(from, o)), q = add(spot(d - to, o)), len = Math.max(0.1, d - from - to)
-        this.join(p, q, len, 'along')
+        let start = spot(from, o), end = spot(d - to, o)
+        const cutStart = world.atEdge(start, 0.4), cutEnd = world.atEdge(end, 0.4)
+        if (cutStart && cutEnd) {
+          const middle = spot((from + d - to) / 2, o)
+          if (world.atEdge(middle, 0.4)) continue
+          start = lastFooting(world, middle, start)
+        } else if (cutStart) start = lastFooting(world, end, start)
+        if (cutEnd) end = lastFooting(world, start, end)
+        // Off the roadway leave another 20 cm for projecting stonework.
+        const radius = t.road ? 0.36 : 0.55
+        start = stand(start, radius)
+        end = stand(end, radius)
+        const len = Math.hypot(start.x - end.x, start.z - end.z)
+        if ((cutStart || cutEnd) && len < 0.4) continue
+        const p = add(start), q = add(end)
+        this.join(p, q, Math.max(0.1, len), 'along')
         this.stretches.push({ a: p, b: q })
         for (const [n, k] of [[e.a, p], [e.b, q]] as const) {
+          if (k === p ? cutStart : cutEnd) continue // no junction outside the playable city
           const list = round.get(n) ?? []
           list.push({ p: k, angle: Math.atan2(this.points[k].z - N[n].z, this.points[k].x - N[n].x), edge: i })
           round.set(n, list)

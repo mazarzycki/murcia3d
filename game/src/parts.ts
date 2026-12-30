@@ -16,6 +16,8 @@ export interface House {
   side: string
   /** Corners from left to right, as you stand in front of it, and how to draw what is between them. */
   fronts: [P2[], (g: Front) => void][]
+  /** Ground-floor outline below a covered walk. Use the same snapped fronts as the model. */
+  footprint?: (ring: number[], lines: P2[][]) => number[]
   roof?: (t: Batch, corner: (x: number, z: number) => P2) => void
   /** What stands free of the walls. The lines are not moved to the corners in the map. */
   loose?: (front: (p: P2[], high?: number) => Front, t: Batch) => void

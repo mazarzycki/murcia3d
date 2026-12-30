@@ -12,11 +12,13 @@ export function furniture(city: City, net: Navigation, world: Collision, christm
     const mesh = new THREE.InstancedMesh(geo, m, at.length)
     at.forEach((q, i) => mesh.setMatrixAt(i, q))
     mesh.castShadow = mesh.receiveShadow = m === mat
+    if (geo === bench) mesh.name = 'bench'
+    if (geo === sign) mesh.name = 'taxi sign'
     group.add(mesh)
   }
   /** Beside the kerb, turned towards the street. */
   const kerb = ([x, z]: [number, number], gap: number) => {
-    const s = net.spot({ x, z }, true), side = -(x - s.x) * Math.cos(s.heading) + (z - s.z) * Math.sin(s.heading) >= 0 ? 1 : -1, o = (s.w / 2 + gap) * side
+    const s = net.spot({ x, z }, true, 'all'), side = -(x - s.x) * Math.cos(s.heading) + (z - s.z) * Math.sin(s.heading) >= 0 ? 1 : -1, o = (s.w / 2 + gap) * side
     const p = { x: s.x - Math.cos(s.heading) * o, z: s.z + Math.sin(s.heading) * o }
     return { p, m: new THREE.Matrix4().makeRotationY(s.heading + (side > 0 ? Math.PI / 2 : -Math.PI / 2)).setPosition(p.x, 0, p.z) }
   }

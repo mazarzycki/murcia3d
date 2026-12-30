@@ -10,7 +10,9 @@ import { Scenery } from './cityMesh'
 import { FullScreen } from './fullscreen'
 import { parkingBays } from './lots'
 import { FEET, isCathedral } from './cathedral'
-import { CENTRE, DRY } from './condomina'
+import { CENTRE, DRY, hallOf } from './condomina'
+import { buildChunk } from './chunk'
+import { lookOf } from './granvia'
 import { addDryland, plantLots } from './dryland'
 import { Motorway } from './motorway'
 import { Tram, type Stop } from './tram'
@@ -32,8 +34,8 @@ import { Copies, tinted, lens } from './shapes'
 import { Signals } from './signals'
 import { Clutter, type Item } from './clutter'
 import { Ultra } from './ultra'
-import { addOldTown, houseShops } from './oldtown'
-import { assignShops, LIVELY } from './shopList'
+import { addOldTown, houseShops, HOUSES } from './oldtown'
+import { assignShops, LIVELY, nameOf, unitsOf } from './shopList'
 import { Squares, tables } from './squares'
 import { Florida, plantGarden } from './floridablanca'
 import { Gardens, plantSquares } from './gardens'
@@ -124,11 +126,11 @@ async function start() {
   const [city, hill] = await Promise.all([loadCity(n => bar.to(0.04 + n * 0.5)), loadHill(), loadMaterials()]), rock = city.sample ? null : hill, horizon = city.sample ? null : await loadHorizon(!rock)
   bar.to(0.74, 5, tr('Building the city'))
   await bar.breathe()
-  /** Height of the ground above the streets: only the rock of Monteagudo is not level. */
-  const rise = (p: { x: number; z: number }) => rock?.at(p.x, p.z) ?? 0
   const hasGround = addStadium(city), hasRing = addBullring(city) && addRingside(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), isOld = (addMuseum(city), addOldTown(city)), hasPit = isOld && addRampart(city)
   if (isOld) { plantSquares(city); plantGarden(city); plantGlorieta(city); plantBanks(city); plantFlores(city); plantCatalina(city); plantClara(city); plantEulalia(city); plantCentre(city); addDig(city); plantMuseum(city); plantPrison(city); plantAvenue(city); widenBridge(city) }
   const world = new Collision(city)
+  /** Street entrances have steps; the rock of Monteagudo has its own terrain. */
+  const rise = (p: { x: number; z: number }) => world.stepHeight(p) || (rock?.at(p.x, p.z) ?? 0)
   if (hasPlaza) wallOff(city, world)
   if (rock) { rock.join(city, world); rock.plant(city) }
   const houseDoors = isOld ? houseShops(city) : []
@@ -157,7 +159,7 @@ async function start() {
   const roads = new Navigation(city), dice = seeded(Date.now() & 0xffff), bays = parkingBays(city, roads, world, hasGround ? keepFree : undefined)
   if (city.buildings.some(isCathedral)) for (const [x, z, r] of FEET) world.addPost(x, z, r)
   if (isDry) plantLots(city, bays, roads, world)
-  const scenery = new Scenery(city, bays, reflections), motorway = new Motorway(city, seeded(5), scenery.material), tram = new Tram(city, world)
+  const scenery = new Scenery(city, bays, reflections), motorway = new Motorway(city, seeded(5), scenery.material), tram = new Tram(city, world, roads)
   scene.add(motorway.group, tram.group)
   const things = furniture(city, roads, world, isChristmas(new Date()))
   scene.add(sun, sun.target, scenery.group, things)
@@ -1637,7 +1639,7 @@ async function start() {
       const beat = Math.floor((player.stride + 1.2) / Math.PI)
       player.stride += player.pace * STEP * 2.3 + (swims ? 0.02 : 0)
       if (Math.floor((player.stride + 1.2) / Math.PI) !== beat && player.pace > 0.6 && (swims || !inRiver))
-        sound?.step(swims ? 'water' : rise(player) > 0.2 ? 'grass' : surfaceAt(city, player.x, player.z), player.pace)
+        sound?.step(swims ? 'water' : world.stepHeight(player) ? 'hard' : (rock?.at(player.x, player.z) ?? 0) > 0.2 ? 'grass' : surfaceAt(city, player.x, player.z), player.pace)
     }
     const me = spotOutside()
     interiors.step(STEP, player)
@@ -2080,6 +2082,9 @@ async function start() {
   const manual = new URLSearchParams(location.search).has('manual')
   if (manual) Object.assign(window, { game: { guide, trail, fans, food, rise, rock, coach, get quality() { return quality }, get ratio() { return ratio }, cab, callCab, frame, get trip() { return trip }, get goal() { return goal }, set goal(v: Goal | null) { goal = v }, set now(v: number) { now = v }, crowd, terraces, dogs, riders, grass, choose, stage, get choosing() { return choosing }, clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, get camYaw() { return yaw }, set pitch(v: number) { pitch = v },
+    // The offline city checker needs the very same models and obstacles as a player. Only exposed with ?manual.
+    audit: { solids, segura, HOUSES, houseDoors, buildChunk, lookOf, hallOf, isCathedral, streetAt, STREET, THINGS: LOOSE, QUAY,
+      things, avenueBenches, nameOf, unitsOf, Mesh: THREE.Mesh, Matrix4: THREE.Matrix4, Raycaster: THREE.Raycaster },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); paint() },
     show: (dt = 0.016) => { input.read(); moveCamera(dt); hudWait = 0; hud(dt); draw(dt) } } })
