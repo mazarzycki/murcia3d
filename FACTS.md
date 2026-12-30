@@ -81,7 +81,9 @@ Plaza de Santo Domingo and Plaza de Julián Romea (`game/src/domingo.ts`, `game/
 - Paving, flower beds, trees, awnings, kiosks, pergola, the tall glass lamps and the net of pale lines in front of the theatre: official aerial photograph (PNOA, CC BY 4.0 scne.es) and OpenStreetMap.
 - Moved up to a few metres, so that nobody walks through them: the kiosks, some awnings, three trees and the monument to human rights.
 - Simplified: the figures of both monuments, the two giants over the door of Palacio Almodóvar, the carvings of the theatre, and its steps, which are flat in the game.
-- Guessed, because no photo shows it: parts of the west front of the church, the walls in Calle Arco de Santo Domingo, the back and side walls of many houses, and three plain houses.
+- Doors of the west front of the church (three round ones, down to the ground, a few steps before the middle one): [photo by chisloup, June 2015](https://commons.wikimedia.org/wiki/File:Murcie_-_panoramio_(30).jpg). The size of the doors and the height and number of the steps are judged by eye. Gate and shops of Palacio Almodóvar, down to the ground, with the dark stone base only between them: [photo by Gregorico, June 2015](https://commons.wikimedia.org/wiki/File:PalacioAlmodovarMurcia.jpg) and [by Luistxo, July 2022](https://commons.wikimedia.org/wiki/File:Palacio_almod%C3%B3var.jpg).
+- Freer than the photo: the columns, the curls and the top of the west front.
+- Guessed, because no photo shows it: the walls in Calle Arco de Santo Domingo, the back and side walls of many houses, and three plain houses.
 - Not there yet: the monument to Ricardo Codorníu beside the ficus.
 - Free: shops and their names. No photo is in the game.
 

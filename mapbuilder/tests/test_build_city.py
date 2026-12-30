@@ -34,6 +34,19 @@ def test_surfaces_do_not_overlap_and_fill_the_map(city):
     assert total == pytest.approx((c - a) * (d - b), rel=0.002)
 
 
+def test_no_wedge_is_open_where_two_pieces_of_track_meet():
+    first, second = LineString([(0, 0), (20, 0)]), LineString([(20, 0), (40, 1.4)])
+    loose = bc.unary_union([line.buffer(1.75, cap_style="flat") for line in (first, second)])
+    wedge = Point(20.03, -1.5)
+    assert not loose.contains(wedge)
+    bed = bc.tram_bed([first, second])
+    assert bed.contains(wedge)
+    assert bed.area - loose.area < 0.2  # nothing else grows
+    # Two tracks side by side keep the ground between them.
+    apart = bc.tram_bed([first, LineString([(0, 4), (20, 4)])])
+    assert not apart.contains(Point(10, 2))
+
+
 def test_small_pieces_at_tram_crossing_survive_tiling():
     # La Flota: a tile boundary cuts the tram bed and adjoining footpath.
     for kind, corners in [

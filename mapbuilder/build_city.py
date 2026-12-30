@@ -286,6 +286,12 @@ def passage_opening(inside, width: float, cars: bool):
     return None
 
 
+def tram_bed(tram):
+    """The ground below the tracks. Pieces of track that meet at an angle leave a thin wedge open: close it."""
+    bed = unary_union([line.buffer(1.75, cap_style="flat") for line in tram])
+    return unary_union([bed, bed.buffer(0.15, join_style="mitre").buffer(-0.15, join_style="mitre")])
+
+
 def ground_pieces(kind: str, clipped):
     # A crossing can leave a small triangle between the track and path.
     # Keep these to the same precision as the individually paved squares.
@@ -533,7 +539,7 @@ def build(sample: bool = False) -> dict:
     # The motorway runs in a cutting below the city. Everything that crosses it does so on a bridge.
     cut = unary_union([line.buffer(9, cap_style="flat", join_style="mitre") for line in motorway]).buffer(8).buffer(-8)
     cut = cut.intersection(bounds.buffer(MARGIN, join_style="mitre")).simplify(0.3)
-    bed = unary_union([line.buffer(1.75, cap_style="flat") for line in tram])
+    bed = tram_bed(tram)
     over = unary_union([*drive, *walk, bed]).intersection(cut).buffer(0.6, join_style="mitre").intersection(cut.buffer(0.5))
     cut_open = cut.difference(over)
     river_deck, deck = deck, unary_union([deck, over]) if not over.is_empty else deck

@@ -102,7 +102,8 @@ function arch(face: Front, back: Front | null, warm: boolean, t: Batch) {
 function westFront(g: Front) { // towards the theatre: golden stone, a gate with columns, and curls up to the middle
   const E = g.long, S = stone('#d6bf96'), T = '#e2cfa8', m = E / 2, D = '#4a3a2c', H = 14.8, zones = [m - 4.2, m + 4.2]
   g.box(0, E, 0, 1.1, 0, 0.18, '#c7b089', g.body, 17)
-  g.storey(0, E, 0, 7.6, S, [...[2.9, E - 2.9].map((q): Win => ({ m: q, w: 1.5, y: 1.2, h: 3.1, door: '#6a4b32', trim: T, wide: 0.3, deep: 0.12, hood: 'round' })), { m, w: 2.5, y: 0, h: 4.6, arch: 1.25, door: '#5d3f29', trim: T, wide: 0.36, deep: 0.14, set: 0.5 }])
+  g.storey(0, E, 0, 7.6, S, [...[2.9, E - 2.9].map((q): Win => ({ m: q, w: 2, y: 0, h: 3.7, arch: 1, door: '#5a4030', trim: T, wide: 0.3, deep: 0.12, set: 0.5 })), { m, w: 2.5, y: 0.3, h: 4.6, arch: 1.25, door: '#5d3f29', trim: T, wide: 0.36, deep: 0.14, set: 0.5 }])
+  for (let i = 0; i < 2; i++) g.step(m - 1.6 + i * 0.15, m + 1.6 - i * 0.15, i * 0.15, 0.15 + i * 0.15, 0.8 - i * 0.4, '#6f7073')
   for (const q of [0.55, 5.4, E - 5.4, E - 0.55]) { g.box(q - 0.45, q + 0.45, 1.1, 6.7, 0, 0.32, '#dcc79e', g.body, 17); g.box(q - 0.55, q + 0.55, 6.7, 7.1, 0, 0.45, T) }
   for (const q of [m - 2.5, m + 2.5]) { g.box(q - 0.5, q + 0.5, 0, 1.4, 0, 0.95, T); g.column(q, 0.5, 1.4, 6.2, 0.34, '#dcc79e', 0.88); g.column(q, 0.5, 6.2, 6.75, 0.32, T, 1.45); g.box(q - 0.5, q + 0.5, 6.75, 7.1, 0, 0.95, T) }
   g.box(0, E, 7.1, 7.75, -0.02, 0.42, T); g.box(m - 3.2, m + 3.2, 7.1, 7.75, 0, 1.05, T); g.box(0, E, 7.75, 7.95, -0.02, 0.66, T); g.box(m - 3.3, m + 3.3, 7.75, 7.95, 0, 1.25, T)

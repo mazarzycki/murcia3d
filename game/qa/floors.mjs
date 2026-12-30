@@ -24,11 +24,12 @@ export function support(feet, surface, limit = 0.2) {
 }
 
 // Map vertices are rounded to centimetres. A split edge can miss its
-// neighbour by half a grid cell. Require level paving on *both* sides.
+// neighbour by half a grid cell, and so can the neighbour: up to 1 cm.
+// Require level paving on *both* sides.
 function pavingSeam(ground,x,z) {
-  const r = 0.005, d = r*Math.SQRT1_2
-  for (const [dx,dz] of [[r,0],[0,r],[d,d],[d,-d]]) {
-    const a = ground.below(x-dx,z-dz,0.5), b = ground.below(x+dx,z+dz,0.5)
+  const d = Math.SQRT1_2
+  for (const [dx,dz] of [[1,0],[0,1],[d,d],[d,-d]]) for (const t of [0.005,0.003,0.007,0.001,0.009]) { // the point can lie nearer to one side
+    const a = ground.below(x-dx*t,z-dz*t,0.5), b = ground.below(x+dx*(0.01-t),z+dz*(0.01-t),0.5)
     if (a !== null && b !== null && Math.abs(a-b) <= 0.01 && !support(0,a) && !support(0,b)) return true
   }
   return false
