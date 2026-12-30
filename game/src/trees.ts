@@ -109,17 +109,18 @@ function palm() {
   }
   return joined([...rings, solid(new THREE.SphereGeometry(0.34, 9, 7).scale(1, 1.3, 1).translate(0, 7.95, 0), '#7d6444'), geometry(p)])
 }
-function orange() {
-  const p = part(), rnd = seeded(12), at: [number, number, number] = [0, 2.75, 0], r: [number, number, number] = [1.25, 1.12, 1.25], fruit = part()
+/** up: how much longer the trunk is. In front of shops the crown is kept above the names. */
+function orange(up = 0) {
+  const p = part(), rnd = seeded(12), at: [number, number, number] = [0, 2.75 + up, 0], r: [number, number, number] = [1.25, 1.12, 1.25], fruit = part()
   crown(p, 74, at, r, 0.5, '#9dbb6a', '#3d5a2c', rnd)
   for (let i = 0; i < 20; i++) {
     const a = rnd() * 6.3, e = rnd() * 1.7 - 0.7
     for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { // all corners in the middle: the shader spreads them
-      fruit.pos.push(Math.cos(a) * Math.cos(e) * 1.28, 2.75 + Math.sin(e) * 1.16, Math.sin(a) * Math.cos(e) * 1.28); fruit.nor.push(Math.cos(a) * Math.cos(e), Math.sin(e) + 0.3, Math.sin(a) * Math.cos(e))
+      fruit.pos.push(Math.cos(a) * Math.cos(e) * 1.28, 2.75 + up + Math.sin(e) * 1.16, Math.sin(a) * Math.cos(e) * 1.28); fruit.nor.push(Math.cos(a) * Math.cos(e), Math.sin(e) + 0.3, Math.sin(a) * Math.cos(e))
       fruit.uv.push(0.75 + u * 0.18, 0.75 + v * 0.18); fruit.col.push(1, 1, 1)
     }
   }
-  return joined([trunk(0.09, 0.13, 1.9, '#7a6650'), heart(r, at, '#2c4322'), geometry(p), geometry(fruit)])
+  return joined([trunk(0.09, 0.13, 1.9 + up, '#7a6650'), heart(r, at, '#2c4322'), geometry(p), geometry(fruit)])
 }
 function plane(light = '#b3c878', shade = '#4f6b35', core = '#3a5228') {
   const p = part(), rnd = seeded(21), limb = (a: number) => solid(new THREE.CylinderGeometry(0.05, 0.11, 2.4, 6, 1, true).translate(0, 1.2, 0).rotateZ(0.6).rotateY(a).translate(0, 3.1, 0), '#a89a80')
@@ -382,9 +383,12 @@ function copperleaf() {
 /** Small plants are only drawn within this many metres. */
 const REACH: Record<number, number> = { 5: 230, 6: 130, 8: 260, 14: 75, 15: 95, 16: 260, 19: 105, 20: 95, 21: 95, 22: 95, 27: 130 }
 
+/** An orange tree with a long bare trunk, so that you can read the name of the shop behind it. */
+const PRUNED = 28
+
 /** Streets keep one kind of tree, like in the real city. Returned per block, so unseen ones cost nothing. */
 export function buildTrees(city: City): THREE.InstancedMesh[] {
-  const kinds = [orange(), palm(), plane(), cypress(), bush(), reeds(), scrub(), ball(), wild(), ficus(), clipped(), yucca(), drooping(), plane('#eff0b4', '#93aa5e', '#6d8445'), straps(), rose(), cycad(), fanPalm(), egg(), flowers(84, 42, 0.52, 0.42, '#5b1f2c', '#b8304c'), flowers(85, 12, 0.3, 0.4, '#3f6a2f', '#7ba04c', ['#f4f1ea', '#f4f1ea', '#e88fb0', '#d9457d'], 13), flowers(86, 12, 0.3, 0.4, '#3b6530', '#769b48', ['#f6f3ee', '#f6f3ee', '#cf2038', '#c02a74', '#6a3a9a'], 13), flowers(87, 20, 0.34, 0.42, '#6d8f33', '#c3d65c', ['#ecd84a'], 5), jacaranda(), pine(), tallPlane(), araucaria(), copperleaf()], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
+  const kinds = [orange(), palm(), plane(), cypress(), bush(), reeds(), scrub(), ball(), wild(), ficus(), clipped(), yucca(), drooping(), plane('#eff0b4', '#93aa5e', '#6d8445'), straps(), rose(), cycad(), fanPalm(), egg(), flowers(84, 42, 0.52, 0.42, '#5b1f2c', '#b8304c'), flowers(85, 12, 0.3, 0.4, '#3f6a2f', '#7ba04c', ['#f4f1ea', '#f4f1ea', '#e88fb0', '#d9457d'], 13), flowers(86, 12, 0.3, 0.4, '#3b6530', '#769b48', ['#f6f3ee', '#f6f3ee', '#cf2038', '#c02a74', '#6a3a9a'], 13), flowers(87, 20, 0.34, 0.42, '#6d8f33', '#c3d65c', ['#ecd84a'], 5), jacaranda(), pine(), tallPlane(), araucaria(), copperleaf(), orange(1.7)], cells = new Map<string, { kind: number; m: THREE.Matrix4; c: THREE.Color }[]>()
   const mat = new THREE.MeshLambertMaterial({ map: foliage(), vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.38, alphaToCoverage: true }), rnd = seeded(7)
   // Leaves are lit the same from both sides, and move in the wind: tall trees bend a little, every twig trembles on its own.
   mat.onBeforeCompile = s => {
@@ -413,7 +417,8 @@ export function buildTrees(city: City): THREE.InstancedMesh[] {
     if (rnd() < 0.05) kind = 3
     if (!city.sample && onSquares(x, z)) kind = 0
     if (i >= groves) kind = i >= palms ? 1 : 0
-    const s = [0.95, 0.85, 0.9, 0.85][kind] + rnd() * 0.35, key = `${kind},${Math.floor(x / 200)},${Math.floor(z / 200)}`
+    else if ((kind === 0 || kind === 3) && city.signs?.before(x, z)) kind = PRUNED
+    const s = kind === PRUNED ? 0.85 + rnd() * 0.15 : [0.95, 0.85, 0.9, 0.85][kind] + rnd() * 0.35, key = `${kind},${Math.floor(x / 200)},${Math.floor(z / 200)}`
     spin.setFromAxisAngle(up, rnd() * 6.3)
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), spin, new THREE.Vector3(s, s * (0.92 + rnd() * 0.16), s))
     const c = new THREE.Color().setScalar(0.88 + rnd() * 0.2), l = cells.get(key)
@@ -422,7 +427,7 @@ export function buildTrees(city: City): THREE.InstancedMesh[] {
   }
   const own = city.planted ?? [] // trees with a known kind and size
   for (let i = 0; i < own.length; i += 6) {
-    const [x, z, kind, s, tall, y] = own.slice(i, i + 6), piece = kind === 25 ? 50 : REACH[kind] ? 100 : 200, key = `own${kind},${Math.floor(x / piece)},${Math.floor(z / piece)}`, l = cells.get(key) ?? []
+    const [x, z, type, s, tall, y] = own.slice(i, i + 6), kind = type === 0 && city.signs?.before(x, z) ? PRUNED : type, piece = kind === 25 ? 50 : REACH[kind] ? 100 : 200, key = `own${kind},${Math.floor(x / piece)},${Math.floor(z / piece)}`, l = cells.get(key) ?? []
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), spin.setFromAxisAngle(up, i * TURN), new THREE.Vector3(s, s * tall, s)), c = new THREE.Color().setScalar(0.88 + ((i * 7) % 11) / 55)
     l.push({ kind, m, c })
     cells.set(key, l)

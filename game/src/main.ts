@@ -37,6 +37,7 @@ import { Clutter, type Item } from './clutter'
 import { Ultra } from './ultra'
 import { addOldTown, houseShops, HOUSES } from './oldtown'
 import { assignShops, LIVELY, nameOf, unitsOf } from './shopList'
+import { shopSigns, Signs } from './signs'
 import { Squares, tables } from './squares'
 import { Florida, plantGarden } from './floridablanca'
 import { Gardens, plantSquares } from './gardens'
@@ -136,6 +137,7 @@ async function start() {
   if (rock) { rock.join(city, world); rock.plant(city) }
   const houseDoors = isOld ? houseShops(city) : []
   assignShops([...city.buildings, ...city.outer.buildings], city.places.filter(p => LIVELY.includes(p.n)), houseDoors)
+  city.signs = new Signs(shopSigns(city, houseDoors))
   const view = $<HTMLCanvasElement>('view')
   const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' })
   const scene = new THREE.Scene()

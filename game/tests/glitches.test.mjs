@@ -7,6 +7,7 @@ import { cut, Solids } from '../src/solid'
 import { expect, test } from 'vitest'
 import { porch } from '../src/nooks'
 import { indoors } from '../src/indoors'
+import { inTheWay, Signs } from '../src/signs'
 import { carve, setBack } from '../src/recess'
 import { Collision, STREET, THINGS } from '../src/collision'
 import { Navigation } from '../src/navigation'
@@ -430,4 +431,19 @@ test('an opening moves the wall back, around a corner and across the joint of tw
   expect(area(carve(right,wide))).toBeCloseTo(46)
   // A map outline that bulges out follows the drawn front.
   expect(area(setBack(0,[0],0.8)([0,0, 0,10, 5,10.6, 10,10, 10,0],[path]))).toBeCloseTo(100)
+})
+
+test('trees and parasols leave the shop names readable, and only the parasols in the way go', () => {
+  const sign = {x:0,z:0,nx:0,nz:1,wide:4.4}, signs = new Signs([sign])
+  expect(signs.before(0,2.5)).toBe(true)
+  expect(signs.before(3,2.5)).toBe(true) // the crown is wide
+  for (const [x,z] of [[0,-2],[0,7],[6,2.5]]) expect(signs.before(x,z)).toBe(false)
+  const world = {clear:()=>1,isFree:()=>true}, gone = list => [...inTheWay([sign],()=>list,world)]
+  const front = {x:0,z:3}, left = {x:-1.9,z:3}, right = {x:1.9,z:3}, side = {x:5,z:3}, wall = {x:0,z:0.5}
+  expect(gone([])).toEqual([])
+  expect(gone([side,wall])).toEqual([]) // beside the shop, or below the name
+  const removed = gone([left,right,side,front])
+  expect(removed.length).toBeGreaterThan(0)
+  expect(removed).not.toContain(side)
+  expect(gone([left,right,side,front].filter(p=>!removed.includes(p)))).toEqual([])
 })
