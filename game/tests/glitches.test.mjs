@@ -3,10 +3,11 @@ import { Batch } from '../src/chunk'
 import { Front } from '../src/fronts'
 import { addOldTown, drawHouse, HOUSES } from '../src/oldtown'
 import { addMuseum } from '../src/mubam'
-import { Solids } from '../src/solid'
+import { cut, Solids } from '../src/solid'
 import { expect, test } from 'vitest'
 import { porch } from '../src/nooks'
 import { indoors } from '../src/indoors'
+import { carve, setBack } from '../src/recess'
 import { Collision, STREET, THINGS } from '../src/collision'
 import { Navigation } from '../src/navigation'
 import { Sidewalks } from '../src/sidewalks'
@@ -130,6 +131,29 @@ test('a removed wall is detected on either side of the visible/solid comparison'
   const inset = street()
   inset.addRail([-4,-0.8,4,-0.8])
   expect(compare(drawn,inset)).toEqual(['front offset'])
+})
+
+test('a window behind a low sill and a fence before the wall are no hidden walls', () => {
+  const at = z => { const w = street(); w.addRail([-4,z,4,z],3); return w }
+  const compare = (mesh,world,help) => {
+    const found = []
+    front(a,b,mesh,world,STREET|THINGS,{count(){},add:k=>found.push(k)},'test front',undefined,help)
+    return found
+  }
+  expect(compare(at(-0.7),at(0),{low:at(-0.7)})).toEqual(['front offset'])
+  expect(compare(at(-0.7),at(0),{low:at(0)})).toEqual([])
+  expect(compare(at(0),at(0.8),{low:at(0),visibleThing:()=>false})).toEqual(['front offset'])
+  expect(compare(at(0),at(0.8),{low:at(0),visibleThing:()=>true})).toEqual([])
+  // Neither excuse holds when you can walk into the drawn stone.
+  expect(compare(at(0.8),at(0),{low:at(0),visibleThing:()=>true})).toEqual(['front offset'])
+})
+
+test('a long slanted side of a pier is solid although its middle touches the wall', () => {
+  const world = street()
+  world.addRail([-6,0,6,0],3)
+  const pos = [-2,0,-0.8, 2,0,0.8, 2,3,0.8, -2,3,-0.8]
+  cut(world,pos,[0,1,2,0,2,3])
+  expect(displaced(world,{x:1.8,z:0.9},STREET|THINGS)).toBe(true)
 })
 
 test('interpolate drawn ground, preserve holes and choose the floor below the probe', () => {
@@ -381,10 +405,29 @@ test('nothing stands inside a building, and no parked bike sticks through a wall
     expect(inside(o.x+v*Math.sin(o.a),o.z+v*Math.cos(o.a))).toBe(false)
 })
 
-test('the outline of a passage or a recessed front counts as outside', () => {
+test('a covered walk is no place for a bench, a courtyard is', () => {
   const r = [0,0, 10,0, 10,10, 0,10], foot = [0,2, 10,2, 10,10, 0,10]
   const inside = indoors({buildings:[{r:[r],foot:[foot]}]})
-  expect(inside(5,1)).toBe(false)
+  expect(inside(5,1)).toBe(true)
+  expect(inside(5,-1)).toBe(false)
   expect(inside(5,5)).toBe(true)
   expect(indoors({buildings:[{r:[r,[4,4, 6,4, 6,6, 4,6]]}]})(5,5)).toBe(false) // courtyard
+})
+
+test('an opening moves the wall back, around a corner and across the joint of two houses', () => {
+  const area = r => { let s = 0; for (let i=0; i<r.length; i+=2) { const j=(i+2)%r.length; s += r[i]*r[j+1]-r[j]*r[i+1] } return Math.abs(s/2) }
+  // The city's outlines run this way round, with the street on the left of each wall.
+  const square = [0,0, 0,10, 10,10, 10,0], path = [[0,10],[10,10]]
+  const door = carve(square,{path,from:4,to:6,deep:1.5})
+  expect(area(door)).toBeCloseTo(97)
+  expect(carve(square,{path:[[50,50],[60,50]],from:0,to:5,deep:1})).toEqual(square)
+  // Two sides that meet at a corner: no wall is left standing across the covered walk.
+  const round = setBack(1,[0,1])(square,[[[0,0],[0,10]],[[0,10],[10,10]]])
+  expect(area(round)).toBeCloseTo(81)
+  // Two houses share the opening: each gives up its own part.
+  const left = [0,0, 0,10, 5,10, 5,0], right = [5,0, 5,10, 10,10, 10,0], wide = {path,from:3,to:7,deep:2}
+  expect(area(carve(left,wide))).toBeCloseTo(46)
+  expect(area(carve(right,wide))).toBeCloseTo(46)
+  // A map outline that bulges out follows the drawn front.
+  expect(area(setBack(0,[0],0.8)([0,0, 0,10, 5,10.6, 10,10, 10,0],[path]))).toBeCloseTo(100)
 })

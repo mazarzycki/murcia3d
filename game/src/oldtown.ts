@@ -24,6 +24,7 @@ import { PLANO } from './veronicas'
 import { RIVERSIDE } from './river'
 import { brick, Front, plain, stone, tileRing, type Lit, type Shops, type Win } from './fronts'
 import { colour as tone, type P2 } from './granvia'
+import { carve, openDoors, setBack } from './recess'
 import { at, BROWN, flats, gable, GREEN, IRON, shopOf, shops, WHITE, WOOD, type House } from './parts'
 
 /**
@@ -224,7 +225,7 @@ function longBalconies(g: Front) { // three floors, a rail along the whole front
 /** The offices with the heavy dark red roof. */
 function office(g: Front) {
   const E = g.long, S = stone('#cbb999'), D = '#2a2724', n = Math.max(2, Math.round(E / 5.4)), w = E / n
-  shops(g, 0, E, 4, Array.from({ length: n }, (_, i) => shopOf([4, 23, 13, 12, 2][i % 5], 2 + i)), null, undefined, 9, -1.2); g.flat(0, E, 0.02, -1.2, 0, '#8d8579', false, g.body); g.flat(0, E, 4.2, -1.2, 0, '#9d9180', true, g.body, 0, 0.6)
+  g.recess(0, E, 1.2); shops(g, 0, E, 4, Array.from({ length: n }, (_, i) => shopOf([4, 23, 13, 12, 2][i % 5], 2 + i)), null, undefined, 9, -1.2); g.flat(0, E, 0.02, -1.2, 0, '#8d8579', false, g.body); g.flat(0, E, 4.2, -1.2, 0, '#9d9180', true, g.body, 0, 0.6)
   for (let i = 0; i <= n; i++) { const s = Math.min(E - 0.35, Math.max(0.35, i * w)); g.box(s - 0.35, s + 0.35, 0, 15.6, -1.25, 0.25, '#bfae8f', g.body, 17) }
   g.wall(0, E, 4.1, 8.4, S); g.box(0, E, 4.1, 4.5, 0, 0.18, '#d8c9ab'); g.box(0, E, 8.1, 8.6, 0, 0.35, '#d8c9ab')
   for (let i = 0; i < n; i++) { g.panel(i * w + 0.35, (i + 1) * w - 0.35, 8.6, 12.4, -0.5, D); g.glass(i * w + 0.6, (i + 1) * w - 0.6, 8.7, 12.2, -0.45, '#4a4038', 3); g.panel(i * w + 0.35, (i + 1) * w - 0.35, 12.9, 15.6, -0.5, D); g.glass(i * w + 0.6, (i + 1) * w - 0.6, 13, 15.4, -0.45, '#4a4038', 3); g.oval((i + 0.5) * w, 6.4, 0.55, 0.55, 0.05, '#b8a583', g.mid, 14) }
@@ -502,7 +503,7 @@ export const HOUSES: House[] = [
   { name: 'cream corner', s: 149, at: [-4, 23], far: 14, side: '#d8c4a4', fronts: [[[[-2, 16], [-10, 20]], creamCorner], [[[-10, 20], [-11, 22]], creamCorner], [[[-11, 22], [-2, 33]], creamCorner]] },
   { name: 'seminary', s: 95, at: [-20, 50], far: 60, h: h => (h > 12 ? 15.2 : h), side: '#cf9a66', bare: true, fronts: [[[[-5, 37], [-53, 19]], seminary(30)], [[[9, 52], [-5, 37]], seminary(null)]], roof: (t, c) => { tileRing(t, [c(9, 52), c(-5, 37), c(-53, 19), c(-60, 66)], 15.2, 0.8, 4.6, 1.7, '#c4794f') } },
   { name: 'seminary, east part', s: 232, at: [8, 60], far: 22, h: h => (h > 12 ? 15.2 : h), side: '#cf9a66', fronts: [[[[19, 63], [9, 52]], seminary(null)]] },
-  { name: 'white balconies', s: 93, at: [-157, -18], far: 22, h: h => (h < 24 ? 23 : h), side: '#dedcd4', fronts: [[[[-168, -9], [-146, -17]], roundWhite], [[[-146, -17], [-145, -20], [-147, -26], [-149, -28]], roundWhite]] },
+  { name: 'white balconies', footprint: setBack(0.88, [0, 1]), s: 93, at: [-157, -18], far: 22, h: h => (h < 24 ? 23 : h), side: '#dedcd4', fronts: [[[[-168, -9], [-146, -17]], roundWhite], [[[-146, -17], [-145, -20], [-147, -26], [-149, -28]], roundWhite]] },
   ...NORTH, ...SOUTH, ...CENTRE, ...RIVERSIDE, ...RONDA, ...PLANO, ...FLORES, ...PUENTE, ...CATALINA, ...CLARA, ...EULALIA, CAYETANO, ...SANJUAN, ...ESTEBAN, ...MUBAM, ...PRISON, ...CIRCULAR, ...TRAPERIA, ...ALFONSO, ...LEARNING,
 ]
 /** The round tower with its dome at the corner of Calle Barrionuevo. */
@@ -532,7 +533,6 @@ export function addOldTown(city: City) {
     const lines = o.fronts.map(([p]) => p.map(snap)), on = (x: number, z: number, l: P2[]) => { let d = 1e9; for (let i = 0; i + 1 < l.length; i++) { const [ax, az] = l[i], dx = l[i + 1][0] - ax, dz = l[i + 1][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t)) } return d }
     const tops = lines.map(() => 0)
     for (const b of mine) {
-      if (o.footprint) b.foot = b.r.map(r => o.footprint!(r, lines))
       b.own = n; b.side = o.side; if (o.bare) b.bare = true
       const old = b.h
       if (o.h) { const r = b.r[0]; let x = 0, z = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; z += r[i + 1] } b.h = o.h(old, (x * 2) / r.length, (z * 2) / r.length) }
@@ -550,8 +550,11 @@ export function addOldTown(city: City) {
       }
     }
     mine[0].f = n; mine[0].line = lines; mine[0].tops = tops
+    const back = seen(mine[0]).back!
+    if (o.footprint || back.length) for (const b of mine) b.foot = b.r.map(r => back.reduce((q, p) => carve(q, p), o.footprint ? o.footprint(r, lines) : r))
     found++
   })
+  openDoors(city)
   // The same name is never close to itself: later shops take another name of their kind.
   const known: [number, number, number][] = []
   for (const b of city.buildings) if (b.f !== undefined) b.ids = wishes(b).map(([x, z, wish]) => {
@@ -572,10 +575,12 @@ export function drawHouse(b: Building, body: Batch, mid: Batch, fine: Batch, rai
   return shopping.lit
 }
 /** The shops a house asks for: x, z and kind with name. */
-function wishes(b: Building) {
-  const sink = () => ({ count: 0, vert() {}, quad() {}, idx: { push() {} } }) as unknown as Batch, shopping: Shops = { lit: [], asked: [] }
+/** What a front asks for: names for its shops, and room to step into its entrances. */
+function seen(b: Building) {
+  const sink = () => ({ count: 0, vert() {}, quad() {}, idx: { push() {} } }) as unknown as Batch, shopping: Shops = { lit: [], asked: [], back: [] }
   drawHouse(b, sink(), sink(), sink(), sink(), shopping)
-  return shopping.asked
+  return shopping
 }
+const wishes = (b: Building) => seen(b).asked
 /** The shops of these houses: door, number of the shop, and the way out into the street. Others with the same name keep away from them. */
 export const houseShops = (city: City): [x: number, z: number, id: number, nx: number, nz: number][] => city.buildings.flatMap(b => (b.f === undefined ? [] : wishes(b).map(([x, z, , nx, nz], i) => [x, z, b.ids![i], nx, nz] as [number, number, number, number, number])))

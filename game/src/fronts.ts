@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Batch } from './chunk'
 import type { Collision } from './collision'
 import { colour, Draw, Row, under, type P2 } from './granvia'
+import type { Recess } from './recess'
 import { L } from './textures'
 
 /** Tools to draw old houses piece by piece: walls with real openings, arches, shutters, balconies, stone frames, gables and glazed bays. */
@@ -36,19 +37,26 @@ export interface Win {
 export interface Lit { ax: number; az: number; bx: number; bz: number; id: number; u: number; front: number }
 
 /** Shops of one house: windows drawn, what was asked for (x, z, shop, and the way out of the door), and the shops it got so that no name is close to the same name. */
-export interface Shops { lit: Lit[]; asked: [x: number, z: number, wish: number, nx: number, nz: number][]; got?: number[] }
+export interface Shops { lit: Lit[]; asked: [x: number, z: number, wish: number, nx: number, nz: number][]; got?: number[]; /** Entrances and shops that lie back, filled while the front is drawn. */ back?: Recess[] }
 
 export class Front extends Draw {
-  constructor(p: P2[], body: Batch, mid: Batch, fine: Batch, rails: Batch, dice: () => number, readonly shopping: Shops, readonly H = 0, private readonly stairs?: Pick<Collision, 'addTread'>) { super(new Row(p, p.map(() => false)), body, mid, fine, rails, dice); this.cell = Math.floor(dice() * 400) }
+  constructor(p: P2[], body: Batch, mid: Batch, fine: Batch, rails: Batch, dice: () => number, readonly shopping: Shops, readonly H = 0, private readonly stairs?: Pick<Collision, 'addTread'>) { super(new Row(p, p.map(() => false)), body, mid, fine, rails, dice); this.path = p; this.cell = Math.floor(dice() * 400) }
+  private path: P2[]
+  /** The wall at street level lies back here, so you can step in. floor: height of the ground inside. */
+  recess(a: number, b: number, deep: number, floor = 0) {
+    this.shopping.back?.push({ path: this.path, from: Math.max(0, a), to: Math.min(this.long, b), deep })
+    if (this.stairs && floor > 0.05) for (const [s, t, i] of this.row.pieces(a, b))
+      this.stairs.addTread([...this.row.point(s, 0, i), ...this.row.point(t, 0, i), ...this.row.point(t, -deep, i), ...this.row.point(s, -deep, i)], floor)
+  }
   /** How long the front is. */
   get long() { return this.row.length }
 
   /** In the collision pass register the top instead of cutting the riser as a hip-high wall. */
-  step(a: number, b: number, base: number, top: number, depth: number, colour: string) {
-    if (!this.stairs) return this.box(a, b, base, top, 0, depth, colour, this.body, L.stone)
+  step(a: number, b: number, base: number, top: number, depth: number, colour: string, back = 0) {
+    if (!this.stairs) return this.box(a, b, base, top, back, depth, colour, this.body, L.stone)
     for (const [s, t, i] of this.row.pieces(a, b)) {
       this.stairs.addTread([...this.row.point(s, depth, i), ...this.row.point(t, depth, i),
-        ...this.row.point(t, 0, i), ...this.row.point(s, 0, i)], top)
+        ...this.row.point(t, back, i), ...this.row.point(s, back, i)], top)
     }
   }
 
@@ -106,6 +114,7 @@ export class Front extends Draw {
         for (const q of [0.2, 0.55, 0.9]) this.panel(x0, x1, y + h * q, y + h * q + 0.04, d - set + 0.014, '#2a211b', L.plain, this.fine)
       } else this.glass(x0, x1, y, top, d - set, frame, o.many ?? (w > 1.9 ? 2 : 1), o.clear)
       const back = o.dark ? 1.4 : set
+      if (back - d >= 0.5 && y < 0.5 && h > 1.9) this.recess(x0, x1, back - d, y) // tall enough to walk in
       this.end(x0, y, spring, d - back, d, side, 1, this.mid, L.plain, 0.84); this.end(x1, y, spring, d - back, d, side, -1, this.mid, L.plain, 0.84)
       this.flat(x0, x1, y, d - back, d, side)
       if (rise) { // the wall fills the corners beside the arch

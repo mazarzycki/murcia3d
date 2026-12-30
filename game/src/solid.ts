@@ -25,8 +25,9 @@ export function cut(world: Collision, pos: ArrayLike<number>, idx: ArrayLike<num
     const key = at.map(q => Math.round(q * 10)), one = `${key[0]},${key[1]}`, two = `${key[2]},${key[3]}`, name = one < two ? one + two : two + one
     if (done.has(name)) continue
     done.add(name)
-    const x = (at[0] + at[2]) / 2 + 0.003, z = (at[1] + at[3]) / 2 + 0.002, off = world.push({ x, z }, 0.12)
-    if (off.x || off.z) continue // the wall itself
+    // Lines along the wall are the wall itself. One that only crosses it, like the slanted side of a pier, still stands in your way.
+    const long = Math.hypot(at[2] - at[0], at[3] - at[1]), along = long < 0.6 ? [0.5] : [0.15, 0.5, 0.85]
+    if (along.every(s => { const off = world.push({ x: at[0] + (at[2] - at[0]) * s + 0.003, z: at[1] + (at[3] - at[1]) * s + 0.002 }, 0.12); return off.x || off.z })) continue
     world.addThing(at)
   }
 }

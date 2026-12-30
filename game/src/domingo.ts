@@ -494,7 +494,7 @@ function redModern(g: Front) { const E = g.long; g.storey(0, E, 0, 4, stone('#8d
 /** Brown brick with dark glass bays between concrete slabs. */
 const darkBays = (c: string, floors: number, H: number, attic = false) => (g: Front) => {
   const E = g.long, B = brick(c), K = '#b9b1a4', G = '#4a3b33', y0 = 4.2, h = (H - y0) / floors, n = Math.max(1, Math.round(E / 6.2)), w = E / n
-  g.panel(0, E, 0, y0, -0.9, '#2f2a27', 0, g.body); g.flat(0, E, 0.02, -0.9, 0, '#a59e92', false, g.body); g.flat(0, E, y0, -0.9, 0, K, true, g.body, 0, 0.6)
+  g.recess(0, E, 0.85); g.panel(0, E, 0, y0, -0.9, '#2f2a27', 0, g.body); g.flat(0, E, 0.02, -0.9, 0, '#a59e92', false, g.body); g.flat(0, E, y0, -0.9, 0, K, true, g.body, 0, 0.6)
   for (let i = 0; i < n; i++) { g.shop(i * w + 0.5, (i + 1) * w - 0.5, 3.5, shopOf([11, 6, 9, 13, 8][i % 5], 1 + ((i * 3) % 11)), 9, -0.85); g.box(i * w, i * w + 0.5, 0, y0, -0.9, 0, B.c, g.body, 20); g.box((i + 1) * w - 0.5, (i + 1) * w, 0, y0, -0.9, 0, B.c, g.body, 20) }
   for (let f = 0; f < floors; f++) {
     const y = y0 + f * h

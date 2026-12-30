@@ -1,6 +1,7 @@
 import { plain, stone, tileRing, type Front, type Win } from './fronts'
 import type { P2 } from './granvia'
 import { porch } from './nooks'
+import { setBack } from './recess'
 import { at, flats, letters, shopOf, shops, type House } from './parts'
 import { L } from './textures'
 
@@ -123,7 +124,7 @@ export const PUENTE: House[] = [
   { name: 'house with the shrine of the Virgen de los Peligros', s: 244, at: [-278, 158], far: 14, h: h => (h > 9 ? TOP + 0.5 : h), fit: true, side: '#cdbfb8', bare: true,
     fronts: [[[[-266.5, 150], [-292, 155.3]], river], [[[-264.3, 159.4], [-266.5, 150]], g => lilac(g, 0, g.long, [1.75, 4.6, 7.4])], [[[-292, 155.3], [-291.7, 160.6]], g => lilac(g, 0, g.long, [1.5, 3.8])]] },
   { name: 'metal bays behind the shrine', s: 139, at: [-269, 167], far: 12, h: h => (h > 9 ? 13.4 : h), side: '#d2c4a8', fronts: [[[[-261, 174.2], [-264.3, 159.4]], metal], [[[-279, 175.7], [-261, 174.2]], metal]] },
-  { name: 'yellow house at Puente Viejo', footprint: porch(1, 2.5, l => [l - 6.5, l]), s: 173, at: [-236, 168], far: 14, h: () => EAVES, side: '#efcb60', bare: true,
+  { name: 'yellow house at Puente Viejo', footprint: (r, l) => porch(1, 2.5, n => [n - 6.5, n])(setBack(0, [1], 0.8)(r, l), l), s: 173, at: [-236, 168], far: 14, h: () => EAVES, side: '#efcb60', bare: true,
     fronts: [[[[-219.5, 162.8], [-230.6, 154.6], [-244.5, 147.7], [-256.3, 142.3]], yellowRiver], [[[-256.5, 142.4], [-238.7, 190.7]], yellowStreet], [[[-238.7, 190.7], [-219.2, 187.1]], g => { flats(g, 0, g.long, 3.9, EAVES - 0.35, 3, 'bwwb', stone('#d9c6a4'), { trim: '#d9c6a4', bars: '#24282f', frame: '#3b3632', slab: '#eee9de' }); shops(g, 0, g.long, 3.9, [shopOf(14, 2), shopOf(11, 5), shopOf(2, 9)], stone('#d9c6a4'), '#cbb896'); g.box(0, g.long, EAVES - 0.35, EAVES + 0.08, -0.1, 0.4, '#e9dcbc') }]],
     loose: f => {
       lookout(f)

@@ -1,16 +1,15 @@
 import type { City, Ring } from './city'
-import { nooked } from './nooks'
 
 const CELL = 20
 
 /**
- * Tells whether a point is inside a building, with the same outlines as the collisions: covered walks, passages and deep entrances are outside.
+ * Tells whether a point is inside a building or under it: in a doorway or a covered walk nothing may stand either.
  * Collision.isFree only knows the distance to the nearest wall, so the middle of a house looks free to it. The index is big: use it while the city is built and let it go.
  */
 export function indoors(city: Pick<City, 'buildings'>) {
   const cells = new Map<string, Ring[][]>()
   for (const b of city.buildings) {
-    const rings = (b.foot ?? b.r).map(r => nooked(r))
+    const rings = b.r
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
     for (let i = 0; i < rings[0].length; i += 2) {
       x0 = Math.min(x0, rings[0][i]); x1 = Math.max(x1, rings[0][i])

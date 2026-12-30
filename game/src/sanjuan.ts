@@ -3,6 +3,7 @@ import type { Collision } from './collision'
 import { brick, plain, stone, type Front, type Win } from './fronts'
 import { colour as tone, type P2 } from './granvia'
 import { bowl, figure, pyramid, tiled, turned, type House } from './parts'
+import { setBack } from './recess'
 import { L } from './textures'
 
 /**
@@ -115,7 +116,7 @@ export const SANJUAN: House[] = [
       tiled(t, up(P(-0.2, -0.3), 6.3), up(P(M - HALF, -0.3), 6.3), up(P(M - HALF, 2.6), 7.3), up(P(-0.2, 2.6), 7.3), '#8b86a0'); tiled(t, up(P(19.6, -0.3), 6.3), up(P(26.3, -0.3), 6.3), up(P(26.3, 1.4), 6.9), up(P(19.6, 1.4), 6.9), '#8b86a0')
       tiled(t, up(P(M - HALF, -0.1), LOW + 0.02), up(P(M + HALF, -0.1), LOW + 0.02), up(P(M + HALF, 1), LOW + 0.1), up(P(M - HALF, 1), LOW + 0.1), '#b07a5a')
     } },
-  { name: 'offices beside San Juan de Dios', s: 113, at: [45, 90], far: 40, side: '#8d6b50', bare: true,
+  { name: 'offices beside San Juan de Dios', footprint: setBack(0, [0], 0.8), s: 113, at: [45, 90], far: 40, side: '#8d6b50', bare: true,
     fronts: [[[[54.94, 45.77], [50.39, 48.17], [45.31, 50.01]], tall], [[[45.31, 50.01], [48.89, 57.79], [52.94, 66.24]], office(16.5, 6)], [[[51.33, 67.46], [53.87, 73.19]], office(16.5)], [[[50.86, 74.98], [53.2, 79.27], [50.75, 86]], office(16.5)], [[[73.31, 84.12], [54.94, 45.77]], office(13.4)], [[[71.43, 88.29], [73.31, 84.12]], office(13.4)],
       [[[59.65, 92.75], [38.25, 83.09], [20.4, 75.38]], office(16.5)], [[[20.4, 75.38], [10.05, 98.09], [5.34, 109.4]], office(13.4)], [[[5.34, 109.4], [37.47, 123.76], [52.63, 130.54]], office(13.4)], [[[52.63, 130.54], [66.62, 99.01]], office(10.3)]] },
 ]

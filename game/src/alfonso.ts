@@ -1,6 +1,7 @@
 import { brick, plain, stone, tileRing, type Front, type Paint, type Win } from './fronts'
-import { Row, type P2 } from './granvia'
+import type { P2 } from './granvia'
 import { porch } from './nooks'
+import { setBack } from './recess'
 import { at, letters, shopOf, shops, type House } from './parts'
 import { L } from './textures'
 
@@ -217,17 +218,7 @@ const METAL = plain('#e6e8ea')
 // cadastral buildings. Move their shared vertex together, with no return wall
 // across the middle of the walk. The upper storeys keep the original outline.
 const ARCADE = 2
-function treasuryFoot(r: number[], [side, face]: P2[][]) {
-  const path = [...side.slice(0, -1), ...face], row = new Row(path, path.map(() => false))
-  const out: number[] = []
-  for (let i = 0; i < r.length; i += 2) {
-    const k = path.findIndex(([x, z]) => x === r[i] && z === r[i + 1])
-    if (k <= 0) out.push(r[i], r[i + 1])
-    if (k >= 0) out.push(...row.point(row.at[k], -ARCADE, Math.min(k, path.length - 2)))
-    if (k === path.length - 1) out.push(r[i], r[i + 1])
-  }
-  return out
-}
+const treasuryFoot = setBack(ARCADE, [0, 1])
 
 /** The treasury of social security: white metal, strips of brown glass, steel columns around a dark ground floor. */
 const treasury = (front: boolean) => (g: Front) => {
