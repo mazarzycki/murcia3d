@@ -9,6 +9,7 @@ import * as THREE from 'three'
 import { seeded, type City } from './city'
 import type { Collision, Vec } from './collision'
 import type { Navigation } from './navigation'
+import { inTheWay } from './signs'
 import { indoors } from './indoors'
 import { box, Copies, join, tinted } from './shapes'
 import { frontOf, hasTables, kindOf } from './shopList'
@@ -287,6 +288,11 @@ export class Clutter {
       if (fits(x, z, 0.12, 0.35)) put('noentry', x, z, Math.atan2(dx, dz))
     }
     for (const l of this.cells.values()) for (const o of l) if (o.kind.startsWith('poster')) world.addRail([o.x - Math.cos(o.a) * 0.5, o.z + Math.sin(o.a) * 0.5, o.x + Math.cos(o.a) * 0.5, o.z - Math.sin(o.a) * 0.5], 2.6) // you get past its ends
+    // You can read the name of every shop: a parasol that hides it from all sides goes, its table stays.
+    if (city.signs) {
+      const near = this.near.bind(this), gone = inTheWay(city.signs.all, function* (x, z) { for (const o of near(x, z, 5)) if (o.kind === 'parasol') yield o }, world)
+      for (const l of this.cells.values()) for (let i = l.length - 1; i >= 0; i--) if (gone.has(l[i])) { l.splice(i, 1); this.count-- }
+    }
     // A poster can come to stand beside a bike that was there first.
     for (const l of this.cells.values()) for (let i = l.length - 1; i >= 0; i--) if (cutBy(l[i].kind, l[i].x, l[i].z, l[i].a)) { l.splice(i, 1); this.count-- }
   }

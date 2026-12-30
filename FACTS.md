@@ -138,6 +138,7 @@ Avenida Alfonso X el Sabio (`game/src/alfonso.ts`, `game/src/learning.ts`, `game
 
 - Both rows of planes, the bike lane, the side streets and the crossing with Calle Jaime I: OpenStreetMap. Outlines, floors and house numbers: land registry (Catastro). Paving, planters, palms, terraces and the garden of the museum: official aerial photograph (PNOA, CC BY 4.0 scne.es).
 - Closed to cars in two steps, 2018 and 2019 (Spanish Wikipedia, "Gran Vía Alfonso X"). The game has no cars there, only the crossing at Calle Jaime I.
+- Guessed: the height of the trunks of street trees. In front of shops, in the whole city, orange trees have a long bare trunk so that the names can be read.
 - 72 orange trees, 11 palms, 119 planters, 36 benches, 31 bins and 139 lamps are the numbers of the project (Estrategia Murcia, EYS Municipales); the game has fewer planters and lamps. Lamp columns are 6.5 and 4.5 m high (news page of the town hall).
 - Museo Arqueológico: built as Casa de la Cultura by Luis Moya and José Luis León, 1941 to 1953 (site of the regional museums; [Murcia Turística](https://www.murciaturistica.es/en/museum?ficha=12) names the same architects and 1956 as the year of its opening).
 - King Alfonso X: bronze, two metres, on a marble pedestal, after a model by Juan González Moreno, 2006 (Región de Murcia Digital; a photo on [Murcia Daily Photo](https://murciadailyphoto.blogspot.com/2009/05/alfonso-x-el-sabio-alfonso-x-wise.html) says 2005 or 2006). El Sardinero by Juan José Quirós, April 2017 (Murcia.com, El Lorquino).

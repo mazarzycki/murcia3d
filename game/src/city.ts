@@ -33,6 +33,8 @@ export interface City {
   palms?: number[] // in front of the stadium
   hill?: { low: number[][]; high: number[][]; paths: { w: number; p: number[] }[] } // the rock of Monteagudo, for the maps
   planted?: number[] // x, z, kind, size, height, level: trees placed by hand
+  /** The names above the shops, see signs.ts. */
+  signs?: import('./signs').Signs
   masts?: number[] // x, z, direction: tall lamps on the car parks in the north
   /** Real surroundings, only to look at. */
   outer: {
