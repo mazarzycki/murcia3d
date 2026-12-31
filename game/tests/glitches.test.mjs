@@ -16,6 +16,11 @@ import { Clutter } from '../src/clutter'
 import { furniture } from '../src/street'
 import { Tram } from '../src/tram'
 import { Lights } from '../src/lamps'
+import { FLORES_LAMPS } from '../src/flowersquare'
+import { CATALINA_LAMPS } from '../src/catalinasquare'
+import { EULALIA_LAMPS } from '../src/eulaliasquare'
+import { JUAN_LAMPS } from '../src/sanjuan'
+import { DIG_LAMPS } from '../src/dig'
 import { displaced, walkEdge, scanWalks } from '../qa/walk.mjs'
 import { Ground, front, indexMesh } from '../qa/geometry.mjs'
 import { spans, support, checkFloors } from '../qa/floors.mjs'
@@ -523,4 +528,21 @@ test('no stone base runs across a door or a shop, in any of the real houses', ()
   expect(bases).toBeGreaterThan(100) // the bases are still there
   expect(doors).toBeGreaterThan(100)
   expect(crossed).toEqual([])
+},60000)
+
+test('nothing stands before a door that is drawn by hand', () => {
+  const doors = [{x:0,z:0,nx:0,nz:1,half:1.3}], signs = new Signs([],doors)
+  expect(signs.inEntrance(0,3,0.4,6)).toBe(true)
+  expect(signs.inEntrance(1.6,3,0.4,6)).toBe(true)
+  expect(signs.inEntrance(2,3,0.4,6)).toBe(false) // beside the door
+  expect(signs.inEntrance(0,7,0.4,6)).toBe(false) // across the street
+  expect(signs.inEntrance(0,-2,0.4,6)).toBe(false) // behind the wall
+  const city = JSON.parse(readFileSync('public/world/city.json','utf8'))
+  if (city.sample) return
+  addMuseum(city)
+  addOldTown(city)
+  expect(city.doors.length).toBeGreaterThan(100)
+  const real = new Signs([],city.doors)
+  for (const [x,z] of [...FLORES_LAMPS,...CATALINA_LAMPS,...EULALIA_LAMPS,...JUAN_LAMPS,...DIG_LAMPS])
+    expect([x,z,real.inEntrance(x,z,0.1,6)]).toEqual([x,z,false])
 },60000)

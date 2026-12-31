@@ -138,7 +138,7 @@ async function start() {
   if (rock) { rock.join(city, world); rock.plant(city) }
   const houseDoors = isOld ? houseShops(city) : []
   assignShops([...city.buildings, ...city.outer.buildings], city.places.filter(p => LIVELY.includes(p.n)), houseDoors)
-  city.signs = new Signs(shopSigns(city, houseDoors))
+  city.signs = new Signs(shopSigns(city, houseDoors), city.doors)
   const view = $<HTMLCanvasElement>('view')
   const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' })
   const scene = new THREE.Scene()

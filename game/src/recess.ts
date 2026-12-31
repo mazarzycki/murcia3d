@@ -1,6 +1,14 @@
 import type { City } from './city'
 import { Row, type P2 } from './granvia'
 
+/** A door drawn by hand: its middle on the wall, the way out, and half its width. */
+export interface Door { x: number; z: number; nx: number; nz: number; half: number }
+/** The door between a and b, in metres along the front. */
+export const doorAt = (row: Row, a: number, b: number): Door => {
+  const m = (a + b) / 2, i = row.wall(m), [x, z] = row.point(m, 0, i), [nx, nz] = row.normal(m, i)
+  return { x, z, nx, nz, half: (b - a) / 2 }
+}
+
 /** Part of a front that lies further back at street level: the line of the front, from and to in metres along it, and how deep. */
 export interface Recess { path: P2[]; from: number; to: number; deep: number }
 
@@ -62,6 +70,7 @@ const DOORS: Recess[] = [
   { path: [[-46.53, 1.28], [-44.5, 7.6]], from: 0.8, to: 3.2, deep: 0.7 },
 ]
 export function openDoors(city: City) {
+  for (const { path, from, to } of DOORS) (city.doors ??= []).push(doorAt(new Row(path, path.map(() => false)), from, to))
   for (const b of city.buildings) {
     const near = DOORS.filter(({ path: [[x, z]] }) => b.r[0].some((v, i, r) => i % 2 === 0 && Math.hypot(v - x, r[i + 1] - z) < 0.5))
     if (near.length) b.foot = (b.foot ?? b.r).map(r => near.reduce((q, p) => carve(q, p), r))

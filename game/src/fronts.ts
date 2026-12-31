@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Batch } from './chunk'
 import type { Collision } from './collision'
 import { colour, Draw, Row, under, type P2 } from './granvia'
-import type { Recess } from './recess'
+import { doorAt, type Door, type Recess } from './recess'
 import { L } from './textures'
 
 /** Tools to draw old houses piece by piece: walls with real openings, arches, shutters, balconies, stone frames, gables and glazed bays. */
@@ -37,7 +37,7 @@ export interface Win {
 export interface Lit { ax: number; az: number; bx: number; bz: number; id: number; u: number; front: number }
 
 /** Shops of one house: windows drawn, what was asked for (x, z, shop, and the way out of the door), and the shops it got so that no name is close to the same name. */
-export interface Shops { lit: Lit[]; asked: [x: number, z: number, wish: number, nx: number, nz: number][]; got?: number[]; /** Entrances and shops that lie back, filled while the front is drawn. */ back?: Recess[] }
+export interface Shops { lit: Lit[]; asked: [x: number, z: number, wish: number, nx: number, nz: number][]; got?: number[]; /** Entrances and shops that lie back, filled while the front is drawn. */ back?: Recess[]; /** Its doors, without the shops. */ doors?: Door[] }
 
 export class Front extends Draw {
   constructor(p: P2[], body: Batch, mid: Batch, fine: Batch, rails: Batch, dice: () => number, readonly shopping: Shops, readonly H = 0, private readonly stairs?: Pick<Collision, 'addTread'>) { super(new Row(p, p.map(() => false)), body, mid, fine, rails, dice); this.path = p; this.cell = Math.floor(dice() * 400) }
@@ -134,6 +134,7 @@ export class Front extends Draw {
         for (const q of [0.2, 0.55, 0.9]) this.panel(x0, x1, y + h * q, y + h * q + 0.04, d - set + 0.014, '#2a211b', L.plain, this.fine)
       } else this.glass(x0, x1, y, top, d - set, frame, o.many ?? (w > 1.9 ? 2 : 1), o.clear)
       const back = o.dark ? 1.4 : set
+      if (y < 0.45 && h > 1.9 && (o.door || o.dark)) this.shopping.doors?.push(doorAt(this.row, x0, x1))
       if (y < 0.45 && h > 1.9) this.ways.push({ a: x0 - (o.trim ? wide : 0), b: x1 + (o.trim ? wide : 0), y, d: d - back })
       if (back - d >= 0.5 && y < 0.5 && h > 1.9) this.recess(x0, x1, back - d, y) // tall enough to walk in
       this.end(x0, y, spring, d - back, d, side, 1, this.mid, L.plain, 0.84); this.end(x1, y, spring, d - back, d, side, -1, this.mid, L.plain, 0.84)
