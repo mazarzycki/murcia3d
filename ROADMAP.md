@@ -2,7 +2,7 @@
 
 What we can build next in Murcia Open World, in the order we recommend.
 
-**Updated:** 30 December 2026. What the game can do today is in [architecture.md](architecture.md). Sources for real places are in [FACTS.md](FACTS.md).
+**Updated:** 31 December 2026. What the game can do today is in [architecture.md](architecture.md). Sources for real places are in [FACTS.md](FACTS.md).
 
 ## How we work
 
@@ -140,18 +140,18 @@ These are candidates for review, not a bug count. The checker no longer flagged 
 
 **Why:** the Museo Salzillo, one of the best-known museums of the city, is 320 m outside the map, and the procession of Good Friday morning [starts from the church beside it](https://www.festivalesdeespana.com/festival/semana-santa-de-murcia-murcia). The map data is already here: streets from OpenStreetMap and about 2,500 building shapes from the land registry, saved in the branch `map-monteagudo`. No new download is needed.
 
-- [ ] Move the western edge from x = -537 to about x = -1100, between the river and Jardín de la Seda
-- [ ] Traffic, pedestrians, taxi and delivery in the new streets, and new surroundings behind them
+- [x] Move the western edge from x = -537 to the ring motorway MU-33, between the river and Jardín de la Seda: 2,205 more building parts
+- [x] Traffic, pedestrians, taxi and delivery in the new streets, and new surroundings behind them
 - [ ] Museo Salzillo and the church of Nuestro Padre Jesús beside it, on Plaza de San Agustín
 - [ ] Paseo del Malecón with its wall, palms and garden
 - [ ] Jardín de la Seda with the old factory chimney
 - [ ] Casa Díaz Cassou and the church of San Nicolás, which are now a few metres outside
 - [ ] Four or five postcards and a seventh guided walk
-- [ ] Speed measured again, because the map file grows
+- [x] Memory and speed measured again, because the map file grows (again after the museum and the garden)
 
 **Done when:** you walk from Plaza de las Flores to the Museo Salzillo without a border, and all new texts have a source.
 
-**Split:** first the plain streets, then the museum and the Malecón, then the garden and the house.
+**Split:** first the plain streets (done on 31 December 2026, in the test version first), then the museum and the Malecón, then the garden and the house.
 
 ## 4. Seven more places on today's map
 
@@ -320,6 +320,7 @@ They are honest gaps, listed in [FACTS.md](FACTS.md). A photo of any of these fr
 | Mercado de Verónicas | Side doors and the long wall towards the convent |
 | Molinos del Río | Windows and door of the old stables, and the stairs, because the game has level streets |
 | Calle Trapería 34 and 36 | The front, hidden by nets on all photos |
+| The west | Floors of the houses beside the motorway MU-33, west of x = -1045, where our copy of the land registry ends; the trees behind the motorway; its bridges and slip roads |
 | Avenida Alfonso X | Two white stones on dark platforms: we do not know what they remember |
 | La Condomina | Floodlights, gate in Calle Amberes, inside of the passages |
 

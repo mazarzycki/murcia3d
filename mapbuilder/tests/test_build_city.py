@@ -178,3 +178,28 @@ def test_car_parks_listed_as_buildings_are_left_out():
     assert not bc.is_ground(hall, [lot], known)
     assert not bc.is_ground(box(-1650, 6000, -1600, 6060), [], known)  # a hall nobody has mapped
     assert not bc.is_ground(box(0, 100, 40, 150), [box(0, 100, 40, 150)], [])  # in the city the registry is right
+
+
+def test_the_west_takes_houses_from_openstreetmap_where_the_registry_ends():
+    flats, mapped, known, orchard = box(-1130, 160, -1100, 200), box(-1200, 160, -1170, 200), box(-1090, 160, -1060, 200), box(-1400, 100, -1385, 110)
+    houses = {owner: height for owner, _, height in bc.west_houses(
+        [(flats, {"building": "yes"}), (mapped, {"building": "yes", "building:levels": "2"}), (known, {"building": "yes"}),
+         (orchard, {"building": "yes"}), (box(-600, 0, -560, 40), {"building": "yes"})], [known])}
+    assert len(houses) == 3  # not the one the registry has, and not one in the old town
+    assert houses["osm--1185-180"] == pytest.approx(2 * 3.1 + 1) and houses["osm--1115-180"] >= 5 * 3.1
+    assert min(houses.values()) == pytest.approx(2 * 3.1 + 1)
+
+
+def test_the_western_edge_stays_beside_the_ring_road():
+    area = Polygon(bc.AREA)
+    assert area.is_valid
+    for x, z in [(-888, -306), (-1050, -500), (-594, -337), (-575, -219), (-800, 150), (-1150, -150)]:  # Museo Salzillo, Jardín de la Seda, Casa Díaz Cassou, San Nicolás, Malecón, flats beside the motorway
+        assert area.contains(Point(x, -z)), (x, z)
+    for x, z in [(-1035, 95), (-1146, -97), (-790, 486), (-906, 308)]:  # points of the MU-33
+        assert not area.contains(Point(x, -z)), (x, z)
+
+
+def test_a_bus_station_does_not_become_a_row_of_bus_stops():
+    bays = [[-960 + 6 * i, -200] for i in range(12)]
+    alone = [[0, 0], [10, 4], [300, 50]]
+    assert bc.without_bays(alone + bays) == alone

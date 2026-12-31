@@ -50,7 +50,17 @@ export function furniture(city: City, net: Navigation, world: Collision, christm
     return o.m
   })
   const round = (r: number): [number, number][] => Array.from({ length: 25 }, (_, i) => [Math.cos((i / 24) * Math.PI * 2) * r, Math.sin((i / 24) * Math.PI * 2) * r])
-  const shelters = clear(city.street.stops.map(s => kerb(s, 1.9)), 1, [[-1.6, 0.35], [-1.6, -0.75], [1.62, -0.75]], [[-1.1, -0.65], [-1.1, -0.25], [1.1, -0.25], [1.1, -0.65]], round(0.05).map(([x, z]) => [x + 2.1, z + 0.4]))
+  /** A bus stop near a corner moves along its street until neither its roof nor its pole stands in the road. */
+  const stopAt = ([x, z]: [number, number]) => {
+    let first: ReturnType<typeof kerb> | null = null
+    for (const d of [0, 3, -3, 6, -6, 9, -9]) {
+      const a = net.spot({ x, z }, true, 'all').heading, k = kerb([x + Math.sin(a) * d, z + Math.cos(a) * d], 1.9)
+      first ??= k
+      if ([[-1.6, 0.6], [1.6, 0.6], [2.1, 0.4], [-1.6, -0.75], [1.6, -0.75]].every(([u, v]) => { spot.set(u, 0, v).applyMatrix4(k.m); return !net.onRoad(spot.x, spot.z, 0.2) })) return k
+    }
+    return first!
+  }
+  const shelters = clear(city.street.stops.map(stopAt), 1, [[-1.6, 0.35], [-1.6, -0.75], [1.62, -0.75]], [[-1.1, -0.65], [-1.1, -0.25], [1.1, -0.25], [1.1, -0.65]], round(0.05).map(([x, z]) => [x + 2.1, z + 0.4]))
   many(shelter, shelters)
   group.userData.shelters = shelters // posters hang in their glass
   many(sign, clear(city.street.taxis.map(s => kerb(s, 0.8)), 0.4, round(0.05)))

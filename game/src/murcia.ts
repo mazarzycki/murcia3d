@@ -64,7 +64,7 @@ export function spots(city: City, net: Navigation): Spot[] {
   for (const find of ['Mercado de Verónicas', 'Plaza de las Flores', 'Plaza de Abastos El Carmen', 'Plaza Mayor']) {
     const p = city.places.find(o => o.n === find)
     if (!p) continue
-    const s = net.spot(p, true), o = Math.max(0, s.w / 2 - 1.2)
+    const s = net.spot(find === 'Plaza de las Flores' ? { x: -367, z: -87 } : p, true), o = Math.max(0, s.w / 2 - 1.2) // Calle Riquelme is nearer, but too narrow to stop
     const at = { x: s.x - Math.cos(s.heading) * o, z: s.z + Math.sin(s.heading) * o }
     if (!list.some(q => q.kind === 'delivery' && Math.hypot(q.x - at.x, q.z - at.z) < 60)) list.push({ name: `Delivery, ${find}`, kind: 'delivery', ...at })
   }

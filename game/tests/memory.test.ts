@@ -42,3 +42,12 @@ test('packed streets keep the original normals, colour range, shop codes and ind
   expect(large.idx).toBeInstanceOf(Uint32Array)
   expect(large.idx[5]).toBe(65535)
 })
+
+test('the ring motorway in the west lies as high as the streets', () => {
+  const material = new MeshLambertMaterial(), highway = [[-1000, 100, -1100, -100], [-1012, 106, -1112, -94]]
+  const road = new Motorway({ cut: [], motorway: [], highway }, seeded(5), material)
+  expect(road.cars.length).toBeGreaterThan(2)
+  expect(road.cars.every(c => c.y === 0 && c.lean.pitch === 0)).toBe(true)
+  road.step(0.1, { x: -1000, z: 0 })
+  expect(road.cars.every(c => c.x < -990 && c.x > -1125)).toBe(true)
+})
