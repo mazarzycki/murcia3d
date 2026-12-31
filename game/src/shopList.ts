@@ -74,12 +74,13 @@ export const LIVELY = ['Plaza de las Flores', 'Catedral de Murcia', 'Teatro Rome
  * lively: squares that are known for their bars. fixed: shops of the houses in oldtown.ts. The result stands in `shops` of each building: one list per wall, one number per shop (kind times NAMES plus name).
  */
 export function assignShops(buildings: Building[], lively: { x: number; z: number }[] = [], fixed: readonly (readonly [x: number, z: number, id: number, ...rest: number[]])[] = []) {
-  const r = seeded(1266), cells = new Map<number, number[]>(), byKind = new Float64Array(KINDS), byName = new Float64Array(KINDS * NAMES)
+  const cells = new Map<number, number[]>(), byKind = new Float64Array(KINDS), byName = new Float64Array(KINDS * NAMES)
   const cell = (x: number, z: number) => (Math.floor(x / CELL) + 2048) * 4096 + Math.floor(z / CELL) + 2048
   for (const [x, z, id] of fixed) { const key = cell(x, z), l = cells.get(key); if (l) l.push(x, z, id); else cells.set(key, [x, z, id]) } // shops that have their place already
   for (const b of buildings) {
     if (b.s < 0 && b.s !== -3) continue
     let e = 0, lists: (number[] | null)[] | undefined
+    const r = seeded(Math.round(b.r[0][0] * 100) * 7919 + Math.round(b.r[0][1] * 100)) // every house has its own dice, so a change somewhere else leaves its shops alone
     for (const q of b.r) for (let i = 0; i < q.length; i += 2) {
       const edge = e++, j = (i + 2) % q.length, len = Math.hypot(q[j] - q[i], q[j + 1] - q[i + 1]), units = unitsOf(b, i, b.e[edge], len)
       if (!units) continue

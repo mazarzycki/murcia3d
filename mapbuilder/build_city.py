@@ -93,6 +93,13 @@ OPEN_DECKS = {62492448, 62492958}  # car parks of the shopping centre, mapped as
 ONE_HALL = {62466426: 10.4, 62467901: 9.0, 62474274: 9.0, 62468150: 9.0}  # halls that the registry cuts into many pieces, with their height in metres
 NOT_BUILT = box(-1700, 5870, -1580, 5990)  # a car park beside the motorway that the registry lists as buildings
 DRY = Polygon([(-2400, 5150), (-1150, 5150), (-1150, 7000), (-2400, 7000)])  # dry hills around the stadium: nobody grows oranges here
+RING_ROAD = "MU-33"  # the motorway in the west lies as high as the streets, not in a cutting like the A-7
+WEST_LINKS = {23067620, 23132387, 55129063, 55129106, 55130354, 55130357, 64051811, 117685271, 256455305, 571666686}  # its slip roads
+NEW_WEST = box(-1300, -700, -537, 700)  # joined to the map on 31 December 2026
+CAR_PARK_FIELD = Polygon([(-803, -268), (-720, -262), (-700, -300), (-655, -338), (-600, -338), (-625, -392), (-690, -392), (-752, -428)])  # trees and scrub beside the Malecón car park, inside a residential area on the map
+REGISTRY_END = -1045  # west of this line the saved land registry has no houses, only OpenStreetMap has them
+WEST_LAND = Polygon([(-600, -240), (-860, -235), (-1000, -140), (-1130, 90), (-1290, 370), (-1450, 640), (-9999, 640), (-9999, -9999), (-745, -9999), (-745, -540), (-640, -440)])  # orchards and gardens, no pavement (aerial photo)
+PAVED = box(-9999, -9999, 9999, OLD_TOWN).difference(WEST_LAND)  # open ground here is a square or a pavement
 EASTERN = Polygon([(1340, 1720), (9999, 1720), (9999, 9999), (600, 9999), (600, 3300)])  # the way to Monteagudo: orange groves, sheds and warehouses
 # The rock of Monteagudo (build_hill.py makes its shape). The rough borders end behind the last houses.
 HILL_ZONES = [
@@ -374,7 +381,7 @@ def build(sample: bool = False) -> dict:
     x0, y0, x1, y1 = game_bounds_utm()
     bounds = box(x0 - OX, y0 - OY, x1 - OX, y1 - OY) if sample else Polygon(AREA)
     prepare(bounds)
-    motorway, tram, lots, urban, groves, arena = [], [], [], [], [], None
+    motorway, highway, tram, lots, urban, groves, arena = [], [], [], [], [], [], None
 
     drive, walk, water, parks, plazas = [], [], [], [], []
     bridges, passages, osm_buildings, trees, roads, river_lines = [], [], [], [], [], []
@@ -406,9 +413,15 @@ def build(sample: bool = False) -> dict:
         if el["type"] == "way" and (kind == "motorway" or tags.get("railway") in ("tram", "light_rail")):
             pts = [to_local(p["lon"], p["lat"]) for p in el.get("geometry", []) if p]
             if len(pts) > 1 and "tunnel" not in tags and tags.get("service") not in ("yard", "siding"):
-                (motorway if kind else tram).append(LineString(pts))
+                flat = kind and tags.get("ref") == RING_ROAD and not sample
+                (highway if flat else motorway if kind else tram).append(LineString(pts))
+                if flat:
+                    lines.append((LineString(pts), 11, True))
+                    drive.append(LineString(pts).buffer(5.5, quad_segs=3))
             continue
         is_area = tags.get("area") == "yes" or el["type"] == "relation"
+        if el["id"] in WEST_LINKS and not sample:
+            kind = "primary_link"
         if kind in ROADS and not is_area:
             if el["id"] in SHORTER and not sample:
                 el = {**el, "geometry": el["geometry"][1:]}
@@ -515,6 +528,11 @@ def build(sample: bool = False) -> dict:
             floors = number(tags.get("building:levels"), 4)
             footprints.append((shape, number(tags.get("height"), floors * 3.1 + 1)))
 
+    if not sample:
+        for owner, shape, height in west_houses(osm_buildings, [f for f, _ in footprints]):
+            owners.append(owner)
+            footprints.append((shape, height))
+
     halls = [] if sample else [(area, ONE_HALL[el["id"]]) for el in osm if el["type"] == "way" and el["id"] in ONE_HALL and (area := osm_area(el)) is not None]
     for area, height in halls:
         inside = [i for i, (shape, _) in enumerate(footprints) if shape.representative_point().within(area.buffer(4)) and shape.intersection(area).area > 0.4 * shape.area]
@@ -608,9 +626,9 @@ def build(sample: bool = False) -> dict:
     pave = bounds.difference(taken)
     field = Polygon()
     if not sample:  # the huerta: open land away from houses and streets
-        blocks = unary_union(urban).buffer(2).intersection(box(-9999, -9999, 9999, DENSE))
+        blocks = unary_union(urban).buffer(2).intersection(box(-9999, -9999, 9999, DENSE)).difference(CAR_PARK_FIELD)
         town = unary_union([blocks, unary_union(solid).buffer(9), unary_union(drive).buffer(3.2), unary_union(walk).buffer(1),
-                            bed.buffer(3), unary_union(lots).buffer(4), cut.buffer(3), box(-9999, -9999, 9999, OLD_TOWN)] + ([arena.buffer(9), box(-1704, 6385, -1600, 6526)] if arena is not None else []))
+                            bed.buffer(3), unary_union(lots).buffer(4), cut.buffer(3), PAVED] + ([arena.buffer(9), box(-1704, 6385, -1600, 6526)] if arena is not None else []))
         field = unary_union([p for p in polygons(pave.difference(town).buffer(-2).buffer(2)) if p.area > 500]).intersection(pave)
         pave = pave.difference(field)
     if not sample:  # Jardín de Floridablanca and Glorieta de España have their own ground
@@ -658,10 +676,12 @@ def build(sample: bool = False) -> dict:
         if poly.area < 300 or any(poly.contains(t) for t in trees):
             continue
         px0, py0, px1, py1 = poly.bounds
+        if not sample and poly.intersects(NEW_WEST):
+            px1 = min(px1, NEW_WEST.bounds[2])  # no new trees in the old part of a lawn that has grown
         for a in range(int(px0), int(px1), 9):
             for b in range(int(py0), int(py1), 9):
                 p = Point(a + (b * 7 % 5), b + (a * 5 % 4))
-                if poly.buffer(-1.5).contains(p):
+                if poly.buffer(-1.5).contains(p) and (p.x < px1 or sample):
                     trees.append(p)
     if not sample:
         trees += avenue_trees(lines, roads, trees, bounds)
@@ -682,7 +702,7 @@ def build(sample: bool = False) -> dict:
         "bounds": [round(bx0, 1), round(-by1, 1), round(bx1, 1), round(-by0, 1)],
         "area": rings(bounds)[0],
         "cut": [r for p in polygons(cut) for r in rings(p)],
-        "motorway": lines_xz(motorway, cut), "tram": lines_xz(tram, bounds.buffer(MARGIN)),
+        "motorway": lines_xz(motorway, cut), "highway": lines_xz(highway, bounds.buffer(MARGIN, join_style="mitre")), "tram": lines_xz(tram, bounds.buffer(MARGIN)),
         "spawn": spawn(road, solid, None if sample else START),
         "buildings": buildings, "surfaces": surfaces,
         "river": [r for p in polygons(river) for r in rings(p)],
@@ -693,12 +713,40 @@ def build(sample: bool = False) -> dict:
         "attribution": [] if sample else (["© OpenStreetMap contributors"] + (
             ["Building data: Dirección General del Catastro"] if source == "catastro" else [])),
     }
+    if not sample:
+        city["street"]["stops"] = without_bays(city["street"]["stops"])
+        west_last(city)
     check(city)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(city, separators=(",", ":"), ensure_ascii=False))
     print(f"{city['name']}: {len(buildings)} building parts ({source}), {len(roads)} streets, "
           f"{len(tree_xy) // 2} trees, {OUT.stat().st_size / 1e6:.2f} MB")
     return city
+
+
+def without_bays(stops: list) -> list:
+    """Bus stops without the bays of a bus station, which stand in rows a few metres apart."""
+    return [p for p in stops if sum(0 < math.dist(p, q) < 25 for q in stops) < 4]
+
+
+def west_last(city: dict) -> None:
+    """Puts everything in the new west at the end of its list. The game rolls its dice in the order of these lists, so the old town keeps its shops, trees and benches."""
+    west = lambda x, z: NEW_WEST.contains(Point(x, -z))
+
+    def middle(rings) -> bool:
+        p = Polygon(list(zip(rings[0][::2], rings[0][1::2])))
+        c = p.representative_point() if p.is_valid else p.centroid
+        return west(c.x, c.y) and p.bounds[2] < -530  # houses across the old edge were there before
+
+    for key in ("buildings", "surfaces"):
+        city[key].sort(key=lambda b: middle(b["r"]))
+    city["roads"].sort(key=lambda r: all(x < -536 for x in r["p"][::2]) and west(r["p"][0], r["p"][1]))
+    city["places"].sort(key=lambda p: west(p["x"], p["z"]))
+    for name in city["street"]:
+        city["street"][name].sort(key=lambda p: west(p[0], p[1]))
+    for name in ("trees", "groves"):
+        pairs = sorted(zip(city[name][::2], city[name][1::2]), key=lambda p: west(*p))
+        city[name] = [v for p in pairs for v in p]
 
 
 def lines_xz(lines, area) -> list[list[float]]:
@@ -708,6 +756,22 @@ def lines_xz(lines, area) -> list[list[float]]:
     inside = line_merge(unary_union([line.simplify(0.15) for line in lines]).intersection(area))
     return [[round(v, 1) for x, y in line.coords for v in (x, -y)] for line in getattr(inside, "geoms", [inside])
             if isinstance(line, LineString) and line.length > 5]
+
+
+def west_houses(osm_buildings, known) -> list[tuple[str, Polygon, float]]:
+    """Houses beyond the end of the saved land registry. Without a mapped number of floors it is a guess: blocks of flats in the town, low houses among the orchards."""
+    index, result = STRtree(known), []
+    for area, tags in osm_buildings:
+        c = area.representative_point()
+        if c.x > -1000 or c.x > REGISTRY_END and area.area < 900 or c.y < -900 or c.y > 1500 or tags["building"] == "roof":
+            continue
+        if sum(known[i].intersection(area).area for i in index.query(area)) > 0.2 * area.area:
+            continue
+        owner = f"osm-{round(c.x)}-{round(c.y)}"
+        low = WEST_LAND.contains(c) or area.area < 300 or tags["building"] in ("school", "house", "detached", "industrial", "commercial", "public")
+        floors = number(tags.get("building:levels"), 2 if low else 5 + hashlib.md5(owner.encode()).digest()[1] % 3)
+        result += [(owner, poly, floors * 3.1 + 1) for poly in polygons(area)]
+    return result
 
 
 def saved_parts() -> dict:
@@ -884,7 +948,7 @@ def scenery(bounds, osm, all_water, river_lines, parks, lines, solid, sample, fo
     drive, walk, park, lot, pave = (g.difference(pit) for g in (drive, walk, park, lot, pave))
     field = Polygon()
     if footprints:
-        town = unary_union([unary_union(urban).intersection(box(-9999, -9999, 9999, DENSE)), drive.buffer(3), box(-9999, -9999, 9999, OLD_TOWN)] + [f.buffer(9) for f, _ in footprints if ring.intersects(f)])
+        town = unary_union([unary_union(urban).intersection(box(-9999, -9999, 9999, DENSE)), drive.buffer(3), PAVED] + [f.buffer(9) for f, _ in footprints if ring.intersects(f)])
         field = unary_union([p for p in polygons(pave.difference(town).buffer(-3).buffer(3)) if p.area > 500]).intersection(pave)
         pave = pave.difference(field)
     surfaces = []
@@ -933,6 +997,15 @@ def scenery(bounds, osm, all_water, river_lines, parks, lines, solid, sample, fo
                     shed = poly.area > 700 and height < 8 and poly.centroid.y > DENSE
                     buildings.append({"h": round(min(height * 1.5 + 1.5 if shed else height, 80), 1), "s": -3 if shed else style, "r": rings(Polygon(poly.exterior))})
                     shapes.append(poly)
+    if not sample:  # the gardens behind the ring motorway; the real trees are not mapped, so their places are a guess
+        for poly in polygons(field.intersection(WEST_LAND).intersection(bounds.buffer(140)).buffer(-3)):
+            px0, py0, px1, py1 = poly.bounds
+            for a in range(int(px0 // 11), int(px1 // 11) + 1):
+                for b in range(int(py0 // 11), int(py1 // 11) + 1):
+                    dice = hashlib.md5(f"{a},{b}".encode()).digest()
+                    p = Point(a * 11 + dice[0] / 32, b * 11 + dice[1] / 32)
+                    if dice[2] < 150 and poly.contains(p):
+                        trees += [round(p.x, 1), round(-p.y, 1)]
     if buildings:
         describe_walls(buildings, shapes, lines)
 

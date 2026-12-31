@@ -45,7 +45,8 @@ export const isBridge = (r: number[]) => [WEST[0], EAST[0], nuevo(NORTH, SIDE), 
 
 /** The iron bridge is wider than in the map: before anything else uses the city. */
 export function widenBridge(city: City) {
-  const at = city.rails.findIndex(r => Math.hypot(r[0] - 158.5, r[1] - 264.37) < 1), old = city.deck.findIndex(r => Math.hypot(r[0] - 158.7, r[1] - 263.8) < 1)
+  const corner = (r: number[], x: number, z: number) => r.some((v, i) => i % 2 === 0 && Math.hypot(v - x, r[i + 1] - z) < 1) // a ring may begin at any of its corners
+  const at = city.rails.findIndex(r => Math.hypot(r[0] - 158.5, r[1] - 264.37) < 1), old = city.deck.findIndex(r => corner(r, 158.7, 263.8))
   if (at < 0 || old < 0) return
   city.deck[old] = [...nuevo(-2.7, -SIDE), ...nuevo(-2.7, SIDE), ...nuevo(42.8, SIDE), ...nuevo(42.8, -SIDE)]
   city.rails[at] = [...nuevo(NORTH, SIDE), ...nuevo(SOUTH, SIDE)]

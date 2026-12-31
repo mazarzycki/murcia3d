@@ -16,6 +16,7 @@ export interface City {
   area: Ring // where you can go
   cut: Ring[] // the motorway runs down here
   motorway: number[][]
+  highway?: number[][] // the MU-33 outside the western edge, at the height of the streets
   tram: number[][]
   spawn: [number, number, number] // x, z, heading
   buildings: Building[]

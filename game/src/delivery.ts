@@ -39,7 +39,7 @@ export class Delivery {
       const o = s.w / 2 + 1.3, x = s.x - Math.cos(s.heading) * o, z = s.z + Math.sin(s.heading) * o
       if (!this.world.isFree(x, z, 0.5) || this.world.clear(s, { x, z }, 0.5) < 1 || this.orders.some(q => Math.hypot(q.x - s.x, q.z - s.z) < 90)) continue
       const there = this.net.route(car, s, true), leg = this.net.route(last, s, true), back = this.net.route(s, car, true)
-      if (!there || !leg || !back || there.metres < 120 || there.metres > 1500) continue
+      if (!there || !leg || !back || there.metres < 120 || there.metres > 1500 || back.metres > 1500) continue // over the river there can be short, and back far
       const customer = new Person(randomLook(this.rnd))
       Object.assign(customer, { x, z, heading: s.heading + Math.PI / 2 })
       this.orders.push({ x: s.x, z: s.z, customer, metres: there.metres, done: -1 })
