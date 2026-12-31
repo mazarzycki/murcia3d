@@ -142,8 +142,8 @@ These are candidates for review, not a bug count. The checker no longer flagged 
 
 - [x] Move the western edge from x = -537 to the ring motorway MU-33, between the river and Jardín de la Seda: 2,205 more building parts
 - [x] Traffic, pedestrians, taxi and delivery in the new streets, and new surroundings behind them
-- [ ] Museo Salzillo and the church of Nuestro Padre Jesús beside it, on Plaza de San Agustín
-- [ ] Paseo del Malecón with its wall, palms and garden
+- [x] Museo Salzillo and the church of Nuestro Padre Jesús beside it, on Plaza de San Agustín, with San Andrés next door
+- [x] Paseo del Malecón with its wall, palms and garden, and the small park in front of the market of Verónicas
 - [ ] Jardín de la Seda with the old factory chimney
 - [ ] Casa Díaz Cassou and the church of San Nicolás, which are now a few metres outside
 - [ ] Four or five postcards and a seventh guided walk

@@ -58,7 +58,7 @@ import { addRampart, Rampart } from '../src/rampart'
 import { MARKET_GATE, PILLARS, PLANO } from '../src/veronicas'
 import { FLORES } from '../src/flores'
 import { FLORES_FOUNTAIN, FLORES_LAMPS, floresTables, FlowerSquare, plantFlores } from '../src/flowersquare'
-import { alongRedonda, furnished, jail, LAWN, onFlores } from '../src/places'
+import { ABOVE, alongRedonda, furnished, jail, LAWN, MALECON as GROUND, onFlores } from '../src/places'
 import { BRIDGE_LAMPS, Bridges, nuevo, widenBridge } from '../src/puentes'
 import { CATALINA_LAMPS, CatalinaSquare, catalinaTables, plantCatalina, VIRGIN } from '../src/catalinasquare'
 import { CATALINA } from '../src/catalina'
@@ -68,6 +68,9 @@ import { EULALIA } from '../src/eulalia'
 import { EULALIA_LAMPS, EulaliaSquare, plantEulalia } from '../src/eulaliasquare'
 import { plantCentre, VisitCentre } from '../src/visitcentre'
 import { guardJuan, JUAN_LAMPS, SANJUAN } from '../src/sanjuan'
+import { at as bay, DOWN, down, guardMalecon, LAMPS as MALECON_LAMPS, plantMalecon, SEATS, spot, STAIRS } from '../src/embankment'
+import { Malecon } from '../src/malecon'
+import { SALZILLO } from '../src/salzillo'
 import { ESTEBAN, guardEsteban } from '../src/sanesteban'
 import { addDig, Dig, DIG_LAMPS } from '../src/dig'
 import { addMuseum, guardMuseum, MUBAM, MUSEUM_LAMPS, plantMuseum } from '../src/mubam'
@@ -1678,4 +1681,47 @@ test('no bus shelter and no pole of a bus stop stands in the road', () => {
   for (const m of all) for (const [x, z] of [[2.1, 0.4], [-1.6, 0.35], [1.6, 0.35]]) { v.set(x, 0, z).applyMatrix4(m); if (net.onRoad(v.x, v.z)) bad.push(`${v.x.toFixed(1)} ${v.z.toFixed(1)}`) }
   if (!c.sample) expect(all.length).toBeGreaterThan(80)
   expect(bad).toEqual([])
+}, 60000)
+
+test('Malecón: you go up and down only on the steps, every path is free, and nothing stands on them', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  if (!addOldTown(c)) return
+  plantMalecon(c); const w = new Collision(c); guardMalecon(w)
+  for (const [x, z, h] of [[-520, 140, 1.5], [-700, 211, 1.5], [-850, 238, 1.5], [-600, 110, 0], [-520, 158, 0], [-436, 100, 0], [-463, 120, 1.5]]) expect([x, z, w.stepHeight({ x, z })]).toEqual([x, z, h])
+  // Walk everywhere from the square in front of the market: a step is never higher than two of the real ones.
+  const D = 0.2, seen = new Map<string, number>(), key = (x: number, z: number) => `${Math.round(x / D)},${Math.round(z / D)}`, todo: [number, number][] = [[-436, 100]], high: number[][] = []
+  seen.set(key(-436, 100), 0)
+  while (todo.length) {
+    const [x, z] = todo.pop()!, h = seen.get(key(x, z))!
+    for (const [u, v] of [[D, 0], [-D, 0], [0, D], [0, -D]]) {
+      const p = x + u, q = z + v; if (p < -866 || p > -428 || q < 76 || q > 270 || !w.isFree(p, q, 0.3)) continue
+      const g = w.stepHeight({ x: p, z: q }); if (Math.abs(g - h) > 0.34) high.push([Math.round(p * 10) / 10, Math.round(q * 10) / 10, h, g])
+      if (!seen.has(key(p, q))) { seen.set(key(p, q), g); todo.push([p, q]) }
+    }
+  }
+  expect(high.slice(0, 12)).toEqual([])
+  const been = (x: number, z: number) => [[0, 0], [D, 0], [-D, 0], [0, D], [0, -D]].some(([a, b]) => seen.has(key(x + a, z + b)))
+  for (const [x, z] of [[-520, 140], [-700, 211], [-600, 110], spot(3, 0)]) expect([x, z, been(x, z)]).toEqual([x, z, true])
+  // Each stair works alone: from the opening in the wall up to the promenade
+  for (const x of STAIRS) { let last = 0; for (let s = 0; s <= 3.85; s += 0.1) { const [p, q] = bay(x, 0.4 + s, 1.3), h = w.stepHeight({ x: p, z: q }); expect([x, s, h >= last && h - last < 0.2, w.isFree(p, q, 0.3)]).toEqual([x, s, true, true]); last = h } expect([x, last]).toEqual([x, 1.5]); expect(w.isFree(...bay(x, 0, 0.2), 0.3)).toBe(true) }
+  for (const g of DOWN) { let last = 1.5; for (let d = -1; d < 9 * g.deep + 0.5; d += 0.1) { const [p, q] = down(g, d, 0), h = w.stepHeight({ x: p, z: q }); if (d > -0.2) expect([g.x, d, h <= last && last - h < 0.2, w.isFree(p, q, 0.3)]).toEqual([g.x, d, true, true]); last = h } expect([g.x, last]).toEqual([g.x, 0]) }
+  // Footpaths
+  let checked = 0; const bad: number[][] = []
+  for (const o of c.roads) if (!o.c) for (let i = 0; i + 3 < o.p.length; i += 2) { const [a, b, p, q] = o.p.slice(i, i + 4), n = Math.max(1, Math.ceil(Math.hypot(p - a, q - b) / 0.5)); for (let k = 0; k <= n; k++) { const x = a + ((p - a) * k) / n, z = b + ((q - b) * k) / n; if (!((x < -455 && x > -866 && z > 76 && z < 262) || (x < -505 && x > -565 && z > 20 && z < 52)) || !within(GROUND, x, z) && !within(ABOVE, x, z)) continue; checked++; if (!w.isFree(x, z, 0.35)) bad.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10]) } }
+  expect(bad).toEqual([]); expect(checked).toBeGreaterThan(1500)
+  for (const [x, z] of SEATS) expect([x, z, w.isFree(x, z, 0.35)]).toEqual([x, z, false])
+  expect(MALECON_LAMPS.length).toBe(2)
+  for (const m of new Malecon(w).group.children as Mesh[]) expect(m.geometry.getAttribute('position').array.every(Number.isFinite)).toBe(true)
+}, 120000)
+
+test('Plaza de San Agustín: the museum, its church and San Andrés are drawn in full, and their doors are free', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  if (!addOldTown(c)) return
+  const w = new Collision(c)
+  for (const [o, parts, walls] of [[SALZILLO[0], 3, 4], [SALZILLO[1], 1, 1]] as const) {
+    const n = HOUSES.indexOf(o), mine = c.buildings.filter(b => b.own === n); expect([o.name, mine.length, mine.find(b => b.f === n)!.line!.length]).toEqual([o.name, parts, walls])
+    // No plain wall is left on the square or in the side street
+    for (const b of mine) { let e = 0; for (const r of b.r) for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length, x = (r[i] + r[j]) / 2, z = (r[i + 1] + r[j + 1]) / 2, k = b.e[e++], [ax, az, bx, bz] = o === SALZILLO[0] ? [-854.96, -287.88, -862.41, -324.39] : [-848.21, -262.24, -854.37, -287.94], l = Math.hypot(bx - ax, bz - az), off = Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / l, s = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l; if (off < 1 && s > 0 && s < l) expect([o.name, x, z, k]).toEqual([o.name, x, z, -2]) } }
+  }
+  for (const [x, z] of [[-855.6, -298], [-858.7, -314.8], [-849.9, -275]]) expect([x, z, w.isFree(x, z, 0.4)]).toEqual([x, z, true])
 }, 60000)

@@ -46,6 +46,8 @@ import { Glorieta, plantGlorieta } from './glorieta'
 import { floresTables, FlowerSquare, plantFlores } from './flowersquare'
 import { CatalinaSquare, catalinaTables, plantCatalina } from './catalinasquare'
 import { traperiaTables } from './lanterns'
+import { Malecon } from './malecon'
+import { plantMalecon } from './embankment'
 import { Avenue, avenueBenches, avenueTables, plantAvenue } from './avenue'
 import { ClaraSquare, plantClara } from './clarasquare'
 import { EulaliaSquare, plantEulalia } from './eulaliasquare'
@@ -130,7 +132,7 @@ async function start() {
   bar.to(0.74, 5, tr('Building the city'))
   await bar.breathe()
   const hasGround = addStadium(city), hasRing = addBullring(city) && addRingside(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), isOld = (addMuseum(city), addOldTown(city)), hasPit = isOld && addRampart(city)
-  if (isOld) { plantSquares(city); plantGarden(city); plantGlorieta(city); plantBanks(city); plantFlores(city); plantCatalina(city); plantClara(city); plantEulalia(city); plantCentre(city); addDig(city); plantMuseum(city); plantPrison(city); plantAvenue(city); widenBridge(city) }
+  if (isOld) { plantSquares(city); plantGarden(city); plantGlorieta(city); plantBanks(city); plantFlores(city); plantCatalina(city); plantClara(city); plantEulalia(city); plantCentre(city); addDig(city); plantMuseum(city); plantPrison(city); plantAvenue(city); plantMalecon(city); widenBridge(city) }
   const world = new Collision(city)
   /** Street entrances have steps; the rock of Monteagudo has its own terrain. */
   const rise = (p: { x: number; z: number }) => world.stepHeight(p) || (rock?.at(p.x, p.z) ?? 0)
@@ -176,6 +178,7 @@ async function start() {
   if (puentes && catalina && clara && eulalia && centre) scene.add(puentes.group, catalina.group, clara.group, eulalia.group, centre.group)
   const redonda = hasPlaza && isOld ? new Redonda(world, city) : null; if (redonda) scene.add(redonda.group)
   const avenue = isOld ? new Avenue(world) : null; if (avenue) scene.add(avenue.group)
+  const malecon = isOld ? new Malecon(world) : null; if (malecon) scene.add(malecon.group)
   if (dig) { scene.add(dig.group); guardJuan(world); guardEsteban(world); guardMuseum(world); guardPrison(world) }
   for (const m of scenery.standOut) cut(world, m.geometry.getAttribute('position').array, m.geometry.index?.array ?? null)
   // Where people walk comes first: the lamps stand beside it.
@@ -1883,7 +1886,7 @@ async function start() {
     bikes.draw(cars, eye, dt)
     signals.draw(scene, eye)
     tram.draw(eye, daylight.night)
-    plaza?.draw(eye, now / 1000, daylight.night); redonda?.draw(eye, daylight.night); avenue?.draw(eye, player)
+    plaza?.draw(eye, now / 1000, daylight.night); redonda?.draw(eye, daylight.night); avenue?.draw(eye, player); malecon?.draw(eye)
     squares?.draw(eye, driving ?? player, now / 1000)
     gardens?.draw(eye)
     florida?.draw(eye, now / 1000)
@@ -1937,6 +1940,7 @@ async function start() {
     if (!driving && !seat) figures.push({ ...player, y: player.y + sway + (player.y === 0 ? rise(player) : 0), me: true })
     if (driving?.bike) figures.push({ ...player, me: true, ...bikes.seat(driving), y: driving.y, heading: driving.heading, pace: 0, down: 0, flat: 0, pose: bikes.pose(driving, driving.kind === KICK ? 0xf1efe8 : driving.colour) })
     if (!interiors.inside && !seat) figures.push(...bikes.riders(cars, eye))
+    for (const p of walkers.list) if (p.x < 1e5) p.y = world.stepHeight(p) // up on the Malecón, and on steps
     crowd.draw([...figures, ...(league ? league.people : queue), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...match.people, ...(penalties.on ? [penalties.keeper] : []), ...(interiors.inside?.people ?? []), ...police.units.flatMap(u => u.officer ?? []), ...(choosing ? walkers.list.filter(p => Math.hypot(p.x - eye.x, p.z - eye.z) > 6) : walkers.list), ...(seat || interiors.inside ? [] : [...terraces.people, ...riders.list])], eye)
     splash.update(dt)
     paint()
@@ -2088,7 +2092,7 @@ async function start() {
   if (manual) Object.assign(window, { game: { guide, trail, fans, food, rise, rock, coach, get quality() { return quality }, get ratio() { return ratio }, cab, callCab, frame, get trip() { return trip }, get goal() { return goal }, set goal(v: Goal | null) { goal = v }, set now(v: number) { now = v }, crowd, terraces, dogs, riders, grass, choose, stage, get choosing() { return choosing }, clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, get camYaw() { return yaw }, set pitch(v: number) { pitch = v },
     // The offline city checker needs the very same models and obstacles as a player. Only exposed with ?manual.
-    audit: { indoors, solids, segura, HOUSES, houseDoors, frontOf, buildChunk, lookOf, hallOf, isCathedral, streetAt, STREET, THINGS: LOOSE, QUAY,
+    audit: { indoors, solids, segura, malecon, HOUSES, houseDoors, frontOf, buildChunk, lookOf, hallOf, isCathedral, streetAt, STREET, THINGS: LOOSE, QUAY,
       things, avenueBenches, nameOf, unitsOf, Mesh: THREE.Mesh, Matrix4: THREE.Matrix4, Raycaster: THREE.Raycaster },
     sky: (x: number, z: number) => heaven.dome.position.set(x, 0, z),
     camAt: (x: number, y: number, z: number, a: number, p: number) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(a), y - Math.tan(p), z + Math.cos(a)); paint() },

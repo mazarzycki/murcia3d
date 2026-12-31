@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { AVENUE_LAMPS, column, onAvenue } from './avenue'
+import { LAMPS } from './embankment'
+import { maleconLamp } from './malecon'
 import type { City } from './city'
 import type { Collision } from './collision'
 import { DRY } from './condomina'
@@ -109,14 +111,14 @@ export class Lights {
       g.fillRect(0, 0, 128, 128)
     })
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true })
-    const stand = (list: typeof spots, post: THREE.BufferGeometry, bulb: THREE.BufferGeometry, lamp: THREE.Vector3, wide: number, glow_: number, turned: boolean) => {
+    const stand = (list: typeof spots, post: THREE.BufferGeometry, bulb: THREE.BufferGeometry, lamp: THREE.Vector3, wide: number, glow_: number, turned: boolean, lift = 0) => {
       const iris = new THREE.PlaneGeometry(wide, wide).rotateX(-Math.PI / 2), halos = this.halo(lamp, glow_)
       const tiles = new Map<string, typeof spots>()
       for (const s of list) { const k = `${Math.floor(s[0] / 200)},${Math.floor(s[1] / 200)}`, l = tiles.get(k); if (l) l.push(s); else tiles.set(k, [s]) }
       for (const l of tiles.values()) {
         const m = new THREE.Matrix4(), make = (geo: THREE.BufferGeometry, mt: THREE.Material, to: THREE.Object3D, ground = false) => {
           const mesh = new THREE.InstancedMesh(geo, mt, l.length)
-          l.forEach(([x, z, a, reach], i) => mesh.setMatrixAt(i, ground && reach < 0 ? m.makeScale(0, 0, 0) : ground ? m.makeTranslation(x + Math.sin(a) * reach, 0.05, z + Math.cos(a) * reach) : turned ? m.makeRotationY(a).setPosition(x, 0, z) : m.makeTranslation(x, 0, z)))
+          l.forEach(([x, z, a, reach], i) => mesh.setMatrixAt(i, ground && reach < 0 ? m.makeScale(0, 0, 0) : ground ? m.makeTranslation(x + Math.sin(a) * reach, 0.05 + lift, z + Math.cos(a) * reach) : turned ? m.makeRotationY(a).setPosition(x, lift, z) : m.makeTranslation(x, lift, z)))
           mesh.computeBoundingSphere()
           to.add(mesh)
           return mesh
@@ -136,6 +138,7 @@ export class Lights {
       stand(acorns, join([turned([[0.24, 0], [0.24, 0.14], [0.19, 0.2], [0.19, 0.3], [0.13, 0.36], [0.115, 1.02], [0.14, 1.06], [0.14, 1.12], [0.08, 1.18], [0.052, 3.86], [0.09, 3.9], [0.07, 3.98], [0.15, 4.1], [0.15, 4.14]], C), turned([[0.225, 4.56], [0.2, 4.64], [0.11, 4.72], [0.04, 4.76], [0.055, 4.82], [0, 4.9]], C)]), turned([[0.13, 4.12], [0.2, 4.2], [0.235, 4.32], [0.24, 4.44], [0.215, 4.57]]), new THREE.Vector3(0, 4.36, 0), 15, 3.4, false)
     }
     if (!city.sample) { const [post, glass] = bridgeLamp(); stand(BRIDGE_LAMPS.map(([x, z]): typeof spots[0] => [x, z, 0.28, 0]), post, glass, new THREE.Vector3(0, 4.05, 0), 13, 3.6, true) }
+    if (!city.sample) for (const { list, lift } of LAMPS) { const [post, glass, at] = maleconLamp(); stand(list.map(([x, z, a]): typeof spots[0] => [x, z, a, 0]), post, glass, at, 14, 3.6, true, lift) }
     // The street is narrow: only the lanterns of the west side draw their light on the ground.
     if (!city.sample) for (const [list, y, flowers] of LANTERNS) { const [iron, glass, at] = lantern(y, flowers); stand(list.map(([x, z, a]): typeof spots[0] => [x, z, a, Math.sin(a) > 0 ? 3.1 : -1]), iron, glass, at, 9.5, 2.6, true) }
     // Coloured columns between the planes: every second one draws its light on the ground.

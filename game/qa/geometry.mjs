@@ -42,7 +42,8 @@ export function indexMesh({pos:p, idx}, ground, slice, street = false, height = 
     const lo = Math.min(p[a+1],p[b+1],p[c+1]), hi = Math.max(p[a+1],p[b+1],p[c+1])
     if (!Number.isFinite(lo + hi + p[a] + p[b] + p[c] + p[a+2] + p[b+2] + p[c+2])) throw Error('Invalid triangle')
     // Include all the treads up to the 90 cm school landing, not just the first few.
-    if (ground && (!street || hi <= 0.91)) ground.triangle(p,a,b,c)
+    // The promenade of the Malecón is a level floor 1.5 m up.
+    if (ground && (!street || hi <= 0.91 || (hi === lo && Math.abs(hi-1.5) < 0.001))) ground.triangle(p,a,b,c)
     if (!slice || lo > height || hi <= height) continue
     const line = []
     const cut = (j,k) => {
