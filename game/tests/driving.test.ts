@@ -74,7 +74,7 @@ import { guardPrison, JAIL_LAMPS, plantPrison, PRISON } from '../src/prison'
 import { follow } from '../src/follow'
 import { advance, Daylight } from '../src/daylight'
 import { missing, translate } from '../src/i18n'
-import { isIPhone, words } from '../src/iphone'
+import { AGAIN, isIPhone } from '../src/iphone'
 import { DISHES, eateries, Food, menuOf, serves, whereFor } from '../src/food'
 import { cards, spots, VIEW } from '../src/murcia'
 import { BOARD, BOARDS, SHEETS } from '../src/fans'
@@ -1618,10 +1618,9 @@ test('billboards stand on free ground: not on a road, a footpath or the tram, an
   }
 })
 
-test('only iPhones are asked before the city is loaded, in both languages', () => {
+test('only iPhones are asked again after the page closed, in both languages', () => {
   expect(isIPhone('Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143.0 Mobile/15E148 Safari/604.1')).toBe(true)
   expect(isIPhone('Mozilla/5.0 (Linux; Android 16; SM-S938B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0 Mobile Safari/537.36')).toBe(false)
   expect(isIPhone('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15')).toBe(false)
-  expect(words(null).button).not.toBe(words('trying').button)
-  for (const past of [null, 'trying'] as const) for (const t of Object.values(words(past))) expect(translate(t)).not.toBe(t)
+  for (const t of Object.values(AGAIN)) expect(translate(t)).not.toBe(t)
 })

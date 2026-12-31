@@ -96,11 +96,6 @@ def measure(p, url, quality, travel, switch):
         page.add_init_script("Object.defineProperty(navigator,'deviceMemory',{value:undefined})")
         cdp = browser.new_browser_cdp_session(), page.context.new_cdp_session(page)
         page.goto(url, wait_until="commit")
-        if quality == "auto":
-            page.get_by_role("button", name="Try anyway").wait_for()
-            if page.evaluate("performance.getEntriesByType('resource').some(r => r.name.includes('/world/'))"):
-                raise RuntimeError("The city loaded before the iPhone prompt")
-            page.get_by_role("button", name="Try anyway").tap()
         page.wait_for_function("!!window.game || document.querySelector('#note').textContent.includes('could not start')")
         if not page.evaluate("!!window.game"):
             raise RuntimeError(page.locator("#note").text_content())
