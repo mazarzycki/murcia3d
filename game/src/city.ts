@@ -35,6 +35,8 @@ export interface City {
   planted?: number[] // x, z, kind, size, height, level: trees placed by hand
   /** The names above the shops, see signs.ts. */
   signs?: import('./signs').Signs
+  /** Doors of the houses, churches and palaces that are drawn by hand. */
+  doors?: import('./recess').Door[]
   masts?: number[] // x, z, direction: tall lamps on the car parks in the north
   /** Real surroundings, only to look at. */
   outer: {

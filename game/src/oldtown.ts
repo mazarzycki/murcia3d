@@ -550,7 +550,8 @@ export function addOldTown(city: City) {
       }
     }
     mine[0].f = n; mine[0].line = lines; mine[0].tops = tops
-    const back = seen(mine[0]).back!
+    const { back = [], doors = [] } = seen(mine[0])
+    ;(city.doors ??= []).push(...doors)
     if (o.footprint || back.length) for (const b of mine) b.foot = b.r.map(r => back.reduce((q, p) => carve(q, p), o.footprint ? o.footprint(r, lines) : r))
     found++
   })
@@ -578,7 +579,7 @@ export function drawHouse(b: Building, body: Batch, mid: Batch, fine: Batch, rai
 /** The shops a house asks for: x, z and kind with name. */
 /** What a front asks for: names for its shops, and room to step into its entrances. */
 function seen(b: Building) {
-  const sink = () => ({ count: 0, vert() {}, quad() {}, idx: { push() {} } }) as unknown as Batch, shopping: Shops = { lit: [], asked: [], back: [] }
+  const sink = () => ({ count: 0, vert() {}, quad() {}, idx: { push() {} } }) as unknown as Batch, shopping: Shops = { lit: [], asked: [], back: [], doors: [] }
   drawHouse(b, sink(), sink(), sink(), sink(), shopping)
   return shopping
 }

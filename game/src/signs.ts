@@ -1,5 +1,6 @@
 import type { City } from './city'
 import type { Collision } from './collision'
+import type { Door } from './recess'
 import { doorOf, frontOf, unitsOf } from './shopList'
 
 /** The name above a shop: its middle on the wall, the direction to the street and the width of the shop. door: metres from the middle to the door, to the right. */
@@ -25,7 +26,7 @@ export function shopSigns(city: City, houses: readonly (readonly [x: number, z: 
 /** Finds signs quickly by their place. */
 export class Signs {
   private cells = new Map<string, Sign[]>()
-  constructor(readonly all: Sign[]) { for (const s of all) { const k = `${Math.floor(s.x / 8)},${Math.floor(s.z / 8)}`, l = this.cells.get(k); if (l) l.push(s); else this.cells.set(k, [s]) } }
+  constructor(readonly all: Sign[], readonly doors: Door[] = []) { for (const s of all) { const k = `${Math.floor(s.x / 8)},${Math.floor(s.z / 8)}`, l = this.cells.get(k); if (l) l.push(s); else this.cells.set(k, [s]) } }
   private *around(x: number, z: number) { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) yield* this.cells.get(`${Math.floor(x / 8) + a},${Math.floor(z / 8) + b}`) ?? [] }
   /** Would something of this size stand in the way of somebody who walks into a shop? */
   atDoor(x: number, z: number, size: number) {
@@ -34,6 +35,10 @@ export class Signs {
       if (Math.hypot(right, out - Math.max(0.3, Math.min(1.5, out))) < size + 0.37) return true
     }
     return false
+  }
+  /** Would something of this size stand before a church, a palace or another door drawn by hand, up to `reach` metres in front of it? */
+  inEntrance(x: number, z: number, size: number, reach: number) {
+    return this.doors.some(d => { const out = (x - d.x) * d.nx + (z - d.z) * d.nz; return out > -0.3 && out < reach && Math.abs((x - d.x) * d.nz - (z - d.z) * d.nx) < d.half + size })
   }
   /** Does a tree here stand between a shop name and the people who look at it? */
   before(x: number, z: number, reach = 4.3) {

@@ -85,7 +85,7 @@ export class Lights {
             const [x0, z0] = at(0, 0)
             if (net.onStreet(x0, z0) || !world.isFree(x0, z0, 0.3)) continue
             // Not where people walk: a little further along the street, closer to the kerb, or on the other side of the path.
-            const [x, z] = PLACES.map(([a, o]) => at(a, o)).find(([x, z]) => !walks.near(x, z, BESIDE) && !city.signs?.atDoor(x, z, 0.1) && !net.onStreet(x, z) && world.isFree(x, z, 0.2)) ?? [x0, z0]
+            const [x, z] = PLACES.map(([a, o]) => at(a, o)).find(([x, z]) => !walks.near(x, z, BESIDE) && !city.signs?.atDoor(x, z, 0.1) && !city.signs?.inEntrance(x, z, 0.4, 6) && !net.onStreet(x, z) && world.isFree(x, z, 0.2)) ?? [x0, z0]
             add(x, z, Math.atan2(dz * Math.sign(s), -dx * Math.sign(s)), cars ? Math.min(1.5, r.w / 6) : 0.4)
             break
           }
