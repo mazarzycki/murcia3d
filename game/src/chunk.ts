@@ -5,7 +5,7 @@ import { isCathedral } from './cathedral'
 import { drawHall, hallOf } from './condomina'
 import { drawFronts, heightOf, lookOf, SPLIT } from './granvia'
 import { drawHouse } from './oldtown'
-import { DEEP, LAWN } from './places'
+import { DEEP, LAWN, RAISED } from './places'
 import { hipRoof } from './roofs'
 import { frontOf } from './shopList'
 import { L } from './textures'
@@ -32,6 +32,7 @@ const STONES: Record<string, [colour: string, layer: number, along?: number, acr
   light: ['#a19e97', L.paving, 4.4, 3], field: ['#87776d', L.paving, 2.6, 2.6], rose: ['#a88a80', L.paving, 5, 5], clay: ['#a17a6b', L.paving, 1.7, 1.7],
   rubble: ['#b7b7b3', L.rubble], ochre: ['#c4a277', L.asphalt, 5, 5], dug: ['#c9b391', L.asphalt, 7, 7],
   redonda: ['#b4bac1', L.slabs, 4.8, 4.8], tiles: ['#c7b68f', L.paving, 1.6, 1.6], cycle: ['#a9a69c', L.asphalt, 6, 6], rosy: ['#c09a8c', L.paving, 2, 2], lawn: ['#8fab66', L.grass],
+  deck: ['#cdbfa6', L.paving, 3, 3], deckgrey: ['#9f9b94', L.paving, 3, 3], deckred: ['#b48e7c', L.paving, 3, 3], deckslate: ['#8a9094', L.slabs, 4.4, 4.4], deckpale: ['#e2ddd0', L.paving, 3, 3], plano: ['#c9b69b', L.paving, 3, 3], play: ['#5d8656', L.asphalt, 6, 6],
   avenue: ['#b3b4b1', L.paving, 4.6, 4.6], guide: ['#a99c7f', L.paving, 0.8, 0.8], lane: ['#969a9d', L.paving, 4.6, 4.6],
 }
 
@@ -364,7 +365,7 @@ export function buildChunk(o: ChunkData): Chunk {
     if (s.k === 'water') water.flat(s.r, WATER_Y, tint.set('#fff'), 0)
     else if (s.m && STONES[s.m]) {
       const [c, layer, along = 4, across = 4] = STONES[s.m], [x0, z0, a] = s.t ?? [0, 0, 0], cos = Math.cos(a), sin = Math.sin(a)
-      t.flat(s.r, s.m === 'under' ? -0.04 : s.m === 'dug' ? DEEP : s.m === 'lawn' ? LAWN : 0, tint.set(c), layer, false, (x, z) => [((x - x0) * cos + (z - z0) * sin) / along, ((z - z0) * cos - (x - x0) * sin) / across])
+      t.flat(s.r, s.m === 'under' ? -0.04 : s.m === 'dug' ? DEEP : s.m === 'lawn' ? LAWN : s.m.startsWith('deck') ? RAISED : 0, tint.set(c), layer, false, (x, z) => [((x - x0) * cos + (z - z0) * sin) / along, ((z - z0) * cos - (x - x0) * sin) / across])
     }
     else t.flat(s.r, 0, tint.set(GROUND[s.k]), GROUND_LAYER[s.k] + (s.k === 'field' ? 0.2 : 0))
   }

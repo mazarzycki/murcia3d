@@ -220,6 +220,26 @@ Around Nueva Condomina (`game/src/condomina.ts`, `game/src/dryland.ts`): outline
 
 The west, from San Nicolás to the ring motorway MU-33: streets, parks, trees, bus stops and names come from OpenStreetMap, houses and their floors from the land registry (Catastro) as far as x = -1045. The official aerial photograph (PNOA, [IGN](https://pnoa.ign.es/), CC BY 4.0 scne.es) was looked at on 31 December 2026 to choose the edge and to see where fields and blocks of flats are; nothing was copied. Guessed: the floors of the houses west of x = -1045 (outlines from OpenStreetMap, five to seven floors for flats, two for low houses), the colours and fronts of all houses there, the trees behind the motorway, and the motorway at street level without its bridges. Museo Salzillo, Casa Díaz Cassou, San Nicolás, the Malecón and the bus station are plain shapes for now.
 
+Paseo del Malecón with its garden, the slate square and the small park in front of the market of Verónicas (`mapbuilder/malecon.py`, `game/src/embankment.ts`, `game/src/malecon.ts`, `game/src/maleconpark.ts`), checked on 31 December 2026.
+
+- What it is: a wall against the floods of the Segura, in papers since the 15th century ([University of Murcia, thesis by A. Esclapez Torres](https://digitum.um.es/digitum/bitstream/10201/58660/1/TFM%20AMANDA%20ESCLAPEZ%20TORRES_signed.pdf)), built again after the flood of September 1736 ([Imafronte](https://revistas.um.es/imafronte/article/view/39721)), protected as a monument since 1982 ([Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Paseo_del_Malec%C3%B3n)). Other sources give other years for the wall of today, so no text in the game names one.
+- Outlines, lawns, paths, stairs and the names come from OpenStreetMap; colours of the paving, the white steps in half circles, the pool, the round place, the playground, the café and the stairs of the car park from the official aerial photograph (PNOA, [IGN](https://pnoa.ign.es/), CC BY 4.0 scne.es). Nothing was copied.
+- Height: the terrain model of the IGN (MDT02) has the promenade 1.0 to 1.6 m above the street and 2 to 2.5 m above the garden. The streets of the game are level, so it is 1.5 m above both.
+- Shapes and colours: photos on Wikimedia Commons ("Murcia - Calle Plano de San Francisco 1 and 2", "Paseo del Malecón", "Paseo del Malecón en Murcia").
+- Simplified: the carvings of the gate of the Huerto de las Bombas, the monument to Saint Francis, the gates of the old orchards.
+- Guessed: where single trees and shrubs stand and most of their kinds, the exact places of benches and lamps, the climbing frame, the looks of the café and of the glass boxes in the small park, the grass in the far west. The promenade ends at a wall where the map ends; the real one goes on to La Arboleja.
+- Not there: the monument with a lion, because its place is not known.
+
+Museo Salzillo, the church of Nuestro Padre Jesús and the church of San Andrés on Plaza de San Agustín (`game/src/salzillo.ts`), checked on 31 December 2026.
+
+- Outlines come from the land registry: it shows both portals exactly. Dome, roofs and the new room on the roof come from the official aerial photograph (PNOA). Heights were measured on photos: eaves 8.4 m, tall wing 13.3 m, top of the dome about 19 m, front of San Andrés about 17 m.
+- The museum was founded in 1941 and opened around 1960; its portal follows the one of the church beside it ([Region of Murcia](https://patrimoniocultural.carm.es/documents/1806272/1815032/museosalzillo.pdf/4d02ba56-f423-40b3-85cb-313ea2bb5514)). The stone front in the side street comes from the Palacio Riquelme in Calle Jabonerías and was put up here in the 1970s ([Museo Salzillo](https://www.museosalzillo.es/?p=8661)).
+- San Andrés was the church of the Augustinians; the two columns of red marble at its door are thought to be Roman ([Region of Murcia](https://www.carm.es/edu/pub/20966_2022/08_contenido.html)).
+- Shapes and colours: photos on Wikimedia Commons ("Museo Salzillo (Murcia)", "Museo Salzillo 2", "BIC Museo Salzillo, Murcia, ID RI-510001389", "Salzillo Museum Murcia", "SanAndresMurcia", "Murcia - Iglesia de San Andrés y Santa María de la Arrixaca 02 and 03").
+- Simplified: carvings, the wild men and the coat of arms of the Palacio Riquelme (a plain shield). The sun with an S beside the name is the sign of the museum, so it is not there, and the banner has no words.
+- Guessed: how the stone front in the side street is divided (the only photo is taken from the side), the low end of the museum in the west, windows of the nave and the chapels of San Andrés, all walls towards the yards. The doors are closed.
+- No photo is in the game.
+
 Removed: "the red letters are three metres tall". The town hall announced three metres [before they were built](https://web.murcia.es/noticia/la-plaza-circular-se-convertira-en-uno-de-los-hitos-de-entrada-murcia), but no source confirms the real size.
 
 Invented on purpose: the story and its people, the matches and guest teams, all shop names, all menus and prices, and the simplified interiors.

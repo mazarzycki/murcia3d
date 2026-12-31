@@ -184,6 +184,10 @@ murcia-open-world/
     │   ├── dig.ts                Excavation of San Esteban: pit, about 170 walls, roofs, fence, trees
     │   ├── mubam.ts              Museo de Bellas Artes, the gate from the silk exchange, the school beside it
     │   ├── prison.ts             Cárcel Vieja: front building, cell blocks, outer wall, watchtowers, square
+    │   ├── salzillo.ts           Museo Salzillo, church of Jesús and San Andrés, as real houses
+    │   ├── embankment.ts         Malecón: where everything stands, plants, steps and what stops you
+    │   ├── malecon.ts            Malecón: walls, stairs, gate, white steps and lamps
+    │   ├── maleconpark.ts        Garden of the Malecón and the small park in front of the market
     │   ├── traperia.ts           The houses of Calle Trapería between Santo Domingo and the Cathedral, as real houses
     │   ├── lanterns.ts           The lanterns on the walls of Calle Trapería, and its café tables
     │   ├── alfonso.ts            The houses of Avenida Alfonso X el Sabio and the black pavilion, as real houses
@@ -386,6 +390,8 @@ This is not legal advice.
 - `catalina.ts`, `clara.ts`, `eulalia.ts`, `cayetano.ts`: more entries of `HOUSES`. `catalinasquare.ts`, `clarasquare.ts` and `eulaliasquare.ts` draw what stands in front of them. `visitcentre.ts` lays the plans of the architects over the map (`up` and `low` turn a point of the plan into metres); its steel boxes hang over the ground, and only the concrete blocks and the fences are solid.
 - `sanjuan.ts`, `sanesteban.ts`, `mubam.ts` and `prison.ts` are more entries of `HOUSES`, with everything that stands around them in `loose`. The prison is drawn in metres of its own plan; `jail(u, v)` in `places.ts` turns them into the map. `addMuseum` runs before the houses and the footpaths: it adds the gate, which the map does not have, and a path through the courtyard. Each file has a `guard…` function with the walls, fences and posts that stop you.
 - `dig.ts`: the excavation. `SHEETS` holds the walls as they were traced on the aerial photograph. `four_places.py` lowers the ground to `DEEP` there (material `dug`, drawn at that depth by `chunk.ts`), and `addDig` closes the pit for people and cars with the same corners (`DIG` in `places.ts`).
+- The Malecón: `malecon.py` cuts the ground, `embankment.ts` has the same lines (change both). Everything with a material that starts with `deck` is drawn at `RAISED` (1.5 m, `places.ts`). `guardMalecon` gives the promenade as one big tread with holes where the stairs are (`addTread(…, holes)`), and one tread for each step; walkers take their height from `stepHeight` too. Slopes keep wheels off the steps. The test walks everywhere and fails if a step is higher than two real ones. `gather` in `malecon.py` never takes a tree out of the list: trees in the way wait in the middle of the pool, and `plantMalecon` gives them the first free places. It runs after all other planting, so nothing else changes. The scan (`game/qa/floors.mjs`) knows this floor and its stairs.
+- `salzillo.ts`: more entries of `HOUSES`. `near` lets a straight front replace walls of the map that stand up to 0.9 m in front of it, because the land registry shows the portals; the short walls at their sides go too. `onDoorstep` in `places.ts` keeps posters and benches away from the three doors.
 - `jets.ts`: streams of water as ribbons along the path of the drops, and the surface of basins.
 - The paving of these squares comes with the map: `old_town.py`, `santo_domingo.py` and `floridablanca.py` cut it into shapes that do not overlap, `m` names the stone (`STONES` in `chunk.ts`), `t` says how its pattern lies. Streets with `m` have no kerbs.
 - `cathedral.ts`: the outside of the Cathedral. x runs from the main front to the east end, z to the south, in metres from the middle of the front.

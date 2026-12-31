@@ -46,10 +46,10 @@ export class Collision {
 
   /** Walls and furniture of a room. */
   addRoom(r: number[], h: number) { this.addLine(r, h, STREET, true) }
-  /** One stone step. The boxes overlap, so the uppermost tread supports the feet. */
-  addTread(r: Ring, top: number) {
+  /** One stone step, or a raised floor with holes in it. The boxes overlap, so the uppermost tread supports the feet. */
+  addTread(r: Ring, top: number, holes: Ring[] = []) {
     const xs = r.filter((_, i) => !(i % 2)), zs = r.filter((_, i) => i % 2)
-    const tread = { rings: [r], top }
+    const tread = { rings: [r, ...holes], top }
     for (let i = Math.floor(Math.min(...xs) / CELL); i <= Math.floor(Math.max(...xs) / CELL); i++)
       for (let j = Math.floor(Math.min(...zs) / CELL); j <= Math.floor(Math.max(...zs) / CELL); j++) {
         const key = this.key(i, j), list = this.treads.get(key)

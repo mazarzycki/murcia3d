@@ -39,6 +39,7 @@ from flores import ground as flores_ground
 from old_squares import ground as squares_ground
 from four_places import DIG, ground as places_ground
 from redonda import CORE, ground as redonda_ground
+from malecon import OWN as MALECON, footpaths as malecon_paths, ground as malecon_ground, gather as malecon_gather
 from alfonso import CLOSED, SHORTER, footpaths as avenue_paths, ground as avenue_ground
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -501,6 +502,7 @@ def build(sample: bool = False) -> dict:
 
     if not sample:
         avenue_paths(roads)
+        malecon_paths(roads)
     all_water = unary_union(water)
     river = all_water.intersection(bounds)
     for line in river_lines:  # river mapped only as a line: give it a typical width
@@ -632,7 +634,7 @@ def build(sample: bool = False) -> dict:
         field = unary_union([p for p in polygons(pave.difference(town).buffer(-2).buffer(2)) if p.area > 500]).intersection(pave)
         pave = pave.difference(field)
     if not sample:  # Jardín de Floridablanca and Glorieta de España have their own ground
-        own = GARDEN.union(SQUARE)
+        own = unary_union([GARDEN, SQUARE, MALECON])
         path, park, pave = path.difference(own), park.difference(own), pave.difference(own)
         rails, track = track, track.difference(CORE)
         path, park, pave = path.difference(CORE), park.difference(CORE), pave.difference(CORE)
@@ -655,6 +657,7 @@ def build(sample: bool = False) -> dict:
         real += redonda
         there = unary_union([shape for _, stones, _, shape in real if stones != "under"])
         real += avenue_ground(bounds.difference(unary_union([lot, gone, there, track])), road, solid)
+        real += malecon_ground(bounds.difference(unary_union([lot, gone, there, track])), road)
         there = unary_union([shape for _, stones, _, shape in real if stones != "under"])
     ground = [(name, geom.difference(there) if real and name in ("road", "path", "pave") else geom) for name, geom in (
         ("road", road), ("path", path), ("park", park), ("pave", pave), ("water", river), ("tram", track), ("lot", lot), ("field", field))]
@@ -716,6 +719,7 @@ def build(sample: bool = False) -> dict:
     if not sample:
         city["street"]["stops"] = without_bays(city["street"]["stops"])
         west_last(city)
+        malecon_gather(city["trees"])
     check(city)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(city, separators=(",", ":"), ensure_ascii=False))

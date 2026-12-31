@@ -20,6 +20,7 @@ import { ESTEBAN } from './sanesteban'
 import { MUBAM } from './mubam'
 import { PRISON } from './prison'
 import { SANJUAN } from './sanjuan'
+import { SALZILLO } from './salzillo'
 import { PLANO } from './veronicas'
 import { RIVERSIDE } from './river'
 import { brick, Front, plain, stone, tileRing, type Lit, type Shops, type Win } from './fronts'
@@ -505,6 +506,7 @@ export const HOUSES: House[] = [
   { name: 'seminary, east part', s: 232, at: [8, 60], far: 22, h: h => (h > 12 ? 15.2 : h), side: '#cf9a66', fronts: [[[[19, 63], [9, 52]], seminary(null)]] },
   { name: 'white balconies', footprint: setBack(0.88, [0, 1]), s: 93, at: [-157, -18], far: 22, h: h => (h < 24 ? 23 : h), side: '#dedcd4', fronts: [[[[-168, -9], [-146, -17]], roundWhite], [[[-146, -17], [-145, -20], [-147, -26], [-149, -28]], roundWhite]] },
   ...NORTH, ...SOUTH, ...CENTRE, ...RIVERSIDE, ...RONDA, ...PLANO, ...FLORES, ...PUENTE, ...CATALINA, ...CLARA, ...EULALIA, CAYETANO, ...SANJUAN, ...ESTEBAN, ...MUBAM, ...PRISON, ...CIRCULAR, ...TRAPERIA, ...ALFONSO, ...LEARNING,
+  ...SALZILLO,
 ]
 /** The round tower with its dome at the corner of Calle Barrionuevo. */
 function domeOn(t: Batch, corner: (x: number, z: number) => P2) {
@@ -539,7 +541,7 @@ export function addOldTown(city: City) {
       let e = 0
       for (const r of b.r) for (let i = 0; i < r.length; i += 2) {
         const j = (i + 2) % r.length, k = e++, ax = r[i], az = r[i + 1], bx = r[j], bz = r[j + 1]
-        for (const [q, l] of lines.entries()) if (Math.max(on(ax, az, l), on(bx, bz, l), on((ax + bx) / 2, (az + bz) / 2, l)) < (b.e[k] > 0 ? 0.25 : 0.75) && (bx - ax) * (l[l.length - 1][0] - l[0][0]) + (bz - az) * (l[l.length - 1][1] - l[0][1]) > 0 && (b.e[k] <= 0 || old > b.e[k] + 0.5)) { b.e[k] = -2; tops[q] = Math.max(tops[q], b.h); break }
+        for (const [q, l] of lines.entries()) if (Math.max(on(ax, az, l), on(bx, bz, l), on((ax + bx) / 2, (az + bz) / 2, l)) < (b.e[k] > 0 ? 0.25 : o.near ?? 0.75) && (bx - ax) * (l[l.length - 1][0] - l[0][0]) + (bz - az) * (l[l.length - 1][1] - l[0][1]) > (o.near ? -0.4 * Math.hypot(bx - ax, bz - az) * Math.hypot(l[l.length - 1][0] - l[0][0], l[l.length - 1][1] - l[0][1]) : 0) && (b.e[k] <= 0 || old > b.e[k] + 0.5)) { b.e[k] = -2; tops[q] = Math.max(tops[q], b.h); break }
       }
     }
     if (o.fit) for (const b of mine) {

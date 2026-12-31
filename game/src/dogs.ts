@@ -81,7 +81,7 @@ export class Dogs {
       const o = d.owner
       if (!o || Math.hypot(d.x - eye.x, d.z - eye.z) > 75 || !lens.sees(d.x, 0, d.z)) continue
       const s = d.size, amp = Math.min(0.62, d.pace * 0.3), run = Math.min(1, Math.max(0, d.pace - 2.2)), bob = Math.abs(Math.sin(d.stride)) * 0.012 * Math.min(1, d.pace)
-      root.compose(v.set(d.x, bob * s, d.z), q.setFromAxisAngle(up, d.heading), w.set(s, s, s))
+      root.compose(v.set(d.x, this.world.stepHeight(d) + bob * s, d.z), q.setFromAxisAngle(up, d.heading), w.set(s, s, s))
       // Sitting: the back goes down, the front stays up.
       body.copy(root).multiply(a.makeTranslation(0, 0.27, 0.13)).multiply(b.makeRotationX(-d.sit * 0.62)).multiply(a.makeTranslation(0, -0.27, -0.13))
       p.trunk.add(body, d.colour)
@@ -96,7 +96,7 @@ export class Dogs {
       a.makeRotationFromEuler(e.set(-0.9 - (d.sit ? d.sit * 0.5 : 0), 0, Math.sin(d.mood * (o.pace < 0.3 ? 9 : 6)) * 0.45)).setPosition(0, 0.42, -0.28).premultiply(body)
       p.tail.add(a, d.colour)
       // The lead, from the collar to the hand.
-      const from = v.set(0, 0.5, 0.2).applyMatrix4(body).clone(), hand = new THREE.Vector3(o.x + Math.cos(o.heading) * 0.24 * d.side, 0.86, o.z - Math.sin(o.heading) * 0.24 * d.side), line = hand.sub(from), len = line.length()
+      const from = v.set(0, 0.5, 0.2).applyMatrix4(body).clone(), hand = new THREE.Vector3(o.x + Math.cos(o.heading) * 0.24 * d.side, o.y + 0.86, o.z - Math.sin(o.heading) * 0.24 * d.side), line = hand.sub(from), len = line.length()
       if (!o.lying) p.lead.add(a.compose(from, q.setFromUnitVectors(up, line.normalize()), w.set(1, len, 1)), undefined)
     }
     all.forEach(c => c.end())

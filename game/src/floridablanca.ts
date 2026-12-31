@@ -101,7 +101,7 @@ export function gardenSeats(city: City): Seat[] {
 }
 
 /** Iron bars on a see-through picture: with scrolls above, or plain below. */
-function railings() {
+export function railings() {
   if (typeof document === 'undefined') return new THREE.MeshLambertMaterial() // tests have no canvas
   const c = document.createElement('canvas'); c.width = 256; c.height = 256
   const g = c.getContext('2d')!; g.strokeStyle = g.fillStyle = '#fff'; g.lineCap = 'butt'
