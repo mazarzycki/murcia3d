@@ -28,6 +28,7 @@ export class Collision {
   private area: Ring
   private river: Ring[]
   private deck: Ring[]
+  private ponds: { ring: Ring; dry: Ring[]; x0: number; x1: number; z0: number; z1: number }[] = []
 
   constructor(city: City) {
     this.area = city.area
@@ -73,6 +74,9 @@ export class Collision {
   addIsland(line: number[], h = 0) { this.addLine(line, h, RIVER, true) }
   /** A line for some levels only. */
   addEdge(line: number[], level: number, h = 1) { this.addLine(line, h, level, false) }
+  /** Still water a little below the ground, with floors and bridges over it. Its banks need rails; this keeps things from being put into it. */
+  addPond(ring: Ring, dry: Ring[]) { this.ponds.push({ ring, dry, x0: Math.min(...ring.filter((_, i) => !(i % 2))), x1: Math.max(...ring.filter((_, i) => !(i % 2))), z0: Math.min(...ring.filter((_, i) => i % 2)), z1: Math.max(...ring.filter((_, i) => i % 2)) }) }
+  private inPond(x: number, z: number) { return this.ponds.some(p => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1 && within([p.ring], x, z) && !p.dry.some(d => within([d], x, z))) }
   /** The foot of a hill: stops wheels, not feet. */
   addSlope(line: number[]) { this.addLine(line, 0, SLOPE, false) }
   /** At the border of the map? */
@@ -140,7 +144,7 @@ export class Collision {
 
   isFree(x: number, z: number, radius: number) {
     const moved = this.push({ x, z }, radius)
-    return moved.x === 0 && moved.z === 0 && !this.overWater(x, z)
+    return moved.x === 0 && moved.z === 0 && !this.overWater(x, z) && !this.inPond(x, z)
   }
 
   onBridge(x: number, z: number) { return within(this.deck, x, z) }

@@ -58,7 +58,7 @@ import { addRampart, Rampart } from '../src/rampart'
 import { MARKET_GATE, PILLARS, PLANO } from '../src/veronicas'
 import { FLORES } from '../src/flores'
 import { FLORES_FOUNTAIN, FLORES_LAMPS, floresTables, FlowerSquare, plantFlores } from '../src/flowersquare'
-import { ABOVE, alongRedonda, furnished, jail, LAWN, MALECON as GROUND, onFlores } from '../src/places'
+import { ABOVE, alongRedonda, furnished, jail, LAWN, MALECON as GROUND, onFlores, SEDA } from '../src/places'
 import { BRIDGE_LAMPS, Bridges, nuevo, widenBridge } from '../src/puentes'
 import { CATALINA_LAMPS, CatalinaSquare, catalinaTables, plantCatalina, VIRGIN } from '../src/catalinasquare'
 import { CATALINA } from '../src/catalina'
@@ -68,6 +68,9 @@ import { EULALIA } from '../src/eulalia'
 import { EULALIA_LAMPS, EulaliaSquare, plantEulalia } from '../src/eulaliasquare'
 import { plantCentre, VisitCentre } from '../src/visitcentre'
 import { guardJuan, JUAN_LAMPS, SANJUAN } from '../src/sanjuan'
+import { BRIDGES as SEDA_BRIDGES, LAMPS as SEDA_LAMPS, plantSeda, seat, SEATS as SEDA_SEATS, SHORE, TERRACE } from '../src/seda'
+import { SilkGarden } from '../src/sedapark'
+import { NICOLAS } from '../src/nicolas'
 import { at as bay, DOWN, down, guardMalecon, LAMPS as MALECON_LAMPS, plantMalecon, SEATS, spot, STAIRS } from '../src/embankment'
 import { Malecon } from '../src/malecon'
 import { SALZILLO } from '../src/salzillo'
@@ -305,12 +308,12 @@ test('lights never show green to crossing streets at the same time', () => {
 test('every postcard, bar and garage can be reached on foot', () => {
   const { c, w, net } = life(), all = [...cards(c, net), ...spots(c, net)]
   for (const p of all) expect([p, w.isFree(p.x, p.z, 0.4)]).toEqual([p, true])
-  if (!c.sample) { expect(cards(c, net).length).toBe(28); expect(spots(c, net).length).toBeGreaterThanOrEqual(5) }
+  if (!c.sample) { expect(cards(c, net).length).toBe(33); expect(spots(c, net).length).toBeGreaterThanOrEqual(5) }
 })
 test('the tour lists every postcard once, and the signs on the map do not cover each other', () => {
   const { c, net } = life(), all = cards(c, net), ids = WALKS.flatMap(([, l]) => l)
   expect(new Set(ids).size).toBe(ids.length)
-  expect(ids.length).toBe(30) // two of them come with the stadiums
+  expect(ids.length).toBe(35) // two of them come with the stadiums
   for (const p of all) expect(ids).toContain(p.id)
   for (const t of [...WALKS.map(([n]) => n), '7 found', '23 to discover', 'You have found 7 of 30 postcards.']) translate(t)
   expect([...missing]).toEqual(expect.not.arrayContaining(WALKS.map(([n]) => n)))
@@ -1249,7 +1252,7 @@ test('the real houses around the Cathedral stand on their own buildings, and you
       walls += a.idx.length / 3
     }
   }
-  expect(walls).toBeLessThan(1550000) // all tiles with such houses together; what is close by is far less
+  expect(walls).toBeLessThan(1650000) // all tiles with such houses together; what is close by is far less
   // Awnings, cross, fountain and pots: nobody walks into them, and the player gets around them.
   const w = new Collision(c), before = new Collision(c), squares = new Squares(w), clear = (x: number, z: number) => w.isFree(x, z, 0.4)
   expect(squares.group.children.length).toBe(3)
@@ -1724,4 +1727,42 @@ test('Plaza de San Agustín: the museum, its church and San Andrés are drawn in
     for (const b of mine) { let e = 0; for (const r of b.r) for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length, x = (r[i] + r[j]) / 2, z = (r[i + 1] + r[j + 1]) / 2, k = b.e[e++], [ax, az, bx, bz] = o === SALZILLO[0] ? [-854.96, -287.88, -862.41, -324.39] : [-848.21, -262.24, -854.37, -287.94], l = Math.hypot(bx - ax, bz - az), off = Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / l, s = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l; if (off < 1 && s > 0 && s < l) expect([o.name, x, z, k]).toEqual([o.name, x, z, -2]) } }
   }
   for (const [x, z] of [[-855.6, -298], [-858.7, -314.8], [-849.9, -275]]) expect([x, z, w.isFree(x, z, 0.4)]).toEqual([x, z, true])
+}, 60000)
+
+test('Jardín de la Seda: the water cannot be entered, bridges, terrace and stage can, and every path is free', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  if (!addOldTown(c)) return
+  const before = c.trees.length, planted = c.planted?.length ?? 0; plantSeda(c); expect(c.trees.length).toBe(before); const w = new Collision(c); new SilkGarden(w)
+  const D = 0.25, seen = new Set<string>(), key = (x: number, z: number) => `${Math.round(x / D)},${Math.round(z / D)}`, todo: [number, number][] = [[-928, -529]], wet: number[][] = []
+  // A walk to every place, looking only at the walls: nobody may get into the water
+  const free = (x: number, z: number) => { const m = w.push({ x, z }, 0.3); return !m.x && !m.z }
+  const p0 = (p: [number, number][]) => p[0], inLake = (x: number, z: number) => within(SHORE, x, z) && !within(TERRACE, x, z)
+  seen.add(key(...p0(todo)))
+  while (todo.length) {
+    const [x, z] = todo.pop()!; if (inLake(x, z) && !w.isFree(x, z, 0.3)) wet.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10])
+    for (const [u, v] of [[D, 0], [-D, 0], [0, D], [0, -D]]) { const p = x + u, q = z + v; if (p < -1240 || p > -900 || q < -595 || q > -385 || seen.has(key(p, q)) || !free(p, q)) continue; seen.add(key(p, q)); todo.push([p, q]) }
+  }
+  expect(wet.map(String).slice(0, 12)).toEqual([])
+  const been = (x: number, z: number) => [[0, 0], [D, 0], [-D, 0], [0, D], [0, -D], [D, D]].some(([a, b]) => seen.has(key(x + a, z + b)))
+  for (const [x, z] of [...SEDA_BRIDGES.map(([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]), [-1168, -459.6], [-1177.5, -453.4], seat(0, 0), seat(0.6, 13), seat(-15, 20), [-970, -506], [-1015, -494.2]]) expect([x, z, been(x, z)]).toEqual([x, z, true])
+  for (const [x, z] of [[-962, -545], [-1175, -470], [-1100, -456.8], [-1192, -447], [-951, -530.4]]) expect([x, z, been(x, z)]).toEqual([x, z, false])
+  let last = 0; for (let t = 13; t >= 0; t -= 0.1) { const [x, z] = seat(0.6, t), h = w.stepHeight({ x, z }); expect(h >= last && h - last < 0.2).toBe(true); last = h } expect(last).toBe(0.34)
+  let checked = 0; const bad: number[][] = []
+  for (const o of c.roads) if (!o.c) for (let i = 0; i + 3 < o.p.length; i += 2) { const [a, b, p, q] = o.p.slice(i, i + 4), n = Math.max(1, Math.ceil(Math.hypot(p - a, q - b) / 0.5)); for (let k = 0; k <= n; k++) { const x = a + ((p - a) * k) / n, z = b + ((q - b) * k) / n; if (!within(SEDA, x, z)) continue; checked++; if (!w.isFree(x, z, 0.4)) bad.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10]) } }
+  expect(bad.map(String)).toEqual([]); expect(checked).toBeGreaterThan(1500)
+  expect([SEDA_LAMPS.length > 25, SEDA_SEATS.length > 25]).toEqual([true, true])
+  for (const [x, z] of [...SEDA_LAMPS, ...SEDA_SEATS]) expect([x, z, within(SEDA, x, z), w.isFree(x, z, 0.35), within(SHORE, x, z)]).toEqual([x, z, true, false, false])
+  const own = c.planted!.slice(planted); expect(own.length / 6).toBeGreaterThan(200); for (let i = 0; i < own.length; i += 6) if (within(SHORE, own[i], own[i + 1])) throw new Error(`a plant in the water: ${own[i]} ${own[i + 1]}`)
+  for (let i = 0; i < c.trees.length; i += 2) if (within(SHORE, c.trees[i], c.trees[i + 1])) throw new Error(`a tree in the water: ${c.trees[i]} ${c.trees[i + 1]}`)
+  for (const m of new SilkGarden(new Collision(c)).group.children as Mesh[]) expect(m.geometry.getAttribute('position').array.every(Number.isFinite)).toBe(true)
+}, 120000)
+
+test('San Nicolás and Casa Díaz Cassou are drawn, and you can stand in front of them', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
+  if (!addOldTown(c)) return
+  const w = new Collision(c), net = new Navigation(c), walks = new Sidewalks(net, w)
+  for (const [o, walls] of [[NICOLAS[0], 6], [NICOLAS[1], 2]] as const) { const n = HOUSES.indexOf(o), mine = c.buildings.filter(b => b.own === n); expect([o.name, mine.length > 0, mine.find(b => b.f === n)!.line!.length]).toEqual([o.name, true, walls]) }
+  for (const [x, z] of [[-566, -196], [-583.6, -350], [-594, -203], [-583.8, -338], [-596, -348]]) expect([x, z, w.isFree(x, z, 0.35)]).toEqual([x, z, true])
+  // The streets south of the church are narrow, but people walk there
+  const way = walks.walk({ x: -480, z: -60 }, { x: -586, z: -200 }); expect(way && way.metres < 330).toBe(true)
 }, 60000)

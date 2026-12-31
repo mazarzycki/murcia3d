@@ -34,6 +34,11 @@ const CARDS: [find: string, title: string, fact: string, /** For sights that the
   ['Palacio de San Esteban', 'San Esteban', 'A Jesuit college founded in 1555, now the seat of the regional government. Beside it lies the Arrixaca, a quarter of Islamic Murcia. It was found in 2009, during work on an underground car park.', [-424, -469.4]],
   ['Museo de Bellas Artes de Murcia', 'Museo de Bellas Artes', 'The building by Pedro Cerdán opened in 1910 where a convent had stood. The two old portals in its courtyard come from the Contraste de la Seda, which stood on Plaza de Santa Catalina.', [404, -361.4]],
   ['Centro de Cultura Contemporánea Cárcel Vieja', 'Cárcel Vieja', 'The old provincial prison, in use from 1929 to 1981. After the Civil War thousands of people were held here, and hundreds were shot. Since 2025 it has been a Place of Democratic Memory. Today it shows contemporary art.', [-335.2, -908.7]],
+  ['', 'Paseo del Malecón', 'The top of a wall that kept the floods of the Segura out of the city. Old papers mention it since the 15th century. Today it is a walk between the houses and the old orchards, protected as a monument since 1982.', [-447, 103]],
+  ['Iglesia de San Nicolás de Bari', 'San Nicolás', 'A baroque church built from 1736 to 1743. Diego Mateo Zapata, a physician from Murcia, paid for it. The Inquisition had put him on trial, and the church was to clear his name.', [-566, -196]],
+  ['Casa Díaz Cassou', 'Casa Díaz Cassou', 'The house of the writer Pedro Díaz Cassou, with a round corner of glass and iron. Work began in 1900, but a dispute with the town hall held it up until 1906.', [-583.6, -350]],
+  ['Museo Salzillo', 'Museo Salzillo', 'The museum of the sculptor Francisco Salzillo, who was born in Murcia in 1707. It keeps the groups of figures that he carved for the procession of Good Friday, and a nativity scene with more than 500 small figures.', [-851, -300]],
+  ['', 'Jardín de la Seda', 'A large silk factory worked here until the middle of the 20th century. Its brick chimney still stands beside the lake. The garden opened in 1990, with two lakes, a stream and many kinds of trees.', [-940, -529]],
 ]
 export interface Card extends Vec { id: string; fact: string; /** Its name in the map data. */ place: string }
 export interface Spot extends Vec { name: string; kind: 'garage' | 'delivery' | 'race'; id?: string }

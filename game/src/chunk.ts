@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { City, Ring } from './city'
 import { WATER_Y } from './collision'
+import { LEVEL } from './seda'
 import { isCathedral } from './cathedral'
 import { drawHall, hallOf } from './condomina'
 import { drawFronts, heightOf, lookOf, SPLIT } from './granvia'
@@ -362,7 +363,7 @@ export function buildChunk(o: ChunkData): Chunk {
   const water = new Batch()
   for (const s of o.ground) {
     if (s.k === 'pool') continue // a fountain with its own model, only drawn on the map
-    if (s.k === 'water') water.flat(s.r, WATER_Y, tint.set('#fff'), 0)
+    if (s.k === 'water') water.flat(s.r, s.m === 'pond' ? LEVEL : WATER_Y, tint.set('#fff'), 0)
     else if (s.m && STONES[s.m]) {
       const [c, layer, along = 4, across = 4] = STONES[s.m], [x0, z0, a] = s.t ?? [0, 0, 0], cos = Math.cos(a), sin = Math.sin(a)
       t.flat(s.r, s.m === 'under' ? -0.04 : s.m === 'dug' ? DEEP : s.m === 'lawn' ? LAWN : s.m.startsWith('deck') ? RAISED : 0, tint.set(c), layer, false, (x, z) => [((x - x0) * cos + (z - z0) * sin) / along, ((z - z0) * cos - (x - x0) * sin) / across])

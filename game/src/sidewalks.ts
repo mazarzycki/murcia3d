@@ -107,6 +107,8 @@ export class Sidewalks {
           if (clear(o)) rows.push(o)
           else if (fits(o - 0.1 * s, 0) && clear(o - 0.1 * s)) rows.push(o - 0.1 * s)
         }
+        // Where the walls are crooked, the middle of the street is left. Only in the west: elsewhere everybody would get another way.
+        if (!rows.length && t.w < 6.3 && Math.max(a.x, b.x) < -455) { const o = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6].find(v => fits(v, 0) && clear(v)); if (o !== undefined) rows.push(o) }
       }
       for (const o of rows) {
         let start = spot(from, o), end = spot(d - to, o)

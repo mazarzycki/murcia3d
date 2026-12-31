@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { AVENUE_LAMPS, column, onAvenue } from './avenue'
 import { LAMPS } from './embankment'
+import { LAMPS as SEDA_LAMPS } from './seda'
 import { maleconLamp } from './malecon'
 import type { City } from './city'
 import type { Collision } from './collision'
@@ -138,7 +139,7 @@ export class Lights {
       stand(acorns, join([turned([[0.24, 0], [0.24, 0.14], [0.19, 0.2], [0.19, 0.3], [0.13, 0.36], [0.115, 1.02], [0.14, 1.06], [0.14, 1.12], [0.08, 1.18], [0.052, 3.86], [0.09, 3.9], [0.07, 3.98], [0.15, 4.1], [0.15, 4.14]], C), turned([[0.225, 4.56], [0.2, 4.64], [0.11, 4.72], [0.04, 4.76], [0.055, 4.82], [0, 4.9]], C)]), turned([[0.13, 4.12], [0.2, 4.2], [0.235, 4.32], [0.24, 4.44], [0.215, 4.57]]), new THREE.Vector3(0, 4.36, 0), 15, 3.4, false)
     }
     if (!city.sample) { const [post, glass] = bridgeLamp(); stand(BRIDGE_LAMPS.map(([x, z]): typeof spots[0] => [x, z, 0.28, 0]), post, glass, new THREE.Vector3(0, 4.05, 0), 13, 3.6, true) }
-    if (!city.sample) for (const { list, lift } of LAMPS) { const [post, glass, at] = maleconLamp(); stand(list.map(([x, z, a]): typeof spots[0] => [x, z, a, 0]), post, glass, at, 14, 3.6, true, lift) }
+    if (!city.sample) for (const { list, lift } of [...LAMPS, { list: SEDA_LAMPS, lift: 0 }]) { const [post, glass, at] = maleconLamp(); stand(list.map(([x, z, a]): typeof spots[0] => [x, z, a, 0]), post, glass, at, 14, 3.6, true, lift) }
     // The street is narrow: only the lanterns of the west side draw their light on the ground.
     if (!city.sample) for (const [list, y, flowers] of LANTERNS) { const [iron, glass, at] = lantern(y, flowers); stand(list.map(([x, z, a]): typeof spots[0] => [x, z, a, Math.sin(a) > 0 ? 3.1 : -1]), iron, glass, at, 9.5, 2.6, true) }
     // Coloured columns between the planes: every second one draws its light on the ground.

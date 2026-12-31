@@ -46,6 +46,13 @@ export const TOURS: Tour[] = [
     { id: 'Museo de Bellas Artes', text: 'Look into the courtyard: the two old portals come from the Contraste de la Seda. It once stood on Plaza de Santa Catalina, where our walk began.' },
     { id: 'Cárcel Vieja', text: 'Contemporary art lives in this old prison today. Take a quiet moment here. After the Civil War thousands of political prisoners were held in it, and hundreds of them were shot.' },
   ] },
+  { id: 'Silk, saints and a flood wall', about: 'To the west, from the Malecón to the garden of silk', metres: 1380, stops: [
+    { id: 'Paseo del Malecón', text: 'We start at the white steps in front of the Malecón. Go up if you like: on one side you see the city, on the other the garden that was once orchards. Then follow the green arrows to the north.' },
+    { id: 'San Nicolás', text: 'This is the side door. Look up at the round stone: that is Saint Nicholas. The friar Antonio de San José began the church, and José Pérez Descalzo, an architect of the king, finished both fronts.' },
+    { id: 'Casa Díaz Cassou', text: 'José Antonio Rodríguez designed this house long before the Casa Cerdá and the Alegría de la Huerta. Pedro García del Bosque painted its rooms in 1907 and 1908.' },
+    { id: 'Museo Salzillo', text: 'The museum opened in 1960 beside the church of Jesús. The figures of Salzillo stand there all year. On the morning of Good Friday they are carried through the streets.' },
+    { id: 'Jardín de la Seda', text: 'The end of our walk, and of the silk. Before the factory a convent of San Diego stood here. Walk around the lake, cross the bridge and look for the ducks.' },
+  ] },
   { id: 'The Real Murcia route', about: 'Three grounds of the club. Take the tram to the last one', metres: 2100, tram: true, stops: [
     { id: 'Plaza de Toros', text: 'The bullring is from 1887. In 1924 football moved in next door. Follow the green arrows to the old ground, it is only a few steps.' },
     { id: 'La Condomina', text: 'Real Murcia opened this ground at Christmas 1924, against Martinenc of Barcelona. The last match was in November 2006. The name comes from a drain that ran to the Segura beside the pitch.' },
