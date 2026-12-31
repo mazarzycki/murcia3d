@@ -38,7 +38,7 @@ function pavingSeam(ground,x,z) {
 export function checkFloors(g, ground, report) {
   const { world, audit, rock } = g, mask = audit.STREET | audit.THINGS
   const land = new Ground(), steps = new Ground(), wall = new Ground()
-  for (const mesh of audit.malecon?.group.children ?? []) if (mesh.geometry?.attributes.position) indexMesh(meshArrays(mesh),wall)
+  for (const place of [audit.malecon, audit.silk]) for (const mesh of place?.group.children ?? []) if (mesh.geometry?.attributes.position) indexMesh(meshArrays(mesh),wall)
   if (rock) for (const mesh of rock.group.children) indexMesh(meshArrays(mesh),mesh.userData.reach ? steps : land)
   // Only keep the first bad point per small patch, even when several routes cross it.
   const seen = new Set()
@@ -63,7 +63,7 @@ export function checkFloors(g, ground, report) {
         const h = mesh.below(x,z,y+0.5)
         if (h !== null && (surface === null || h > surface)) surface = h
       }
-      if (y > 0) { // stairs of the Malecón
+      if (y > 0) { // stairs of the Malecón, stage in the Jardín de la Seda
         const h = wall.below(x,z,y+0.05)
         if (h !== null && (surface === null || h > surface)) surface = h
       }

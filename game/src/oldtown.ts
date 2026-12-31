@@ -20,6 +20,7 @@ import { ESTEBAN } from './sanesteban'
 import { MUBAM } from './mubam'
 import { PRISON } from './prison'
 import { SANJUAN } from './sanjuan'
+import { NICOLAS } from './nicolas'
 import { SALZILLO } from './salzillo'
 import { PLANO } from './veronicas'
 import { RIVERSIDE } from './river'
@@ -506,7 +507,7 @@ export const HOUSES: House[] = [
   { name: 'seminary, east part', s: 232, at: [8, 60], far: 22, h: h => (h > 12 ? 15.2 : h), side: '#cf9a66', fronts: [[[[19, 63], [9, 52]], seminary(null)]] },
   { name: 'white balconies', footprint: setBack(0.88, [0, 1]), s: 93, at: [-157, -18], far: 22, h: h => (h < 24 ? 23 : h), side: '#dedcd4', fronts: [[[[-168, -9], [-146, -17]], roundWhite], [[[-146, -17], [-145, -20], [-147, -26], [-149, -28]], roundWhite]] },
   ...NORTH, ...SOUTH, ...CENTRE, ...RIVERSIDE, ...RONDA, ...PLANO, ...FLORES, ...PUENTE, ...CATALINA, ...CLARA, ...EULALIA, CAYETANO, ...SANJUAN, ...ESTEBAN, ...MUBAM, ...PRISON, ...CIRCULAR, ...TRAPERIA, ...ALFONSO, ...LEARNING,
-  ...SALZILLO,
+  ...SALZILLO, ...NICOLAS,
 ]
 /** The round tower with its dome at the corner of Calle Barrionuevo. */
 function domeOn(t: Batch, corner: (x: number, z: number) => P2) {

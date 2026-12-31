@@ -33,7 +33,7 @@ const TRAITS: Record<Kind, { max: number; size: number; solid?: boolean; printed
 }
 const CELL = 40, REACH = 135
 /** How far a parked one reaches: to the left and right, back and front. They are much longer than the circle for bumping into them. */
-const LONG: Partial<Record<Kind, [number, number, number, number]>> = { scooter: [-0.25, 0.46, -0.95, 0.98], motorbike: [-0.25, 0.56, -1.02, 1.1], kick: [-0.14, 0.4, -0.56, 0.57] }
+const LONG: Partial<Record<Kind, [number, number, number, number]>> = { scooter: [-0.27, 0.48, -0.97, 1], motorbike: [-0.27, 0.58, -1.04, 1.12], kick: [-0.16, 0.42, -0.59, 0.6] }
 
 const cyl = (r1: number, r0: number, h: number, x: number, y: number, z: number, c: string, n = 10) => tinted(new THREE.CylinderGeometry(r1, r0, h, n).translate(x, y + h / 2, z), c)
 const leaves = (n: number, x: number, y: number, z: number, wide: number, tall: number, size: number, hues: string[], seed: number) => {

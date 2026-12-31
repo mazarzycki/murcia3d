@@ -144,14 +144,14 @@ These are candidates for review, not a bug count. The checker no longer flagged 
 - [x] Traffic, pedestrians, taxi and delivery in the new streets, and new surroundings behind them
 - [x] Museo Salzillo and the church of Nuestro Padre Jesús beside it, on Plaza de San Agustín, with San Andrés next door
 - [x] Paseo del Malecón with its wall, palms and garden, and the small park in front of the market of Verónicas
-- [ ] Jardín de la Seda with the old factory chimney
-- [ ] Casa Díaz Cassou and the church of San Nicolás, which are now a few metres outside
-- [ ] Four or five postcards and a seventh guided walk
-- [x] Memory and speed measured again, because the map file grows (again after the museum and the garden)
+- [x] Jardín de la Seda with the old factory chimney, two lakes, a stream, the auditorium and the café
+- [x] Casa Díaz Cassou and the church of San Nicolás
+- [x] Five postcards and a seventh guided walk, from the Malecón to the Jardín de la Seda
+- [x] Memory and speed measured again, because the map file grows (again after each part)
 
 **Done when:** you walk from Plaza de las Flores to the Museo Salzillo without a border, and all new texts have a source.
 
-**Split:** first the plain streets (done on 31 December 2026, in the test version first), then the museum and the Malecón, then the garden and the house.
+**Split:** the plain streets, then the museum and the Malecón, then the garden, the church and the house, all built on 31 December 2026. Left for later: the monument with a lion on the Malecón, because its place is not known.
 
 ## 4. Seven more places on today's map
 
