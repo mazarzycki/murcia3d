@@ -65,7 +65,8 @@ If time gets short, move step 5 forward and do step 4 afterwards.
 - [x] Start on Low on phones that do not report memory, unless a graphics setting was saved
 - [x] Share city and motorway textures, use smaller textures on Low and pack the colours and indices of street geometry
 - [x] 29 December: Marek found the local test build playable on an iPhone. Settings showed 29 frames per second on Low. The memory changes and iPhone message went to `main` that day.
-- [ ] Confirm ten minutes of play on the iPhone 15 without a crash or reload, including a trip to Nueva Condomina and back, before removing the warning.
+- [x] 31 December: Marek played 12 minutes on the iPhone, by motorcycle from the Cathedral to Nueva Condomina and back, and half way to Monteagudo. Smooth all the time, 51 frames per second on Low in the last minute (29 on 29 December). High and Ultra were not tried
+- [ ] Take out the iPhone warning, or make it softer
 - [x] Until it works: a friendly message on iPhones before anything big is loaded (`iphone.ts`, in the test version since 28 December). Take it out when the memory is solved
 
 **Slow computers:** a Linux PC with Intel UHD Graphics (Jasper Lake) gets 19 pictures per second on Low in full screen and 25 in a small window. So pixels are not the main cost there. Goal: 30 in full screen.
