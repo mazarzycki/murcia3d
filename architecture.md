@@ -30,7 +30,7 @@
 | Main page with city flight, settings, help and About | Built |
 | Day and night, lit windows, street lamps, headlights | Built |
 | English and Spanish | Built |
-| Murcia album: 35 postcards with facts, 18 dishes that you eat in bars, cafés, restaurants and bakeries all over the city; signs on both maps, listed as walks on the About page | Built |
+| Murcia album: 37 postcards with facts, 18 dishes that you eat in bars, cafés, restaurants and bakeries all over the city; signs on both maps, listed as walks on the About page | Built |
 | Puente Viejo, Puente Nuevo, bus stops, taxi ranks, Christmas lights | Built, simplified |
 | Graphics setting: high or low | Built, in the menu |
 | Sound: engine, traffic, steps, crashes, horn, river, birds, Cathedral bells | Built from 63 public domain recordings (CC0) |
@@ -189,6 +189,9 @@ murcia-open-world/
     │   ├── malecon.ts            Malecón: walls, stairs, gate, white steps and lamps
     │   ├── maleconpark.ts        Garden of the Malecón and the small park in front of the market
     │   ├── nicolas.ts            Church of San Nicolás and Casa Díaz Cassou, as real houses
+    │   ├── merced.ts             Universidad, Campus de la Merced: front, tower, open cloister with its garden and the paths into it
+    │   ├── mercedchurch.ts       Church of La Merced, as a real house
+    │   ├── circo.ts              Teatro Circo: entrance in the block of flats and the round roof behind it
     │   ├── seda.ts               Jardín de la Seda: where everything stands, plants, shore and what stops you
     │   ├── sedapark.ts           Jardín de la Seda: chimney, banks, bridges, auditorium, café, playground, ducks
     │   ├── traperia.ts           The houses of Calle Trapería between Santo Domingo and the Cathedral, as real houses
@@ -334,7 +337,7 @@ This is not legal advice.
 - `chunk.ts` packs colours and normals into three bytes each. Positions and surface codes stay at full float precision. Indices use 16 bits unless a batch has more than 65,535 vertices; WebGL reserves index 65,535.
 - `coach.ts`: six steps (walk, look, get in, drive, map, Lola). Each waits until you did it. `hail` in `main.ts` brings a parked taxi to the nearest kerb. Settings > First steps shows it again.
 - `cab.ts`: the Taxi button on the map. `stop` finds where you get out: the pavement of the nearest street for cars, or a footpath a few steps from the place. `exact` is only for the test version, where a ride is free and goes exactly to the point you tapped, also on the rock. `callCab`, `travel` and `arrive` in `main.ts` do the ride: dark, the clock runs, light again when the streets are loaded. `depart` in `traffic.ts` lets the taxi drive away.
-- `tours.ts`: `TOURS` holds the seven walks. A stop is the name of a postcard, or any name with `at`. `Guide` keeps the walk in the wallet (`walk`, and `stamps` for finished ones). Work, missions, races and matches come first; afterwards `plan` goes back to the walk. On foot the way comes from `Sidewalks.walk` (pavements and crossings), in a car from `Navigation.route`. The About page groups the postcards by walk (`WALKS`).
+- `tours.ts`: `TOURS` holds the eight walks. A stop is the name of a postcard, or any name with `at`. `Guide` keeps the walk in the wallet (`walk`, and `stamps` for finished ones). Work, missions, races and matches come first; afterwards `plan` goes back to the walk. On foot the way comes from `Sidewalks.walk` (pavements and crossings), in a car from `Navigation.route`. The About page groups the postcards by walk (`WALKS`).
 - `fans.ts`: one picture of 2048 by 1280 points holds all motifs. `BOARDS` and `SHEETS` were chosen with a search over the map (free ground beside wide roads, not on the tram; blind walls that can be seen from the street) and then looked at one by one.
 - For recessed entrances, solid fronts, steps and pavements, see [Ground and walking routes](#ground-and-walking-routes).
 - `hill.ts`: the rock of Monteagudo. `hill.bin` (113 KB) is a grid of heights every 3 m, made by `build_hill.py` from the official heights.
@@ -397,6 +400,8 @@ This is not legal advice.
 - `salzillo.ts`: more entries of `HOUSES`. `near` lets a straight front replace walls of the map that stand up to 0.9 m in front of it, because the land registry shows the portals; the short walls at their sides go too. `onDoorstep` in `places.ts` keeps posters and benches away from the three doors.
 - The Jardín de la Seda: `seda.py` cuts the ground, `seda.ts` has the same shore (a test compares them). Its lakes are not part of the river: `last` takes them out of `river`, `deck` and `rails`, and the material `pond` of the ground `water` is drawn at `LEVEL`, just below the grass. Nobody can fall in: the stones of `BANK` run up to the railings of the bridges, and `addPond` in `collision.ts` keeps things from being put into the water. The builder chooses its trees before the garden is cut out, so every tree in the city keeps its number, and `plantSeda` moves those that stand in the way.
 - `nicolas.ts`: two more entries of `HOUSES`. The church is one low house; nave, crossing, drum and tower stand on it as free fronts (`walls`, in metres along and behind the main front). The round corner of the house is drawn in seven flat pieces (`turn`).
+- `merced.ts`: one entry of `HOUSES` for the whole convent, drawn in metres east and north of its main door (`merced(e, n)`). `addMerced` runs before the houses and the footpaths, like `addMuseum`: it opens the walls for collisions (`foot` of two buildings), lays lawns and sand in the courtyard, adds the paths around the galleries, and moves five trees of the map inside the courtyard without changing their numbers. `arcade` draws one side of the courtyard, `gallery` the wall behind it with its ceilings. `Cloister` has hedges, the well and the low walls that stop you. No lamps or benches are put there (`CLOISTER` in `places.ts`).
+- A stop of a walk with `at` is no postcard, for example the church of La Merced. `WALKS` leaves it out.
 - `sidewalks.ts`: in the west, people use the middle of a narrow street with crooked walls; without that the streets south of San Nicolás had no way on foot.
 - `jets.ts`: streams of water as ribbons along the path of the drops, and the surface of basins.
 - The paving of these squares comes with the map: `old_town.py`, `santo_domingo.py` and `floridablanca.py` cut it into shapes that do not overlap, `m` names the stone (`STONES` in `chunk.ts`), `t` says how its pattern lies. Streets with `m` have no kerbs.

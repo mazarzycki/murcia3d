@@ -256,6 +256,24 @@ San Nicolás de Bari and Casa Díaz Cassou (`game/src/nicolas.ts`), checked on 3
 - Guessed: all heights (tower of the church about 33 m with its cross, house about 13 m without the round top), the eastern and northern walls of the church, the number of windows on the yellow side of the house, the walls towards the yards.
 - No photo is in the game.
 
+Teatro Circo (`game/src/circo.ts`), checked on 1 January 2027.
+
+- Opened on 5 November 1892. The architect was Justo Millán, who also built the bullring and worked on the Teatro Romea after its fires. The businessman Enrique Villar had it built, and it was first called Teatro Circo Villar. It became a cinema, closed in 1984, stood empty for 27 years and opened again in 2011 as a theatre of the city ([history](https://www.teatrocircomurcia.es/historia.php) and [building](https://www.teatrocircomurcia.es/edificio.php) on its own site, [Spanish Wikipedia](https://es.wikipedia.org/wiki/Teatro_Circo_(Murcia)), [My Murcia](https://mymurcia.com/en/murcia/info/1313-what-to-see/circus-theatre)).
+- Left out because the sources are doubtful: columns 32 metres high and a roof 40 metres wide, from a newspaper of 1891.
+- Outlines come from the land registry, the red roof with its many sides and the small raised top from the official aerial photograph (PNOA), the entrance from "Teatro Circo Murcia 2014" and "Teatro Circo Murcia 2014 Fachada" on Wikimedia Commons.
+- Guessed: where the entrance lies along the block of flats, all heights, the windows of the flats, the walls and doors towards the lanes. The posters and the programme are invented and have no words. The inside is closed.
+
+La Merced (`game/src/merced.ts`, `game/src/mercedchurch.ts`), checked on 1 January 2027.
+
+- Cloister: designed by Pedro Monte de Isla, master of works of the diocese. In February 1604 the mason Pedro Milanés got the order for 72 Tuscan columns of marble from the Sierra de los Filabres. The courtyard is 23 metres square and has 24 spouts; it was still not finished in 1619 ([Conesa Serrano](https://dialnet.unirioja.es/descarga/articulo/2656766.pdf), [Spanish Wikipedia](https://es.wikipedia.org/wiki/Iglesia_de_la_Merced_(Murcia))). An older note here named "Pedro Montero", that was wrong.
+- House: the convent was sold after 1835. The front on Calle Santo Cristo is from the Marist school of 1927 by Rafael Castillo. The university has been here since October 1935 ([Myrtia 2025](https://revistas.um.es/myrtia/article/view/686161)). In 1937 it was a hospital of the International Brigades, named after Federica Montseny.
+- Church: begun in 1705, front made from 1711 to 1713, with the Virgen de los Remedios in the upper niche and saints of the order. The order collected money to free Christian prisoners ([Spanish Wikipedia](https://es.wikipedia.org/wiki/Iglesia_de_la_Merced_(Murcia))).
+- Outlines come from the land registry, roofs and piers from the official aerial photograph (PNOA), fronts and cloister from photographs on Wikimedia Commons: "Murcia - Universidad de Murcia, Campus de la Merced, Facultad de Derecho 1, 2 and 4", "Murcia UniversityCloister", "Hospital Federica Montseny de Murcia 01, 03 and 04", "Murcia - Iglesia Conventual de la Merced 01 and 02".
+- Deduced: seven arches on each side and floor. It fits 72 columns on two floors and the 24 spouts.
+- Simplified: the carvings of both fronts, the arms, the iron work. The columns at the corners stand closer than three in a group. The flags are not there, and the Latin plate at the door has no words.
+- Guessed: the way from the door to the cloister, its open door, all heights, the doors and windows inside the galleries, the lanterns, the palms in the courtyard (the map shows five trees, not their kind), the wings towards the campus, the side of the church towards the lane, and the zebra crossing in front of the door.
+- No photo is in the game.
+
 Removed: "the red letters are three metres tall". The town hall announced three metres [before they were built](https://web.murcia.es/noticia/la-plaza-circular-se-convertira-en-uno-de-los-hitos-de-entrada-murcia), but no source confirms the real size.
 
 Invented on purpose: the story and its people, the matches and guest teams, all shop names, all menus and prices, and the simplified interiors.

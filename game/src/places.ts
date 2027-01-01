@@ -23,6 +23,8 @@ export const SEDA: P2[] = [[-917.1, -544.1], [-935.9, -566.1], [-938.1, -564.4],
 /** Around the excavation, the palace and the church. */
 const ESTEBAN: P2[] = [[-526, -555], [-428, -579], [-393, -549], [-391, -462], [-417, -455], [-419, -434], [-455, -430.4], [-490, -424], [-507, -446], [-513, -497], [-526, -500]]
 const MUSEUM: P2[] = [[370, -354], [380.6, -347.2], [405.8, -357.3], [414.6, -346], [425, -350.6], [421, -361], [416, -371.6], [392, -380], [406.75, -366], [384.3, -356.4], [374.9, -352.4]]
+/** The cloister of La Merced, with the way in from the street. */
+const CLOISTER: P2[] = [[106.4, -426.6], [105.5, -432.6], [109.6, -433.2], [111.9, -458.0], [144.1, -462.7], [149.1, -429.1], [116.8, -424.3], [110.4, -427.2]]
 /** The old prison: metres along its front (u) and to the north (v). */
 export const jail = (u: number, v: number): P2 => [-354.3 + u * 0.9645 - v * 0.264, -908.2 - u * 0.264 - v * 0.9645]
 const JAIL: P2[] = [jail(-21, -4.6), jail(53.4, -4.6), jail(53.4, 114), jail(-16.5, 114), jail(-16.5, 37), jail(-21, 37)]
@@ -34,6 +36,6 @@ export const onCatalina = (x: number, z: number) => inside(CATALINA, x, z)
 const SAINTS: P2[] = [[-846, -261.8], [-841.5, -262.7], [-856.5, -326], [-861.5, -325]]
 export const onDoorstep = (x: number, z: number) => inside(SAINTS, x, z)
 /** On any of these squares. */
-export const furnished = (x: number, z: number) => [FLORES, CATALINA, CLARA, EULALIA, MONTEAGUDO, JUAN, ESTEBAN, MUSEUM, JAIL, MALECON, ABOVE, SEDA].some(a => inside(a, x, z)) || Math.hypot(x + 198.2, z + 937.6) < 68.5 // the last one is Plaza Circular
+export const furnished = (x: number, z: number) => [FLORES, CATALINA, CLARA, EULALIA, MONTEAGUDO, JUAN, ESTEBAN, MUSEUM, JAIL, MALECON, ABOVE, SEDA, CLOISTER].some(a => inside(a, x, z)) || Math.hypot(x + 198.2, z + 937.6) < 68.5 // the last one is Plaza Circular
 /** Rails and flower beds between the path and the traffic on Plaza Circular: people cross them only on the footpaths. */
 export const alongRedonda = (x: number, z: number) => { const d = Math.hypot(x + 198.2, z + 937.6); return d > 59.2 && d < 71 }
