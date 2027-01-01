@@ -55,6 +55,7 @@ import { ClaraSquare, plantClara } from './clarasquare'
 import { EulaliaSquare, plantEulalia } from './eulaliasquare'
 import { addDig, Dig } from './dig'
 import { addMuseum, guardMuseum, plantMuseum } from './mubam'
+import { addMerced, Cloister, plantMerced } from './merced'
 import { guardPrison, plantPrison } from './prison'
 import { guardJuan } from './sanjuan'
 import { guardEsteban } from './sanesteban'
@@ -133,8 +134,8 @@ async function start() {
   const [city, hill] = await Promise.all([loadCity(n => bar.to(0.04 + n * 0.5)), loadHill(), loadMaterials()]), rock = city.sample ? null : hill, horizon = city.sample ? null : await loadHorizon(!rock)
   bar.to(0.74, 5, tr('Building the city'))
   await bar.breathe()
-  const hasGround = addStadium(city), hasRing = addBullring(city) && addRingside(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), isOld = (addMuseum(city), addOldTown(city)), hasPit = isOld && addRampart(city)
-  if (isOld) { plantSquares(city); plantGarden(city); plantGlorieta(city); plantBanks(city); plantFlores(city); plantCatalina(city); plantClara(city); plantEulalia(city); plantCentre(city); addDig(city); plantMuseum(city); plantPrison(city); plantAvenue(city); plantMalecon(city); plantSeda(city); widenBridge(city) }
+  const hasGround = addStadium(city), hasRing = addBullring(city) && addRingside(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), isOld = (addMuseum(city), addMerced(city), addOldTown(city)), hasPit = isOld && addRampart(city)
+  if (isOld) { plantSquares(city); plantGarden(city); plantGlorieta(city); plantBanks(city); plantFlores(city); plantCatalina(city); plantClara(city); plantEulalia(city); plantCentre(city); addDig(city); plantMuseum(city); plantPrison(city); plantAvenue(city); plantMalecon(city); plantSeda(city); plantMerced(city); widenBridge(city) }
   const world = new Collision(city)
   /** Street entrances have steps; the rock of Monteagudo has its own terrain. */
   const rise = (p: { x: number; z: number }) => world.stepHeight(p) || (rock?.at(p.x, p.z) ?? 0)
@@ -182,6 +183,7 @@ async function start() {
   const avenue = isOld ? new Avenue(world) : null; if (avenue) scene.add(avenue.group)
   const malecon = isOld ? new Malecon(world) : null; if (malecon) scene.add(malecon.group)
   const silk = isOld ? new SilkGarden(world) : null; if (silk) scene.add(silk.group)
+  const cloister = isOld ? new Cloister(world) : null; if (cloister) scene.add(cloister.group)
   if (dig) { scene.add(dig.group); guardJuan(world); guardEsteban(world); guardMuseum(world); guardPrison(world) }
   for (const m of scenery.standOut) cut(world, m.geometry.getAttribute('position').array, m.geometry.index?.array ?? null)
   // Where people walk comes first: the lamps stand beside it.
@@ -1889,7 +1891,7 @@ async function start() {
     bikes.draw(cars, eye, dt)
     signals.draw(scene, eye)
     tram.draw(eye, daylight.night)
-    plaza?.draw(eye, now / 1000, daylight.night); redonda?.draw(eye, daylight.night); avenue?.draw(eye, player); malecon?.draw(eye); silk?.draw(eye, now / 1000)
+    plaza?.draw(eye, now / 1000, daylight.night); redonda?.draw(eye, daylight.night); avenue?.draw(eye, player); malecon?.draw(eye); silk?.draw(eye, now / 1000); cloister?.draw(eye)
     squares?.draw(eye, driving ?? player, now / 1000)
     gardens?.draw(eye)
     florida?.draw(eye, now / 1000)

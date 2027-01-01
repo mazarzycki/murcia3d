@@ -53,6 +53,12 @@ export const TOURS: Tour[] = [
     { id: 'Museo Salzillo', text: 'The museum opened in 1960 beside the church of Jesús. The figures of Salzillo stand there all year. On the morning of Good Friday they are carried through the streets.' },
     { id: 'Jardín de la Seda', text: 'The end of our walk, and of the silk. Before the factory a convent of San Diego stood here. Walk around the lake, cross the bridge and look for the ducks.' },
   ] },
+  { id: 'Evening walk past two theatres', about: 'From the Teatro Romea to the cloister of La Merced', metres: 540, stops: [
+    { id: 'Teatro Romea', text: 'This walk is nicest at dusk, when the lamps come on. The theatre behind you burned twice, and the architect Justo Millán helped it back to life. Remember his name, and follow the green arrows.' },
+    { id: 'Teatro Circo', text: 'Here he is again: Justo Millán designed this theatre for the businessman Enrique Villar, and the street is named after him. You only see the entrance here. The round hall with its red roof is hidden behind the houses.' },
+    { id: 'Iglesia de la Merced', at: [108, -405.6], text: 'This front was carved from 1711 to 1713. The friars of La Merced collected money to free Christian prisoners. In the upper niche stands the Virgen de los Remedios. Now go through the open door of the university.' },
+    { id: 'Campus de la Merced', text: 'Listen, how quiet it is. Pedro Monte designed this courtyard, with columns of marble from the Sierra de los Filabres. In the Civil War the house was a hospital of the International Brigades. Our walk ends here.' },
+  ] },
   { id: 'The Real Murcia route', about: 'Three grounds of the club. Take the tram to the last one', metres: 2100, tram: true, stops: [
     { id: 'Plaza de Toros', text: 'The bullring is from 1887. In 1924 football moved in next door. Follow the green arrows to the old ground, it is only a few steps.' },
     { id: 'La Condomina', text: 'Real Murcia opened this ground at Christmas 1924, against Martinenc of Barcelona. The last match was in November 2006. The name comes from a drain that ran to the Segura beside the pitch.' },
@@ -68,7 +74,7 @@ export const TOURS: Tour[] = [
 /** The tour as the About page lists it: every postcard once, in the walk where it comes first. */
 export const WALKS: [title: string, ids: string[]][] = (() => {
   const seen = new Set<string>()
-  return TOURS.map(t => [t.id, t.stops.map(s => s.id).filter(id => !seen.has(id) && !!seen.add(id))] as [string, string[]])
+  return TOURS.map(t => [t.id, t.stops.filter(s => !s.at).map(s => s.id).filter(id => !seen.has(id) && !!seen.add(id))] as [string, string[]])
 })()
 
 export interface Leg { /** Number of the walk in TOURS. */ tour: Tour; /** The stop you are heading for, from 0. */ n: number }

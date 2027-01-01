@@ -37,6 +37,8 @@ const CARDS: [find: string, title: string, fact: string, /** For sights that the
   ['', 'Paseo del Malecón', 'The top of a wall that kept the floods of the Segura out of the city. Old papers mention it since the 15th century. Today it is a walk between the houses and the old orchards, protected as a monument since 1982.', [-447, 103]],
   ['Iglesia de San Nicolás de Bari', 'San Nicolás', 'A baroque church built from 1736 to 1743. Diego Mateo Zapata, a physician from Murcia, paid for it. The Inquisition had put him on trial, and the church was to clear his name.', [-566, -196]],
   ['Casa Díaz Cassou', 'Casa Díaz Cassou', 'The house of the writer Pedro Díaz Cassou, with a round corner of glass and iron. Work began in 1900, but a dispute with the town hall held it up until 1906.', [-583.6, -350]],
+  ['Teatro Circo', 'Teatro Circo', 'A round theatre by the architect Justo Millán, opened in November 1892. Later it became a cinema, which closed in 1984. It stood empty for 27 years and opened again in 2011.', [18, -442.9]],
+  ['Campus de la Merced', 'Campus de la Merced', 'The cloister of an old convent. In 1604 a mason got the order for its 72 marble columns. The University of Murcia has been in this house since 1935.', [116.5, -442.1]],
   ['Museo Salzillo', 'Museo Salzillo', 'The museum of the sculptor Francisco Salzillo, who was born in Murcia in 1707. It keeps the groups of figures that he carved for the procession of Good Friday, and a nativity scene with more than 500 small figures.', [-851, -300]],
   ['', 'Jardín de la Seda', 'A large silk factory worked here until the middle of the 20th century. Its brick chimney still stands beside the lake. The garden opened in 1990, with two lakes, a stream and many kinds of trees.', [-940, -529]],
 ]
@@ -56,7 +58,7 @@ export function cards(city: City, net: Navigation): Card[] {
       if (r) { const i = Math.floor(r.p.length / 4) * 2; at = { x: r.p[i], z: r.p[i + 1] } }
     }
     if (!at) continue
-    const s = id === 'Cathedral' ? { x: city.spawn[0] + 22, z: city.spawn[1] - 2 } : id === 'Cristo de Monteagudo' ? VIEW : net.spot(at, false)
+    const s = id === 'Cathedral' ? { x: city.spawn[0] + 22, z: city.spawn[1] - 2 } : id === 'Cristo de Monteagudo' ? VIEW : id === 'Teatro Circo' ? at : net.spot(at, false) // the theatre: on the pavement at its doors, not in the street
     result.push({ id, fact, place: find, x: s.x, z: s.z })
   }
   return result
