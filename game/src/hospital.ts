@@ -56,7 +56,8 @@ export class HospitalBridge {
       // ---- the arch, a tube that gets a little thicker towards its feet
       const N = 40, arch = Array.from({ length: N + 1 }, (_, i) => archAt(-1 + (2 * i) / N))
       for (let i = 0; i < N; i++) { const [p, q] = [arch[i], arch[i + 1]], r = 0.27 + 0.07 * Math.abs(-1 + (2 * i + 1) / N); big.push(bar(P(p[0], k * p[1], p[2]), P(q[0], k * q[1], q[2]), r, WHITE, 12)) }
-      for (const i of [1, 2, 3]) for (const t of [-1 + (2 * i) / N, 1 - (2 * i) / N]) { const [s, u, y] = archAt(t); big.push(tinted(new THREE.SphereGeometry(0.335, 10, 8).translate(...P(s, k * u, y)), WHITE)) } // the joints near the feet bend most
+      for (const t of [-1, 1]) { const p = archAt(t), q = archAt(t * 1.025); big.push(bar(P(p[0], k * p[1], p[2]), P(q[0], k * q[1], q[2]), 0.34, WHITE, 12)) } // the tube goes on into the base, or its end would be an open hole
+      for (const i of [0, 1, 2, 3]) for (const t of [-1 + (2 * i) / N, 1 - (2 * i) / N]) { const [s, u, y] = archAt(t); big.push(tinted(new THREE.SphereGeometry(0.335, 10, 8).translate(...P(s, k * u, y)), WHITE)) } // the joints near the feet bend most
       // ---- ribs on both sides of the base, and two crossing rows of cables from each side to the arch
       const fix = (s: number, side: number, slope: number, u: number, y: number) => { const t = (s * 0.94 + slope) / SPAN; if (Math.abs(t) > 0.965) return; const [c, o, h] = archAt(t); if (h > 1.3) cables.push(bar(P(s, k * u, y), P(c, k * (o + side * 0.2), h - 0.1), 0.034, WHITE, 4)) }
       for (let s = -21.6; s <= 21.61; s += 1.6) {

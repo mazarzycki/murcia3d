@@ -2,7 +2,7 @@
 
 What we can build next in Murcia Open World, in the order we recommend.
 
-**Updated:** 31 December 2026. What the game can do today is in [architecture.md](architecture.md). Sources for real places are in [FACTS.md](FACTS.md).
+**Updated:** 2 January 2027. What the game can do today is in [architecture.md](architecture.md). Sources for real places are in [FACTS.md](FACTS.md).
 
 ## How we work
 
@@ -165,9 +165,9 @@ Each one needs a real look, a checked text in two languages, a postcard and a pl
 
 - [x] Part A: Teatro Circo, the university of La Merced with its cloister, which you can walk into, and the church beside it; two postcards and an eighth guided walk
 - [x] Part B: the barracks around their square with the white water tower (the map now ends 90 metres further west there), the science museum with its leaning painted walls, the church of El Carmen as a stop; three postcards and a ninth guided walk
-- [ ] Part C
+- [x] Part C: Puente del Hospital with the white arches of Calatrava, one postcard, and a new first stop of the river walk; a sign and a stop for the lost Arab baths in Islamic Murcia
 
-**Done when:** the album has 41 postcards (37 after part A, 40 after part B) and none of them stands in front of a plain house.
+**Done when:** the album has 41 postcards (37 after part A, 40 after part B, 41 after part C) and none of them stands in front of a plain house.
 
 ## 5. Spring festivals
 
@@ -328,6 +328,8 @@ They are honest gaps, listed in [FACTS.md](FACTS.md). A photo of any of these fr
 | Teatro Circo | Where exactly the entrance lies in the block of flats, and the walls towards the lanes |
 | Cuartel de Artillería | Height of the water tower, the east pavilion, the back of the other pavilions, the sides of the library |
 | Museo de la Ciencia y el Agua | Height, the sides towards the school |
+| Puente del Hospital | How far the arches lean, the number of cables, the underside, the piers of the old bridge. The paths by the water below it are missing |
+| Arab baths of Gran Vía | The exact place, and what they looked like |
 | La Merced | Inside of the door on Calle Santo Cristo and the way to the cloister, the wings towards the campus, the side walls of the church |
 | Avenida Alfonso X | Two white stones on dark platforms: we do not know what they remember |
 | La Condomina | Floodlights, gate in Calle Amberes, inside of the passages |

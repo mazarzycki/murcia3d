@@ -30,8 +30,8 @@
 | Main page with city flight, settings, help and About | Built |
 | Day and night, lit windows, street lamps, headlights | Built |
 | English and Spanish | Built |
-| Murcia album: 40 postcards with facts, 18 dishes that you eat in bars, cafés, restaurants and bakeries all over the city; signs on both maps, listed as walks on the About page | Built |
-| Puente Viejo, Puente Nuevo, bus stops, taxi ranks, Christmas lights | Built, simplified |
+| Murcia album: 41 postcards with facts, 18 dishes that you eat in bars, cafés, restaurants and bakeries all over the city; signs on both maps, listed as walks on the About page | Built |
+| Puente Viejo, Puente Nuevo, Puente del Hospital, bus stops, taxi ranks, Christmas lights | Built, simplified |
 | Graphics setting: high or low | Built, in the menu |
 | Sound: engine, traffic, steps, crashes, horn, river, birds, Cathedral bells | Built from 63 public domain recordings (CC0) |
 | Tram, Nueva Condomina with league matches, Plaza Circular, your own flat | Built |
@@ -170,6 +170,8 @@ murcia-open-world/
     │   ├── sanpedro.ts           Church of San Pedro: front, walls, dome and tower
     │   ├── flowersquare.ts       Fountain, bronze girl, terraces, flower stalls, trees, lamps and hoarding of the square
     │   ├── puentes.ts            Puente Viejo and Puente Nuevo, their lamps, and the walls beside the river
+    │   ├── hospital.ts           Puente del Hospital: two white arches, railings, floor and piers of the old bridge
+    │   ├── banos.ts              Sign for the lost Arab baths of Gran Vía
     │   ├── puenteviejo.ts        The shrine house and the yellow house at the southern end of Puente Viejo
     │   ├── catalina.ts           Museo Ramón Gaya, the church of Santa Catalina and their neighbours, as real houses
     │   ├── catalinasquare.ts     Monument, jacarandas, bollards and terraces on Plaza de Santa Catalina
@@ -395,6 +397,8 @@ This is not legal advice.
 - `veronicas.ts` describes the market, the church and the Almudí with the same tools as the houses of the old town (`House` in `parts.ts`), so they are drawn in the worker and get brick, stone, lit windows and less detail from far away. The market is one house with four fronts and its own roof. `PILLARS` lists what stands out of the walls and is made solid. `rampart.ts` draws the pit: `plano.py` leaves a hole in the ground there (material `pit`, never written to the map), and the same corners close it for people and cars. `carvings.ts` models the reliefs, which are only drawn from close by.
 - `flores.ts` and `sanpedro.ts` use the same tools for Plaza de las Flores. The church is one house of the height of its chapels; the nave, the transept, the drum and the tower are free fronts on top of it (`loose`), the roofs and the dome come from `roof`. `flowersquare.ts` draws what stands on the square and is hidden from far away. `onFlores` keeps other furniture and lamps out, `floresTables` gives the tables to the terraces, and `FENCE` has the same corners as `PLOT` in `mapbuilder/flores.py`.
 - `puentes.ts`: `bridgeStone` puts arches, piers, pedestals and river walls into the mesh of the banks (`cityMesh.ts`), so they have the same stone as the houses; `Bridges` draws everything of iron and makes it solid. `widenBridge` runs before the collisions, because Puente Nuevo is twice as wide as in the map. `nuevo(s, w)` and `beside(side, m, out)` turn metres along and across a bridge into places on the map. The lamps of Puente Viejo are drawn by `lamps.ts` (`BRIDGE_LAMPS`).
+- `hospital.ts`: `hospital(s, u)` turns metres along (to the south) and across (to the east) into places on the map. `mapbuilder/hospital.py` has the same numbers (a test compares them): `decks` lays the three decks with water between them, and the two roads are `ROAD` wide. The builder makes the lines of the railings; `onHospital` keeps `cityMesh.ts` from drawing its brown walls there, because the bridge has its own. `archAt(t)` is the curve of an arch. The base of an arch is a solid room, so nobody gets under the cables. The billboard that stood in front of the bridge moved (`BOARDS` in `fans.ts`).
+- `banos.ts`: the sign is a canvas picture on both sides of a board. The stop of the walk beside it has `at` and is no postcard.
 - `catalina.ts`, `clara.ts`, `eulalia.ts`, `cayetano.ts`: more entries of `HOUSES`. `catalinasquare.ts`, `clarasquare.ts` and `eulaliasquare.ts` draw what stands in front of them. `visitcentre.ts` lays the plans of the architects over the map (`up` and `low` turn a point of the plan into metres); its steel boxes hang over the ground, and only the concrete blocks and the fences are solid.
 - `sanjuan.ts`, `sanesteban.ts`, `mubam.ts` and `prison.ts` are more entries of `HOUSES`, with everything that stands around them in `loose`. The prison is drawn in metres of its own plan; `jail(u, v)` in `places.ts` turns them into the map. `addMuseum` runs before the houses and the footpaths: it adds the gate, which the map does not have, and a path through the courtyard. Each file has a `guard…` function with the walls, fences and posts that stop you.
 - `dig.ts`: the excavation. `SHEETS` holds the walls as they were traced on the aerial photograph. `four_places.py` lowers the ground to `DEEP` there (material `dug`, drawn at that depth by `chunk.ts`), and `addDig` closes the pit for people and cars with the same corners (`DIG` in `places.ts`).

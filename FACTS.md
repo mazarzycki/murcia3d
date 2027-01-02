@@ -15,6 +15,7 @@ All facts about real places were checked on 25 December 2026. Change a text in `
 | Casa Cerdá | By José Antonio Rodríguez, 1934 to 1936; round tower with a dome | [Qube Ingeniería, who worked on its renovation](https://qubeingenieria.com/fichapdf/5d259d6e4ea01af3cdad0175faddd4f0/665), [Around Us](https://aroundus.com/p/10151981-casa-cerda) (checked 27 December 2026) |
 | Puente Viejo | Finished in 1742, oldest bridge of the city, named after the Virgin in the small temple at its southern end (its beam says "Salus in periculis") | [Wikipedia](https://en.wikipedia.org/wiki/Puente_de_los_Peligros) |
 | Puente Nuevo | Iron bridge finished in 1903, second oldest of the city, only for people on foot since 2001 | [Heritage file of the Region](https://patrimoniocultural.carm.es) ("Puente de Hierro", PDF), [Urbipedia](https://www.urbipedia.org/hoja/Puente_Nuevo_(Murcia)) |
+| Puente del Hospital | The old bridge in the middle is only for people on foot; Santiago Calatrava was asked to double its width, 1993 to 1999, and put a road with a leaning steel arch on each side | [Calatrava](https://calatrava.com/projects/puente-hospital-murcia.html); "only for people on foot" from OpenStreetMap |
 | Mercado de Verónicas | By Pedro Cerdán, 1916; vegetables, meat and fish | [Mercasa](https://www.mercasa.es/wp-content/uploads/2024/01/14_mercado_de_veronicas_Murcia.pdf) |
 | Muralla de Verónicas | Islamic city wall, 11th to 13th century; found in 1985 when the convent was pulled down | [Regional government](https://www.carm.es/edu/pub/20966_2022/10_contenido.html), [excavation report](https://patrimoniocultural.carm.es/documents/1806272/1815077/37_Arqueologia_J.pdf/4cbab902-5f1e-4e02-8541-ec4f6335772c) (checked 27 December 2026) |
 | Palacio Almudí | Former grain store; the hall of columns holds exhibitions | [Murcia Today](https://murciatoday.com/palacio-almudí-murcia_5691-a.html) |
@@ -211,7 +212,7 @@ Guided walks (`game/src/tours.ts`), checked on 28 December 2026. Most of what th
 - Teatro Romea: opened in 1862 by Queen Isabel II ([Barceló guide](https://www.barcelo.com/guia-turismo/es/espana/murcia/que-ver/teatro-romea/)); La Barraca, the student theatre directed by Federico García Lorca, played there in 1933 ([the theatre itself](https://teatroromea.es/historia.aspx)).
 - Real Murcia: official birthday 6 December 1919, royal title in 1923, first ground Campo de la Torre de la Marquesa with the last match on 7 December 1924 (2-0 against Club Natación de Alicante), its land later a prison and part of the station of the railway to Caravaca; La Condomina opened on 25 December 1924 against Martinenc of Barcelona, last match on 11 November 2006, named after a drain that ran to the Segura ([España Estadios](https://espanaestadios.com/2018/09/21/murcia-la-condomina/)). Wikipedia says 24 December, so the guide says "at Christmas". Nickname "pimentoneros" and a record of eight titles of the second division: [Wikipedia](https://en.wikipedia.org/wiki/Real_Murcia_CF).
 - Ibn Mardanis, called the Wolf King, ruled from 1147 to 1172; the castle of Monteagudo is thought to go back to him ([castles.nl](https://castles.nl/monteagudo-castle), [Archnet](https://archnet.org/sites/20878)).
-- Gran Vía: Arab baths, a protected monument, were pulled down for this street ([Biblio 3W, University of Barcelona](https://www.ub.edu/geocrit/b3w-1085.htm)).
+- Gran Vía: Arab baths, a protected monument, were pulled down for this street ([Biblio 3W, University of Barcelona](https://www.ub.edu/geocrit/b3w-1085.htm)). More in the list "Arab baths of Gran Vía" below.
 - Molinos del Río: the guide only says "18th century", because the sources give different years.
 
 Posters, banners and billboards of Real Murcia (`game/src/fans.ts`): all pictures are our own. They show no crest, no players and no sponsors. Their places are invented. Only "1919" and "grana", the name of the club's red, are facts.
@@ -295,5 +296,22 @@ La Merced (`game/src/merced.ts`, `game/src/mercedchurch.ts`), checked on 1 Janua
 - No photo is in the game.
 
 Removed: "the red letters are three metres tall". The town hall announced three metres [before they were built](https://web.murcia.es/noticia/la-plaza-circular-se-convertira-en-uno-de-los-hitos-de-entrada-murcia), but no source confirms the real size.
+
+Puente del Hospital (`game/src/hospital.ts`, `mapbuilder/hospital.py`), checked on 2 January 2027.
+
+- 1993 to 1999. Santiago Calatrava was asked to double the width of an existing bridge. He put one roadway on each side of it, each carried by a slanting steel arch on white concrete piers. Arch: 11.2 m at its highest. Roadways: 53.5 m long, 12.2 m wide. His Jorge Manrique footbridge is about 300 m further down the river, beyond our map: [the architect's page](https://calatrava.com/projects/puente-hospital-murcia.html).
+- Places and widths come from the official aerial photograph (PNOA, CC BY 4.0 scne.es): the old bridge is 11.9 m wide, the middles of the two bases are 46.6 m apart, with a gap of open water on both sides of the old bridge. The shape of the arches, cables, ribs and railings was seen on the four photographs of that page.
+- Deduced: the 11.2 m are the length of the slope. The photographs show the top only about 8.5 m above the road, and with a lean of about 7.3 m both numbers fit.
+- Estimated: the lean, the span of the arches (51.2 m), the number of ribs and cables, the shape of the steel below the road, the stone blocks and the drains on the old bridge, its two piers.
+- Simplified: the river of the game is 40 m wide here and lies 3.2 m below the street. The real opening is about 54 m, deeper, with paths along the water below the bridge. The real roadways rise a little towards the middle, ours are flat. The round lamps in the floor do not shine at night.
+- No photo is in the game.
+
+Arab baths of Gran Vía (`game/src/banos.ts`), only a story and a sign, checked on 2 January 2027. Everything is from Joaquín Martínez Pino in [Biblio 3W 1085, University of Barcelona](https://www.ub.edu/geocrit/b3w-1085.htm).
+
+- They lay in the half-basement of a house in Calle Madre de Dios (number 15, in some papers 17), at the corner of a narrow lane. From the 11th or 12th century (Torres Balbás). Monument by the decree of 3 June 1931.
+- The middle line of the new street ran through the building. It was pulled down on 7 February 1953, from before dawn and through the day, until nothing was left.
+- The academy of San Fernando had asked on 16 December 1952 to keep them. The report of the Academy of History, which praised them and regretted their loss, was approved on 13 February 1953, six days after the demolition.
+- Approximate: the place. The article describes it at the crossing of Gran Vía and Calle Madre de Dios; our sign stands on the pavement there, perhaps 20 m from the real spot.
+- Invented: the sign. We do not know of a real one. Its arches are our own drawing and do not show the real baths.
 
 Invented on purpose: the story and its people, the matches and guest teams, all shop names, all menus and prices, and the simplified interiors.

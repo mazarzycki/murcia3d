@@ -21,8 +21,8 @@ export const TOURS: Tour[] = [
     { id: 'Casa Cerdá', text: 'Here he is again: José Antonio Rodríguez, the architect from Calle Trapería. This house came later, from 1934 to 1936, with a round tower to turn the corner.' },
     { id: 'Teatro Romea', text: 'Our last stop. Queen Isabel II came to the opening in 1862. And in 1933 Federico García Lorca brought his travelling student theatre, La Barraca, to this stage.' },
   ] },
-  { id: 'From the river to the flowers', about: 'Bridges, mills, a sardine and the market', metres: 2140, stops: [
-    { id: 'Puente del Hospital', text: 'We start between two white arches by Santiago Calatrava, on the old bridge in the middle. Each arch rises to 11.2 metres, and each of the new roads is 53.5 metres long. He also designed a footbridge about 300 metres down the river, beyond our map. Now follow the green arrows up the river.' },
+  { id: 'From the river to the flowers', about: 'Bridges, mills, a sardine and the market', metres: 2620, stops: [
+    { id: 'Puente del Hospital', text: 'We start between two white arches by Santiago Calatrava. Each one rises to 11.2 metres, and each new road is 53.5 metres long. He also designed a footbridge 300 metres down the river, beyond our map. We follow the arrows up the river.' },
     { id: 'Puente Nuevo', text: 'This iron bridge was once 152 metres long. You see only 54 of them: the parts on both sides are under the ground today. Let us cross to the garden.' },
     { id: 'Jardín de Floridablanca', text: 'Ten giant ficus trees stand in this garden. Look for the old stone portal too: it belonged to a slaughterhouse of the 18th century and moved here in 1986.' },
     { id: 'Molinos del Río', text: 'The mills are from the 18th century. The architect Juan Navarro Baldeweg turned them into a museum, which opened in 1989. The stables beside it, with walls of rough stone, are from 1776.' },
@@ -32,10 +32,10 @@ export const TOURS: Tour[] = [
     { id: 'Mercado de Verónicas', text: 'The market hall is about 110 metres long. During the repairs of 2025 its old stone base came to light again. If you are hungry, go in.' },
     { id: 'Plaza de las Flores', text: 'The walk ends where people sit down. José Fuentes Aynat made the flower girl and gave her to the city. The church behind the terraces is San Pedro. Time for a marinera?' },
   ] },
-  { id: 'Islamic Murcia', about: 'City walls, a fortress and a lost quarter', metres: 2060, stops: [
+  { id: 'Islamic Murcia', about: 'City walls, a fortress and a lost quarter', metres: 2120, stops: [
     { id: 'Muralla de Santa Eulalia', text: 'This wall is from the 12th century, when Murcia had its own king: Ibn Mardanis, called the Wolf King. Its material is a kind of medieval concrete. The way through the later gate had a bend, which made it hard to storm.' },
     { id: 'San Juan de Dios', text: 'Below this oval church lies the Alcázar Mayor, the fortress of the rulers. Archaeologists found 30 metres of its wall, a small oratory and a royal burial place.' },
-    { id: 'Arab baths', at: [-285.4, -49.2], text: 'Arab baths stood where the cars drive now, half below the ground, under a house in Calle Madre de Dios. They were probably from the 11th or 12th century, and a protected monument since 1931. Before dawn on 7 February 1953 workers began to pull them down. By the end of the day nothing was left.' },
+    { id: 'Arab baths', at: [-285.4, -49.2], text: 'Arab baths stood where the cars drive now, under a house in Calle Madre de Dios. They were from the 11th or 12th century, and a protected monument since 1931. On 7 February 1953 they were pulled down in a single day.' },
     { id: 'Muralla de Verónicas', text: 'This wall and its tower stood hidden in a convent until 1985. Look down over the railing: the city of that time lay lower than our streets.' },
     { id: 'San Esteban', text: 'An underground car park was planned here. In 2009 the diggers found a whole quarter of the Arrixaca instead, about 10,000 square metres. A garden that floats above it is planned.' },
     { id: 'Santa Clara la Real', text: 'Our last stop. The nuns have lived here since 1365, on the ground of an Islamic palace of the 13th century. Part of the convent is a museum, so you can see both worlds in one house.' },

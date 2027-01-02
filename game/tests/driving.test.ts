@@ -59,6 +59,8 @@ import { MARKET_GATE, PILLARS, PLANO } from '../src/veronicas'
 import { FLORES } from '../src/flores'
 import { FLORES_FOUNTAIN, FLORES_LAMPS, floresTables, FlowerSquare, plantFlores } from '../src/flowersquare'
 import { ABOVE, alongRedonda, furnished, jail, LAWN, MALECON as GROUND, onFlores, SEDA } from '../src/places'
+import { archAt, hospital, HospitalBridge } from '../src/hospital'
+import { BATHS, BathSign } from '../src/banos'
 import { BRIDGE_LAMPS, Bridges, nuevo, widenBridge } from '../src/puentes'
 import { CATALINA_LAMPS, CatalinaSquare, catalinaTables, plantCatalina, VIRGIN } from '../src/catalinasquare'
 import { CATALINA } from '../src/catalina'
@@ -314,12 +316,12 @@ test('lights never show green to crossing streets at the same time', () => {
 test('every postcard, bar and garage can be reached on foot', () => {
   const { c, w, net } = life(), all = [...cards(c, net), ...spots(c, net)]
   for (const p of all) expect([p, w.isFree(p.x, p.z, 0.4)]).toEqual([p, true])
-  if (!c.sample) { expect(cards(c, net).length).toBe(38); expect(spots(c, net).length).toBeGreaterThanOrEqual(5) }
+  if (!c.sample) { expect(cards(c, net).length).toBe(39); expect(spots(c, net).length).toBeGreaterThanOrEqual(5) }
 })
 test('the tour lists every postcard once, and the signs on the map do not cover each other', () => {
   const { c, net } = life(), all = cards(c, net), ids = WALKS.flatMap(([, l]) => l)
   expect(new Set(ids).size).toBe(ids.length)
-  expect(ids.length).toBe(40) // two of them come with the stadiums
+  expect(ids.length).toBe(41) // two of them come with the stadiums
   for (const p of all) expect(ids).toContain(p.id)
   for (const t of [...WALKS.map(([n]) => n), '7 found', '23 to discover', 'You have found 7 of 30 postcards.']) translate(t)
   expect([...missing]).toEqual(expect.not.arrayContaining(WALKS.map(([n]) => n)))
@@ -1809,3 +1811,33 @@ test('Barrio del Carmen: the barracks stand around a free square, and nobody wal
   for (const [a, b] of [[[-527.5, 594], [-441, 354.6]], [[-588, 618], [-460, 575]]]) { const way = walks.walk({ x: a[0], z: a[1] }, { x: b[0], z: b[1] }); expect([a, !!way && way.metres < 440]).toEqual([a, true]) }
   const own = c.planted!; for (let i = 0; i < own.length; i += 6) if (own[i] < -470 && own[i] > -625 && own[i + 1] > 500) expect([own[i], own[i + 1], c.buildings.some(b => { let hit = false; const r = b.r[0]; for (let k = 0, j = r.length - 2; k < r.length; j = k, k += 2) if ((r[k + 1] > own[i + 1]) !== (r[j + 1] > own[i + 1]) && own[i] < ((r[j] - r[k]) * (own[i + 1] - r[k + 1])) / (r[j + 1] - r[k + 1]) + r[k]) hit = !hit; return hit })]).toEqual([own[i], own[i + 1], false]) // no tree in a house
 }, 60000)
+test('Puente del Hospital: people cross the old bridge, cars the new ones, and nobody walks through a railing or an arch', () => {
+  const { c, net } = life()
+  if (c.sample) return // no real places there
+  const w = new Collision(c), plain = new Collision(c), bridge = new HospitalBridge(w)
+  for (const m of bridge.group.children as Mesh[]) expect(m.geometry.getAttribute('position').array.every(Number.isFinite)).toBe(true)
+  const free = (line: number[][], r = 0.35) => { for (let i = 0; i + 1 < line.length; i++) for (let k = 0; k <= 60; k++) { const x = line[i][0] + ((line[i + 1][0] - line[i][0]) * k) / 60, z = line[i][1] + ((line[i + 1][1] - line[i][1]) * k) / 60; expect([x, z, w.isFree(x, z, r), w.overWater(x, z)]).toEqual([x, z, true, false]) } }
+  const left = (a: number[], b: number[]) => { const p = { x: a[0], z: a[1] }, d = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let i = 0; i < d / 0.05 + 40; i++) { const l = Math.hypot(b[0] - p.x, b[1] - p.z) || 1; p.x += ((b[0] - p.x) / l) * 0.05; p.z += ((b[1] - p.z) / l) * 0.05; w.push(p, 0.35) } return Math.hypot(p.x - b[0], p.z - b[1]) }
+  // On foot: three ways over the old bridge, and both new pavements
+  for (const u of [-3, 0, 3, -13.6, 13.6]) free([hospital(-25, u), hospital(25, u)])
+  // A car fits on both roads, in the middle and on each lane
+  for (const k of [-1, 1]) { for (const t of [-10, 0, 10]) expect(net.onRoad(...hospital(t, k * 17.8))).toBe(true); for (const u of [16.4, 17.8, 19.2]) free([hospital(-25, k * u), hospital(25, k * u)], 1.05) }
+  // Railings on both sides of the two openings and across their ends, and the white base of each arch
+  for (const k of [-1, 1]) for (const s of [-15, 0, 15]) { expect(left(hospital(s, k * 4), hospital(s, k * 9))).toBeGreaterThan(2); expect(left(hospital(s, k * 14), hospital(s, k * 9))).toBeGreaterThan(2); expect(left(hospital(s, k * 20), hospital(s, k * 27))).toBeGreaterThan(5) }
+  for (const k of [-1, 1]) for (const s of [-1, 1]) expect(left(hospital(s * 22, k * 9), hospital(s * 15, k * 9))).toBeGreaterThan(3)
+  for (const u of [9, -9]) expect([u, plain.overWater(...hospital(0, u))]).toEqual([u, true]) // the river can be seen between the bridges
+  // The arch: 11.2 metres along its slope, as the architect says, and both feet on land
+  const [, top, high] = archAt(0), [, foot, low] = archAt(1); expect(Math.hypot(top - foot, high - low)).toBeCloseTo(11.2, 1)
+  for (const k of [-1, 1]) for (const t of [-1, 1]) { const [s, u] = archAt(t); expect(plain.overWater(...hospital(s, k * u))).toBe(false) }
+}, 60000)
+test('the sign for the Arab baths stands beside its stop, in nobody’s way', () => {
+  const { c, net } = life()
+  if (c.sample) return
+  const w = new Collision(c), stop = TOURS.flatMap(t => t.stops).find(s => s.id === 'Arab baths')!
+  for (const u of [-0.55, 0, 0.55]) { const x = BATHS.x + Math.cos(BATHS.a) * u, z = BATHS.z - Math.sin(BATHS.a) * u; expect([x, z, w.isFree(x, z, 0.3), net.onRoad(x, z, 0.5)]).toEqual([x, z, true, false]) }
+  new BathSign(w)
+  expect(w.isFree(BATHS.x, BATHS.z, 0.3)).toBe(false)
+  expect(w.isFree(stop.at![0], stop.at![1], 0.4)).toBe(true)
+  expect(Math.hypot(stop.at![0] - BATHS.x, stop.at![1] - BATHS.z)).toBeLessThan(4)
+  expect(translate('Arab baths')).toBe('Baños árabes')
+})
