@@ -1094,6 +1094,7 @@ async function start() {
     }
     refresh = mine
     mine()
+    $('rows').scrollTop = 0 // every page begins at its top
   }
   let backToMenu = false, after: (() => void) | null = null
   function closePanel() {
@@ -1212,7 +1213,7 @@ async function start() {
     { title: 'Sound', text: '', choices: [true, false].map(on => ({ label: on ? 'On' : 'Off', now: soundOn === on, act: () => { soundOn = on; if (!on) hear(false); keep('sound', on ? 'on' : 'off') } })) },
     ...(whole.can ? [{ title: 'Full screen', text: whole.on ? 'On. The Back gesture of the phone or Esc ends it and pauses the game.' : 'Without the bars of the browser and the phone', choices: [true, false].map(on => ({ label: on ? 'On' : 'Off', now: whole.on === on, act: () => { if (whole.on !== on) whole.toggle() } })) }] : []),
     { head: 'The city' },
-    { title: 'Time of day', text: { auto: 'A day passes in about 20 minutes', day: 'The sun always shines', night: 'The street lights are always on' }[era], choices: ([['auto', 'Day and night'], ['day', 'Day'], ['night', 'Night']] as const).map(([k, label]) => ({ label, now: era === k, act: () => { era = k; tonight = false; keep('time', k) } })) },
+    { title: 'Time of day', text: { auto: 'A day passes in about 20 minutes', day: 'The sun always shines', night: 'The street lights are always on' }[era], choices: ([['auto', 'Automatic'], ['day', 'Day'], ['night', 'Night']] as const).map(([k, label]) => ({ label, now: era === k, act: () => { era = k; tonight = false; keep('time', k) } })) },
     ...(holy ? [{ title: 'Semana Santa', text: 'See the silence procession on any date', button: 'Open', act: openWeek }] : []),
     ...(TEST || real !== 'here' ? [{ title: 'Realistic people', text: real === 'here' ? 'They are in the streets' : real === 'loading' ? 'Still loading' : `${tr('Could not be loaded')} (${trouble})`, ...(real === 'failed' && { button: 'Try again', act: invite }) }] : []),
     ...(newcomer() ? [] : [
