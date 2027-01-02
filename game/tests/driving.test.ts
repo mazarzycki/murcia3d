@@ -87,7 +87,7 @@ import { addMuseum, guardMuseum, MUBAM, MUSEUM_LAMPS, plantMuseum } from '../src
 import { guardPrison, JAIL_LAMPS, plantPrison, PRISON } from '../src/prison'
 import { follow } from '../src/follow'
 import { advance, Daylight } from '../src/daylight'
-import { easter, isHolyWeek } from '../src/calendar'
+import { easter, isHolyWeek, nextWeek } from '../src/calendar'
 import { company, FLOAT, LONG, Silencio, VIEWS } from '../src/silencio'
 import { missing, translate } from '../src/i18n'
 import { AGAIN, isIPhone } from '../src/iphone'
@@ -1852,6 +1852,8 @@ test('Holy Week starts and ends on the right day', () => {
   const day = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
   expect([2024, 2025, 2026, 2027, 2028, 2038].map(y => day(easter(y)))).toEqual(['2024-3-31', '2025-4-20', '2026-4-5', '2027-3-28', '2028-4-16', '2038-4-25'])
   for (const [m, d, h, on] of [[3, 18, 23, false], [3, 19, 0, true], [3, 25, 22, true], [3, 28, 23, true], [3, 29, 0, false], [1, 2, 12, false]] as const) expect([m, d, isHolyWeek(new Date(2027, m - 1, d, h))]).toEqual([m, d, on])
+  // The page tells when the next one is: also during the week itself, and right after it
+  for (const [now, from, thursday] of [[new Date(2027, 0, 2), '2027-3-19', '2027-3-25'], [new Date(2027, 2, 28, 23), '2027-3-19', '2027-3-25'], [new Date(2027, 2, 29), '2028-4-7', '2028-4-13'], [new Date(2027, 11, 31), '2028-4-7', '2028-4-13']] as const) { const n = nextWeek(now); expect([day(n.from), day(n.thursday)]).toEqual([from, thursday]) }
 })
 test('the silence procession fits in its streets, and nobody stands in its way', () => {
   const { c, net } = life()
@@ -1895,5 +1897,22 @@ test('the silence procession comes at night, walks, rests and goes away unseen',
   const seen = m.at(m.head - 20); me.x = seen.x + 5; me.z = seen.z
   run(3, false, false); expect(m.out).toBe(true) // not while you look at it
   me.x += 900; run(1, false); expect(m.out).toBe(false)
+  // "See it now": at every good place the drums are already close, and then they pass
+  for (const v of VIEWS) {
+    const n = new Silencio(w), look = n.come(v)
+    expect([v.name, n.out, n.far(v) > 9 && n.far(v) < 20, w.clear(v, look, 1.6) === 1]).toEqual([v.name, true, true, true])
+    let near = 99; for (let i = 0; i < 60 * 60; i++) { n.step(1 / 60, v, true, true, () => false); near = Math.min(near, n.far(v)) }
+    expect([v.name, near < 6]).toEqual([v.name, true])
+  }
   const all = company(); expect([all.filter(p => p.role === 'bearer').length, all.filter(p => p.role === 'lantern').length, all.filter(p => p.role === 'drum').length]).toEqual([32, 14, 6]); expect(Math.max(...all.map(p => p.back))).toBeLessThanOrEqual(LONG)
+})
+test('every text of the menu exists in Spanish', () => {
+  const code = readFileSync('src/main.ts', 'utf8'), page = code.slice(code.indexOf("$('settings').onclick"), code.indexOf("$('story').onclick = () => page")) + code.slice(code.indexOf('function tiles()'), code.indexOf("$('tours').onclick"))
+  const before = new Set(missing), texts = [...page.matchAll(/(?:title|text|button|label|head|low|high|ultra|auto|day|night|\?|:|,)\s*'([A-Z][^'\n]{2,})'/g)].map(m => m[1]).filter(t => t !== 'Semana Santa')
+  expect(texts.length).toBeGreaterThan(35)
+  for (const t of texts) translate(t)
+  expect([...missing].filter(t => !before.has(t))).toEqual([])
+  for (const t of ['Mission 2 of 7', '3 of 9 done', '6 of 41 postcards', 'Every night of Holy Week, from 22:00. The next one: 19 de marzo to 28 de marzo de 2027.']) expect(translate(t)).not.toBe(t)
+  const html = readFileSync('index.html', 'utf8')
+  for (const id of ['story', 'tours', 'week', 'album', 'settings', 'help', 'about', 'send', 'language']) expect([id, html.split(`id="${id}"`).length]).toEqual([id, 2])
 })

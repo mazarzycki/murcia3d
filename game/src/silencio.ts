@@ -18,7 +18,7 @@ const ROUTE = [
   123.2, -41.1, 117.4, -60.3, 106.5, -94.5, 76.6, -185.7, 65.6, -220.0, 60.2, -237.1,
 ]
 /** Places from which you can watch it well. */
-export const VIEWS = [{ x: -75.5, z: -235, name: 'Calle Trapería' }, { x: -64.5, z: -10, name: 'Plaza del Cardenal Belluga' }, { x: -48, z: -361, name: 'Plaza de Santo Domingo' }]
+export const VIEWS = [{ x: -64.5, z: -10, name: 'Plaza del Cardenal Belluga' }, { x: -51.5, z: -137, name: 'Calle Trapería' }, { x: -48, z: -361, name: 'Plaza de Santo Domingo' }]
 
 export type Role = 'drum' | 'cross' | 'lantern' | 'banner' | 'candle' | 'staff' | 'bell' | 'bearer'
 /** back: metres behind the first drum. side: metres to the left, or for the two rows -1 and 1. */
@@ -218,6 +218,15 @@ export class Silencio {
       this.beat = wait
       this.onDrum(Math.hypot(a.x - me.x, a.z - me.z) < Math.hypot(b.x - me.x, b.z - me.z) ? a : b, strong)
     }
+  }
+  /** Puts the procession just before this place, at once. Only while the screen is dark. Returns where to look. */
+  come(me: Vec) {
+    let near = 1e9, mine = 0
+    this.stations.forEach((s, i) => { const d = Math.hypot(s.x - me.x, s.z - me.z); if (d < near) { near = d; mine = (i / this.stations.length) * this.long } })
+    this.head = (mine - 17 + this.long) % this.long
+    this.out = true; this.stage = STAGE; this.rest = this.down = this.speed = this.beat = 0
+    for (const w of this.watchers) w.here = Math.hypot(w.x - me.x, w.z - me.z) > 1.2 && Math.hypot(w.x - me.x, w.z - me.z) < 110
+    return this.at(mine - 9)
   }
   private gone(me: Vec, hidden: (x: number, z: number) => boolean) { return this.unseen(this.head, me, hidden) }
 }

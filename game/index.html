@@ -82,16 +82,19 @@
     <p id="note">Loading the city…</p>
     <div id="start"><button id="play" disabled>Loading the map</button><button id="full" hidden aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="out" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="in" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></div>
     <nav aria-label="Menu">
-      <button id="reset" hidden>To the Cathedral</button>
-      <button id="again" hidden>New game</button>
-      <button id="story">Story</button>
-      <button id="tours">Guided walks</button>
-      <button id="album">Album</button>
-      <button id="settings">Settings</button>
-      <button id="help">How to play</button>
-      <button id="about">About</button>
-      <button id="send" hidden>Share the link</button>
-      <button id="language" data-keep></button>
+      <div id="tiles">
+        <button id="story"><b>Story</b><small></small></button>
+        <button id="tours"><b>Guided walks</b><small></small></button>
+        <button id="week"><b>Semana Santa</b><small></small></button>
+        <button id="album"><b>Album</b><small></small></button>
+      </div>
+      <div id="links">
+        <button id="settings">Settings</button>
+        <button id="help">Help</button>
+        <button id="about">About</button>
+        <button id="send" hidden>Share the link</button>
+        <button id="language" data-keep></button>
+      </div>
     </nav>
     <p id="maker">A project by <a href="https://www.nubecode.eu/" target="_blank" rel="noopener">NubeCode</a></p>
   </div>
@@ -105,7 +108,8 @@
     <li><b>Ride.</b> Scooters, motorcycles and electric scooters stand along the streets. Go close and tap <b>Get on</b>. They fit where cars do not, but a hard crash throws you off.</li>
     <li><b>Go inside.</b> Blue signs mark doors you can open: Casa Lola, the Cathedral, the Mercado de Verónicas and the Real Casino.</li>
     <li><b>Go home.</b> Your flat is on Calle de la Frenería, near the Cathedral. Rest for as long as you like, change clothes or your whole look, see your medals and ask for your car.</li>
-    <li><b>Start again.</b> <b>New game</b> in the menu takes you back to the first day, with a new character.</li>
+    <li><b>Start again.</b> <b>New game</b> in <b>Settings</b> takes you back to the first day, with a new character.</li>
+    <li><b>See Semana Santa on any date.</b> Tap <b>Semana Santa</b> in the menu, then <b>See it now</b>. Night falls, and the silence procession comes to you beside the Cathedral.</li>
     <li><b>Watch Real Murcia.</b> Nueva Condomina is in the far north. Drive there, or take the tram from Plaza Circular. Buy a ticket at the red light, choose your stand and tap <b>Cheer!</b> to push your team.</li>
     <li><b>Visit La Condomina.</b> Real Murcia plays at Nueva Condomina today, but in the game club veterans still meet for friendly matches at the old ground. Watch from the pitch side, and take penalties when no match is on.</li>
     <li><b>Race.</b> Pink lights start a race against the clock. Medals bring prize money.</li>
@@ -116,7 +120,7 @@
     <li><b>Stay out of trouble.</b> Hitting people, taking a car from its driver or running a red light near a patrol brings the police. Get out of sight, or repaint your car.</li>
   </ul>
   <h3>Touch</h3>
-  <p>The left side of the screen moves or steers. Drag on the right side to look around. Tap the small map to see the whole city and pick a destination. The <b>Taxi</b> button on the map takes you there without driving. The button with four corners next to <b>Play</b> hides the bars of the browser (not on iPhones).</p>
+  <p>The left side of the screen moves or steers. Drag on the right side to look around. Tap the small map to see the whole city and pick a destination. The <b>Taxi</b> button on the map takes you there without driving. The button with four corners next to <b>Play</b> hides the bars of the browser (not on iPhones). If you are ever stuck, go to <b>Settings</b> and tap <b>To the Cathedral</b>.</p>
   <h3>Keyboard</h3>
   <dl class="keys">
     <div><dt>W A S D</dt><dd>move, drive</dd></div><div><dt>E</dt><dd>get in or out</dd></div><div><dt>F</dt><dd>work, garage, food</dd></div>
@@ -204,7 +208,8 @@
     <li><b>Ve en moto.</b> En las calles hay scooters, motos y patinetes eléctricos. Acércate y toca <b>Subir</b>. Caben donde no cabe un coche, pero un golpe fuerte te tira al suelo.</li>
     <li><b>Entra.</b> Unos carteles azules marcan las puertas que se abren: Casa Lola, la Catedral, el Mercado de Verónicas y el Real Casino.</li>
     <li><b>Vuelve a casa.</b> Tu piso está en la calle de la Frenería, cerca de la Catedral. Descansa el tiempo que quieras, cámbiate de ropa o de aspecto, mira tus medallas y pide tu coche.</li>
-    <li><b>Vuelve a empezar.</b> <b>Partida nueva</b>, en el menú, te lleva al primer día con otro personaje.</li>
+    <li><b>Vuelve a empezar.</b> <b>Partida nueva</b>, en <b>Ajustes</b>, te lleva al primer día con otro personaje.</li>
+    <li><b>Vive la Semana Santa en cualquier fecha.</b> Toca <b>Semana Santa</b> en el menú y luego <b>Verla ahora</b>. Cae la noche y la Procesión del Silencio llega hasta ti junto a la Catedral.</li>
     <li><b>Anima al Real Murcia.</b> Nueva Condomina está al norte de la ciudad. Ve en coche o coge el tranvía en la Plaza Circular. Compra tu entrada en la luz roja, elige grada y toca <b>¡Animar!</b> para empujar a tu equipo.</li>
     <li><b>Visita La Condomina.</b> El Real Murcia juega hoy en Nueva Condomina, pero en el juego los veteranos del club siguen citándose para partidos amistosos en el viejo estadio. Míralos a pie de campo y lanza penaltis cuando no haya partido.</li>
     <li><b>Corre.</b> Las luces rosas empiezan una carrera contrarreloj. Las medallas dan dinero.</li>
@@ -215,7 +220,7 @@
     <li><b>No te metas en líos.</b> Atropellar a alguien, quitarle el coche a un conductor o saltarte un semáforo delante de una patrulla atrae a la policía. Escóndete o cambia el color del coche.</li>
   </ul>
   <h3>Pantalla táctil</h3>
-  <p>La parte izquierda mueve o gira. Arrastra en la parte derecha para mirar alrededor. Toca el mapa pequeño para ver toda la ciudad y elegir un destino. El botón <b>Taxi</b> del mapa te lleva sin conducir. El botón con cuatro esquinas junto a <b>Jugar</b> oculta las barras del navegador (en iPhone no es posible).</p>
+  <p>La parte izquierda mueve o gira. Arrastra en la parte derecha para mirar alrededor. Toca el mapa pequeño para ver toda la ciudad y elegir un destino. El botón <b>Taxi</b> del mapa te lleva sin conducir. El botón con cuatro esquinas junto a <b>Jugar</b> oculta las barras del navegador (en iPhone no es posible). Si no puedes salir de un sitio, entra en <b>Ajustes</b> y toca <b>Ir a la Catedral</b>.</p>
   <h3>Teclado</h3>
   <dl class="keys">
     <div><dt>W A S D</dt><dd>andar, conducir</dd></div><div><dt>E</dt><dd>subir o bajar</dd></div><div><dt>F</dt><dd>turno, taller, comida</dd></div>

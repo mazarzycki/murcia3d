@@ -27,7 +27,7 @@ import { bikeLamps, Bikes, isBike, KICK, MOTORCYCLE, SCOOTER } from './bikes'
 import { CarFleet, STREET_KINDS, TAXI } from './carModels'
 import { DISHES, eateries, Food, menuOf, whereFor, type Dish } from './food'
 import { asPlaces, cards, isChristmas, spots } from './murcia'
-import { isHolyWeek } from './calendar'
+import { isHolyWeek, nextWeek } from './calendar'
 import { Silencio, VIEWS } from './silencio'
 import { SilencioArt } from './silencioart'
 import { arrows, Guide, WALKS, type Tour } from './tours'
@@ -214,7 +214,8 @@ async function start() {
   let measured = 0 // frames per second over the last full minute
   let begun = false, hour = 16.5, era: 'auto' | 'day' | 'night' = 'auto'
   try { const k = localStorage.getItem(`${SAVE}-time`); if (k === 'day' || k === 'night') era = k } catch { /* moving time */ }
-  const now24 = () => (era === 'day' ? 14.5 : era === 'night' ? 23 : hour)
+  let tonight = false // the procession was called, until morning
+  const now24 = () => (tonight ? hour : era === 'day' ? 14.5 : era === 'night' ? 23 : hour)
   const walkers = new Pedestrians(roads, world, dice, 0, walks)
   /** True if the player cannot see this spot, so things may appear there. */
   const hidden = (x: number, z: number) => {
@@ -285,7 +286,7 @@ async function start() {
   // ---- the silence procession of Holy Week
   let week: 'auto' | 'on' | 'off' = 'auto', march: Silencio | null = null, art: SilencioArt | null = null, shownMarch = false, closed = false, silent = 0
   try { const k = localStorage.getItem(`${SAVE}-week`); if (k === 'on' || k === 'off') week = k } catch { /* follows the calendar */ }
-  const marching = () => !city.sample && isOld && (week === 'on' || (week === 'auto' && isHolyWeek(new Date())))
+  const marching = () => !city.sample && isOld && (tonight || week === 'on' || (week === 'auto' && isHolyWeek(new Date())))
   function prepareMarch() {
     if (march || !marching()) return
     march = new Silencio(world, [...[...clutter.cells.values()].flat().filter(t => t.kind !== 'tree'), ...cars.filter(c => !traffic.has(c))])
@@ -344,7 +345,10 @@ async function start() {
   $('play').onclick = play
   $('pause').onclick = pause
   $('exit').onclick = wantHome
-  $('reset').onclick = () => {
+  /** Out of any trouble, back to the square where the game begins. */
+  function rescue() {
+    backToMenu = false
+    $('panel').hidden = true
     interiors.inside = null
     seat = league = unseen = null
     wake()
@@ -360,7 +364,7 @@ async function start() {
     play()
   }
   let erased = false
-  $('again').onclick = () => page('Start again from zero?', () => [
+  const newGame = () => page('Start again from zero?', () => [
     { title: 'Keep this game', text: 'Nothing changes.', button: 'Keep', act: closePanel },
     { title: 'New game', text: `Your money goes back to ${euro(FIRST_MONEY)}. You lose your cars, postcards, medals and the story. Your settings stay. This cannot be undone.`, button: 'Start again', quiet: true, act: () => {
       count('New game')
@@ -827,8 +831,9 @@ async function start() {
       wear({})
       count(`Character ${player.look.woman ? 'woman' : 'man'}`)
       greeted = true // the guide leads to Lola
-      coach.start()
+      if (!wish) coach.start()
       play()
+      if (wish) { seeMarch(wish); wish = null }
     }
   }
   $('hero').onpointermove = e => { if (e.buttons && !(e.target as Element).closest('.card')) turned += e.movementX * 0.012 }
@@ -849,7 +854,7 @@ async function start() {
   // ---- a taxi takes you to any place
   const cab = new Cab(city, roads, world, rock?.paths, (x, z) => rock?.covers(x, z) ?? false)
   /** hold: how long it stays dark. out: the time since it began to get light again. */
-  let trip: { to: Goal; at: Arrival; from: number; minutes: number; t: number; moved: boolean; out: number } | null = null
+  let trip: { to: Goal; at: Arrival; from: number; minutes: number; t: number; moved: boolean; out: number; show: boolean } | null = null
   /** In the test version you go exactly to the point that you tapped, and it costs nothing. */
   let tapped: Goal | null = null
   function noCab() {
@@ -879,10 +884,10 @@ async function start() {
       })
     })
   }
-  function byCab(to: Goal, minutes: number) {
-    count('Taxi trip', true)
-    sound?.door()
-    trip = { to, at: TEST && (to === tapped || rock?.covers(to.x, to.z)) ? cab.exact(to) : cab.stop(to), from: hour, minutes, t: 0, moved: false, out: 0 }
+  /** show: to the procession, which waits there. That is no taxi. */
+  function byCab(to: Goal, minutes: number, show = false) {
+    if (!show) { count('Taxi trip', true); sound?.door() }
+    trip = { to, show, at: show ? { x: to.x, z: to.z, heading: 0 } : TEST && (to === tapped || rock?.covers(to.x, to.z)) ? cab.exact(to) : cab.stop(to), from: hour, minutes, t: 0, moved: false, out: 0 }
     waiting.length = toastTime = 0
     $('sleep').hidden = false
     $('toast').hidden = $('hud').hidden = true
@@ -890,7 +895,7 @@ async function start() {
     travel(0, false)
   }
   function arrive() {
-    const { to, at, from, minutes } = trip!
+    const { to, at, from, minutes, show } = trip!
     trip!.moved = true
     if (driving) { driving.vx = driving.vz = 0; driving = null }
     interiors.inside = null
@@ -903,7 +908,8 @@ async function start() {
     goal = Math.hypot(to.x - at.x, to.z - at.z) > 18 ? to : null
     route = null
     planWait = 0
-    if (!rock?.covers(at.x, at.z)) traffic.depart(player, TAXI, 0xf4f3ef)
+    if (show) { const p = march!.come(player); player.heading = yaw = Math.atan2(p.x - player.x, p.z - player.z) }
+    else if (!rock?.covers(at.x, at.z)) traffic.depart(player, TAXI, 0xf4f3ef)
   }
   /** Dark on the way, until the streets at the other end are there. */
   function travel(dt: number, blank: boolean) {
@@ -919,13 +925,13 @@ async function start() {
   function endTrip() {
     if (!trip) return
     if (!trip.moved) arrive()
-    const to = trip.to
+    const { to, show } = trip
     trip = null
     $('sleep').hidden = true
     delete $('sleep').dataset.to
     $('hud').hidden = !running
-    sound?.door()
-    toast(to.name, 'Have a nice day!', 3)
+    if (!show) sound?.door()
+    if (!show) toast(to.name, 'Have a nice day!', 3)
     save()
   }
   // ---- the tram
@@ -1000,12 +1006,15 @@ async function start() {
   }
 
   // ---- garage, food and album
-  type Row = { title: string; text: string; button?: string; /** Not the obvious choice. */ quiet?: boolean; off?: boolean; act?: () => void; colours?: number[]; /** A first swatch with the natural colour, picked as -1. */ own?: number; faces?: number[]; now?: number; pick?: (c: number) => void; range?: { min: number; max: number; value: number; say: (n: number) => string }; choices?: { label: string; now: boolean; act: () => void }[] }
+  type Row = { /** Only a heading between two groups. */ head: string } | Line
+  type Line = { head?: undefined; title: string; text: string; /** The main thing of the page. */ big?: boolean; button?: string; /** Not the obvious choice. */ quiet?: boolean; off?: boolean; act?: () => void; colours?: number[]; /** A first swatch with the natural colour, picked as -1. */ own?: number; faces?: number[]; now?: number; pick?: (c: number) => void; range?: { min: number; max: number; value: number; say: (n: number) => string }; choices?: { label: string; /** Left out: a button that does something, not a choice. */ now?: boolean; act: () => void }[] }
   let refresh = () => {}
   /** Writes rows with their buttons, colours and choices into a list. redo draws it again after a choice. */
   function list(to: HTMLElement, rows: Row[], redo: () => void) {
     to.replaceChildren(...rows.map(o => {
       const li = document.createElement('li'), p = document.createElement('p'), b = document.createElement('b')
+      if (o.head !== undefined) { const h = document.createElement('h3'); h.textContent = tr(o.head); li.className = 'head'; li.append(h); return li }
+      if (o.big) li.className = 'big'
       b.textContent = tr(o.title)
       p.append(b, tr(o.text))
       li.append(p)
@@ -1033,6 +1042,7 @@ async function start() {
           const k = document.createElement('button')
           k.textContent = tr(c.label)
           if (c.now) k.ariaCurrent = 'true'
+          if (c.now === undefined) k.className = 'go'
           k.onclick = () => { c.act(); redo() }
           box.append(k)
         }
@@ -1088,7 +1098,7 @@ async function start() {
   let backToMenu = false, after: (() => void) | null = null
   function closePanel() {
     $('panel').hidden = true
-    if (backToMenu) { backToMenu = false; $('menu').hidden = false } else play()
+    if (backToMenu) { backToMenu = false; $('menu').hidden = false; tiles() } else play()
     const then = after
     after = null
     then?.()
@@ -1192,26 +1202,59 @@ async function start() {
   $('language').textContent = language === 'es' ? 'English' : 'Español'
   $('language').onclick = () => { if (begun) save(); setLanguage(language === 'es' ? 'en' : 'es') }
   let real: 'loading' | 'here' | 'failed' = 'loading', trouble = ''
+  const keep = (name: string, value: string) => { try { localStorage.setItem(`${SAVE}-${name}`, value) } catch { /* only for this visit */ } }
+  /** Nothing else is going on, and you are in the street. */
+  const atRest = () => !coach.on && !seat && !story.mission && !race.running && !police.stars && !interiors.inside
   $('settings').onclick = () => page('Settings', () => [
+    { head: 'Picture and sound' },
     { title: 'Graphics', text: tr({ low: 'Low: for older phones, or to save battery', high: 'High: shadows, balconies, more traffic and people', ultra: 'Ultra: also soft shadows in corners and glowing lights. For strong phones' }[quality]) + (measured ? `. ${tr(`Last minute of play: ${measured} frames per second`)}` : ''),
-      choices: ([['low', 'Low'], ['high', 'High'], ['ultra', 'Ultra']] as const).map(([q, label]) => ({ label, now: quality === q, act: () => { if (quality !== q) measured = 0; setQuality(q); remember(); pace.reset(); chosen = true; try { localStorage.setItem(`${SAVE}-chosen`, q) } catch { /* only for this visit */ } } })) },
-    ...(whole.can ? [{ title: 'Full screen', text: whole.on ? 'On. The Back gesture of the phone or Esc ends it and pauses the game.' : 'Without the bars of the browser and the phone', button: whole.on ? 'Turn off' : 'Turn on', act: () => whole.toggle() }] : []),
-    { title: 'Time of day', text: era === 'auto' ? 'A day passes in about 20 minutes' : era === 'day' ? 'Always day' : 'Always night', button: era === 'auto' ? 'Always day' : era === 'day' ? 'Always night' : 'Let it pass', act: () => {
-      era = era === 'auto' ? 'day' : era === 'day' ? 'night' : 'auto'
-      try { localStorage.setItem(`${SAVE}-time`, era) } catch { /* not remembered */ }
-    } },
-    ...(city.sample || !isOld ? [] : [
-      { title: 'Silence procession', text: week === 'auto' ? 'By the calendar: every night of Holy Week, from 22:00. The real one walks on Maundy Thursday.' : week === 'on' ? 'On: every night from 22:00. Choose “Always night” above to see it at once.' : 'Off, also in Holy Week', choices: ([['auto', 'Calendar'], ['on', 'On'], ['off', 'Off']] as const).map(([k, label]) => ({ label, now: week === k, act: () => { week = k; try { localStorage.setItem(`${SAVE}-week`, k) } catch { /* only for this visit */ } prepareMarch() } })) },
-      ...(begun && marching() && !busy() && !interiors.inside ? [{ title: 'Where to watch it', text: 'It walks through the old town and comes to you when you stand on its way.', button: 'Show the way', act: () => { const at = spotOutside(), [v] = [...VIEWS].sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z)); goal = { ...v }; route = null; planWait = 0; backToMenu = false; closePanel() } }] : []),
-    ]),
-    ...(!newcomer() && !coach.on && !seat && !story.mission && !race.running && !police.stars && !interiors.inside ? [{ title: 'First steps', text: 'A short guide for new players: walking, driving and the map', button: 'Show', act: () => { backToMenu = false; closePanel(); coach.start(!story.done) } }] : []),
-    { title: 'Sound', text: soundOn ? 'On' : 'Off', button: soundOn ? 'Turn off' : 'Turn on', act: () => {
-      soundOn = !soundOn
-      if (!soundOn) hear(false)
-      try { localStorage.setItem(`${SAVE}-sound`, soundOn ? 'on' : 'off') } catch { /* not remembered */ }
-    } },
+      choices: ([['low', 'Low'], ['high', 'High'], ['ultra', 'Ultra']] as const).map(([q, label]) => ({ label, now: quality === q, act: () => { if (quality !== q) measured = 0; setQuality(q); remember(); pace.reset(); chosen = true; keep('chosen', q) } })) },
+    { title: 'Sound', text: '', choices: [true, false].map(on => ({ label: on ? 'On' : 'Off', now: soundOn === on, act: () => { soundOn = on; if (!on) hear(false); keep('sound', on ? 'on' : 'off') } })) },
+    ...(whole.can ? [{ title: 'Full screen', text: whole.on ? 'On. The Back gesture of the phone or Esc ends it and pauses the game.' : 'Without the bars of the browser and the phone', choices: [true, false].map(on => ({ label: on ? 'On' : 'Off', now: whole.on === on, act: () => { if (whole.on !== on) whole.toggle() } })) }] : []),
+    { head: 'The city' },
+    { title: 'Time of day', text: { auto: 'A day passes in about 20 minutes', day: 'The sun always shines', night: 'The street lights are always on' }[era], choices: ([['auto', 'Day and night'], ['day', 'Day'], ['night', 'Night']] as const).map(([k, label]) => ({ label, now: era === k, act: () => { era = k; tonight = false; keep('time', k) } })) },
+    ...(holy ? [{ title: 'Semana Santa', text: 'See the silence procession on any date', button: 'Open', act: openWeek }] : []),
     ...(TEST || real !== 'here' ? [{ title: 'Realistic people', text: real === 'here' ? 'They are in the streets' : real === 'loading' ? 'Still loading' : `${tr('Could not be loaded')} (${trouble})`, ...(real === 'failed' && { button: 'Try again', act: invite }) }] : []),
+    ...(newcomer() ? [] : [
+      { head: 'Your game' },
+      ...(atRest() ? [{ title: 'First steps', text: 'A short guide for new players: walking, driving and the map', button: 'Show', act: () => { backToMenu = false; closePanel(); coach.start(!story.done) } }] : []),
+      ...(begun ? [{ title: 'Are you stuck?', text: 'Go back to the square of the Cathedral. What you are doing now ends, your progress stays.', button: 'To the Cathedral', act: rescue }] : []),
+      { title: 'New game', text: 'Start again from zero, with a new character', button: 'New game', quiet: true, act: newGame },
+    ]),
   ])
+
+  // ---- Semana Santa: how to see the procession on any date
+  const holy = !city.sample && isOld
+  let wish: (typeof VIEWS)[number] | null = null // a new player wants to see it, but chooses a character first
+  const dated = (d: Date, year = true) => d.toLocaleDateString(language === 'es' ? 'es-ES' : 'en-GB', { day: 'numeric', month: 'long', ...(year && { year: 'numeric' }) })
+  /** Night falls, and you stand where the procession comes round the corner. No setting changes. */
+  function seeMarch(v: (typeof VIEWS)[number]) {
+    backToMenu = false
+    if (newcomer()) { wish = v; return closePanel() }
+    count('Procession', true)
+    tonight = shownMarch = true // the page has told it all
+    prepareMarch()
+    coach.stop()
+    penalties.stop()
+    closePanel()
+    const from = now24()
+    byCab(v, from >= 22 || from < 3 ? 1 : (22.25 - from + (from > 22.25 ? 24 : 0)) * 60, true)
+  }
+  function openWeek() {
+    page('Semana Santa', () => {
+      const no = noCab(), next = nextWeek(new Date()), [main, ...more] = VIEWS
+      return [
+        { title: 'The silence procession, on any date', text: no || 'Tap the button. Night falls, and you stand in Plaza del Cardenal Belluga, beside the Cathedral. The procession comes to you at once. It stays until morning.', button: 'See it now', big: true, off: !!no, act: () => seeMarch(main) },
+        ...(no ? [] : [{ title: 'Or watch it from here', text: 'Two other good places on its way', choices: more.map(v => ({ label: v.name, act: () => seeMarch(v) })) }]),
+        { title: 'What you will see', text: 'First the covered drums and the cross, then two rows of candles and lanterns, and at the end the float with the Christ. It takes about three minutes to pass. You can also walk beside it. Nobody speaks, so turn the sound on.' },
+        { title: 'Why the pointed hoods?', text: 'They are an old habit of penance. Nobody is seen, and all are the same.' },
+        { title: 'When it comes by itself', text: week === 'auto' ? `Every night of Holy Week, from 22:00. The next one: ${dated(next.from, false)} to ${dated(next.to)}.` : week === 'on' ? 'Every night of the year, from 22:00' : 'Never, also not in Holy Week',
+          choices: ([['auto', 'Holy Week'], ['on', 'Every night'], ['off', 'Never']] as const).map(([k, label]) => ({ label, now: week === k, act: () => { week = k; keep('week', k); prepareMarch() } })) },
+        { title: 'The real one', text: `The brotherhood of the Cristo del Refugio has walked through Murcia since 1943, on the night of Maundy Thursday. The next time: ${dated(next.thursday)}.` },
+      ]
+    })
+  }
+  $('week').onclick = openWeek
   $('story').onclick = () => page('Story', () => [
     ...(story.mission ? [{ title: 'Your task', text: story.now?.task ?? story.mission.title, button: 'Stop mission', act: () => story.stop() }]
       : story.nextUp ? [{ title: 'Lola needs a driver', text: 'She is waiting near Plaza de las Flores.', button: 'Show the way', act: () => { goal = { ...story.home.road, name: 'Lola' }; planWait = 0; backToMenu = false; closePanel() } }]
@@ -1251,6 +1294,15 @@ async function start() {
       ...(on ? [{ title: tr(on.tour.id), text: `You are on this walk. Next: ${tr(on.tour.stops[on.n].id)}`, button: 'Go on', act: go(on.tour, false) }, { title: 'Stop this walk', text: 'You can start it again at any time.', button: 'Stop', quiet: true, act: () => { if (goal && goal === guide.target) goal = route = null; guide.stop(); wallet.save() } }] : []),
       ...guide.tours.filter(t => t !== on?.tour).map(t => ({ title: tr(t.id) + (wallet.p.stamps.includes(t.id) ? ' ✓' : ''), text: `${tr(t.about)}. ${t.stops.length} stops, ${metres(t.metres)}${t.tram ? ' and the tram' : ''}`, button: 'Start', act: go(t, true) })),
     ]
+  }
+  /** The line under each name on the main page: how far you are. */
+  function tiles() {
+    const put = (id: string, text: string) => { $(id).querySelector('small')!.textContent = tr(text) }, leg = guide.leg
+    put('story', story.mission ? story.mission.title : story.nextUp ? `Mission ${story.done + 1} of ${MISSIONS.length}` : 'Complete')
+    put('tours', leg ? `Next: ${tr(leg.tour.stops[leg.n].id)}` : `${wallet.p.stamps.length} of ${guide.tours.length} done`)
+    put('week', 'See it on any date')
+    put('album', `${wallet.p.cards.length} of ${postcards.length} postcards`)
+    $('week').hidden = !holy
   }
   $('tours').onclick = () => page('Guided walks', walkRows)
   $('walkmap').onclick = () => { big.hide(); openPanel('Guided walks', walkRows); $('cash').hidden = true }
@@ -1491,7 +1543,7 @@ async function start() {
     $('hud').hidden = true
     $('play').textContent = tr('Continue')
     $('note').textContent = tr('Paused. Your progress is saved.')
-    $('reset').hidden = $('again').hidden = false
+    tiles()
   }
   // The Back button or gesture of the phone pauses the game first. Only from the menu it leaves the page.
   addEventListener('popstate', () => {
@@ -1621,6 +1673,7 @@ async function start() {
   }
   /** The procession walks at night, while you have time for it. */
   function stepMarch(me: { x: number; z: number }) {
+    if (tonight && hour >= 5 && hour < 22 && !trip) tonight = false
     const h = now24(), on = marching(), m = march!, was = m.out
     m.step(STEP, me, on && (h >= 22 || h < 5), !busy() && !interiors.inside && !police.stars, hidden)
     if (!on && m.out && !begun) m.out = false
@@ -1636,7 +1689,7 @@ async function start() {
     else if (player.y === 0) { m.push(player, 0.3); for (const w of watching) { const dx = player.x - w.x, dz = player.z - w.z, d = Math.hypot(dx, dz); if (d < 0.5 && d > 1e-3) { player.x += (dx / d) * (0.5 - d); player.z += (dz / d) * (0.5 - d) } } world.push(player, 0.35, STREET | LOOSE) }
     if (!shownMarch && m.far(me) < 16 && begun) {
       shownMarch = true
-      toast('The silence procession', 'On Maundy Thursday the lights go out and the whole street is silent. The pointed hoods are an old habit of penance: nobody is seen, and all are the same. Here it walks on every night of Holy Week.', 14)
+      toast('The silence procession', 'The lights go out and the whole street is silent. Read more in the menu, under Semana Santa.', 7)
     }
   }
   let crowded = false // extra traffic around the ground
@@ -2159,7 +2212,7 @@ async function start() {
   await Promise.race([renderer.compileAsync(scene, camera).catch(() => {}), new Promise(done => setTimeout(done, 5000))])
   $('play').textContent = tr('Play')
   $<HTMLButtonElement>('play').disabled = false
-  $('again').hidden = newcomer()
+  tiles()
   last = now = performance.now()
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
