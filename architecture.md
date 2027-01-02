@@ -172,6 +172,9 @@ murcia-open-world/
     │   ├── puentes.ts            Puente Viejo and Puente Nuevo, their lamps, and the walls beside the river
     │   ├── hospital.ts           Puente del Hospital: two white arches, railings, floor and piers of the old bridge
     │   ├── banos.ts              Sign for the lost Arab baths of Gran Vía
+    │   ├── calendar.ts           Easter and the days of Holy Week
+    │   ├── silencio.ts           Silence procession: its route, who walks where, when it comes, closed streets
+    │   ├── silencioart.ts        What you see of it: robes, candles, lanterns, the float
     │   ├── puenteviejo.ts        The shrine house and the yellow house at the southern end of Puente Viejo
     │   ├── catalina.ts           Museo Ramón Gaya, the church of Santa Catalina and their neighbours, as real houses
     │   ├── catalinasquare.ts     Monument, jacarandas, bollards and terraces on Plaza de Santa Catalina
@@ -247,6 +250,7 @@ Rules of the game live in `taxi.ts`, `delivery.ts`, `races.ts`, `story.ts`, `pol
 | Camera | `main.ts` | No |
 | City | Read once from `city.json` | Browser cache |
 | Destination and route | `goal`, `route` in `main.ts` | No |
+| Switch for the silence procession | `week` in `main.ts`, in browser storage | Yes |
 | Map downloads | `map-monteagudo` branch | Yes |
 
 Saves belong to one browser. The game starts at the normal spawn point if a new map puts the saved position inside a wall.
@@ -399,6 +403,9 @@ This is not legal advice.
 - `puentes.ts`: `bridgeStone` puts arches, piers, pedestals and river walls into the mesh of the banks (`cityMesh.ts`), so they have the same stone as the houses; `Bridges` draws everything of iron and makes it solid. `widenBridge` runs before the collisions, because Puente Nuevo is twice as wide as in the map. `nuevo(s, w)` and `beside(side, m, out)` turn metres along and across a bridge into places on the map. The lamps of Puente Viejo are drawn by `lamps.ts` (`BRIDGE_LAMPS`).
 - `hospital.ts`: `hospital(s, u)` turns metres along (to the south) and across (to the east) into places on the map. `mapbuilder/hospital.py` has the same numbers (a test compares them): `decks` lays the three decks with water between them, and the two roads are `ROAD` wide. The builder makes the lines of the railings; `onHospital` keeps `cityMesh.ts` from drawing its brown walls there, because the bridge has its own. `archAt(t)` is the curve of an arch. The base of an arch is a solid room, so nobody gets under the cables. `river_path` leads the path by the water around the arches, because it passes below the bridge in reality. The billboard that stood in front of the bridge moved (`BOARDS` in `fans.ts`).
 - `banos.ts`: the sign is a canvas picture on both sides of a board, at the kerb and not in front of a door. It is a thing (`addThing`) and not a wall, or `sidewalks.ts` would lose the pavement behind it. The stop of the walk beside it has `at` and is no postcard.
+- `silencio.ts` has no graphics and is tested alone. `head` is the place of the first drum on the loop, everyone else has a fixed distance `back`. Bearers are fixed to the float, the two rows follow `wide`, the free room at each metre. It only appears and disappears where the player cannot see it, and nothing of it is made before Holy Week or the switch in the settings (`prepareMarch` in `main.ts`).
+- While it is out, `closed` takes its streets out of `Traffic` and `Riders`, `Lights.dim` switches lamps off, `Pedestrians.watch` lets walkers stop, and `silent` (0 to 1) darkens the light, lowers the sound and slows the clock. The candlelight on the robes is baked into the shape as `warm`, there are no real lights.
+- To try it: Settings, Silence procession, On, and Always night. In scripts `game.week = 'on'` and `game.march`.
 - `catalina.ts`, `clara.ts`, `eulalia.ts`, `cayetano.ts`: more entries of `HOUSES`. `catalinasquare.ts`, `clarasquare.ts` and `eulaliasquare.ts` draw what stands in front of them. `visitcentre.ts` lays the plans of the architects over the map (`up` and `low` turn a point of the plan into metres); its steel boxes hang over the ground, and only the concrete blocks and the fences are solid.
 - `sanjuan.ts`, `sanesteban.ts`, `mubam.ts` and `prison.ts` are more entries of `HOUSES`, with everything that stands around them in `loose`. The prison is drawn in metres of its own plan; `jail(u, v)` in `places.ts` turns them into the map. `addMuseum` runs before the houses and the footpaths: it adds the gate, which the map does not have, and a path through the courtyard. Each file has a `guard…` function with the walls, fences and posts that stop you.
 - `dig.ts`: the excavation. `SHEETS` holds the walls as they were traced on the aerial photograph. `four_places.py` lowers the ground to `DEEP` there (material `dug`, drawn at that depth by `chunk.ts`), and `addDig` closes the pit for people and cars with the same corners (`DIG` in `places.ts`).

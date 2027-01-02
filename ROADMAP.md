@@ -27,7 +27,7 @@ Sizes are the working time of Claude, without waiting for answers. They come fro
 | 2 | [A finder for glitches](#2-a-finder-for-glitches) | M | Nothing |
 | 3 | [Map to the west: Museo Salzillo and Malecón](#3-map-to-the-west) | L | Nothing |
 | 4 | [Seven more places on today's map](#4-seven-more-places-on-todays-map) | L | Nothing |
-| 5 | [Spring festivals](#5-spring-festivals) | L | Decide how Holy Week is shown |
+| 5 | [Spring festivals](#5-spring-festivals) | L | Nothing |
 | 6 | [Story, chapter two](#6-story-chapter-two) | L | Approve the story |
 | 7 | [Safe progress](#7-safe-progress) | S | Nothing |
 | 8 | [Home Screen and offline](#8-home-screen-and-offline) | M | Test in flight mode, one iPhone |
@@ -173,14 +173,14 @@ Each one needs a real look, a checked text in two languages, a postcard and a pl
 
 **Why:** for people from Murcia this is the week of the year. Between Holy Week and the Sardine the game can look different by itself, like at Christmas.
 
-- [ ] A calendar in the code with start and end of every festival, and a switch in the settings to see one at any time
+- [ ] A calendar in the code with start and end of every festival, and a switch in the settings to see one at any time. Done for Holy Week (`calendar.ts`)
 - [ ] **Bando de la Huerta:** people in traditional clothes, food huts on the squares with dishes from the album, flowers on the balconies, a parade with floats
 - [ ] **Entierro de la Sardina:** evening parade, whistles and toys thrown from the floats, the sardine burns by the river, fireworks you can see from the Cathedral
-- [ ] **Holy Week:** the streets of the processions, closed for cars, with candles and drums. See the decision below
+- [x] **Holy Week:** the silence procession of Maundy Thursday at night, with candles, covered drums and closed streets. In the normal game since 2 January 2027. Left out: the door of the church of San Lorenzo, which is a plain block in the game, and all other processions
 - [ ] One small job per festival: bring food to a hut, collect the toys
 - [ ] Clothes for the people we already have. This is the hardest part, because the free models have no traditional clothes
 
-**Decide first:** Holy Week is a religious celebration. We can show a quiet procession, only the decorated streets, or leave it out.
+**Decided:** a quiet procession. People walk slowly with candles and drums, the streets are closed for cars, no jokes and no tasks. So there is no job for Holy Week.
 
 **Done when:** each festival turns on and off on its date, and looks right on Low graphics too.
 
@@ -357,7 +357,7 @@ They are honest gaps, listed in [FACTS.md](FACTS.md). A photo of any of these fr
 ## Decisions for Marek
 
 1. Is this order right, or do the festivals come first?
-2. How do we show Holy Week?
+2. How do we show Holy Week? Decided: a quiet procession, step 5
 3. Does the game stay free and without accounts? An online ranking would need a small server.
 4. Which licence does the code get?
 

@@ -55,6 +55,8 @@ export class Riders {
     this.parts = { bike: new Copies(scene, bicycle(), m, 24), kick: new Copies(scene, kick(), m, 24) }
   }
   /** Streets that go somewhere, but not the widest avenues. */
+  /** Streets that are closed tonight. Riders who are in one ride on until they are out. */
+  shut: Set<Edge> | null = null
   private fits(e: Edge) { return this.open(e) && e.w >= 3.2 && e.w < 15 }
   resize(n: number) {
     while (this.list.length < n) {
@@ -78,7 +80,7 @@ export class Riders {
     return { x: p.x + dx * d - dz * o, z: p.z + dz * d + dx * o }
   }
   private choose(from: number, e: Edge): Edge | null {
-    const N = this.net.nodes, here = N[e.n], a = N[from], list = here.to.filter(t => t.n !== from && this.fits(t))
+    const N = this.net.nodes, here = N[e.n], a = N[from], all = here.to.filter(t => t.n !== from && this.fits(t)), free = this.shut ? all.filter(t => !this.shut!.has(t)) : all, list = free.length ? free : all
     if (!list.length) return null
     const dx = (here.x - a.x) / e.d, dz = (here.z - a.z) / e.d
     const pull = list.map(t => { const n = N[t.n], dot = ((n.x - here.x) * dx + (n.z - here.z) * dz) / (t.d || 1); return dot < -0.6 ? 0.05 : 1.1 + dot })
@@ -94,7 +96,7 @@ export class Riders {
     }
     for (let k = 0; k < 20 && this.local.length; k++) {
       const s = this.local[Math.floor(this.rnd() * this.local.length)], v = this.at(s.a, s.e, s.e.d * (0.15 + this.rnd() * 0.7)), d = Math.hypot(v.x - me.x, v.z - me.z)
-      if (d > AREA - 10 || d < 30 || (d < 90 && !hidden(v.x, v.z)) || !this.world.isFree(v.x, v.z, 0.5) || cars.some(c => Math.abs(c.x - v.x) + Math.abs(c.z - v.z) < 7) || this.list.some(o => o !== p && Math.hypot(o.x - v.x, o.z - v.z) < 9)) continue
+      if (this.shut?.has(s.e) || d > AREA - 10 || d < 30 || (d < 90 && !hidden(v.x, v.z)) || !this.world.isFree(v.x, v.z, 0.5) || cars.some(c => Math.abs(c.x - v.x) + Math.abs(c.z - v.z) < 7) || this.list.some(o => o !== p && Math.hypot(o.x - v.x, o.z - v.z) < 9)) continue
       const n = this.net.nodes[s.a], m = this.net.nodes[s.e.n]
       Object.assign(p, { a: s.a, e: s.e, next: this.choose(s.a, s.e), after: null, stuck: 0, sway: 0, to: -1, dist: 99, last: -1, v: p.wish * 0.7, turn: 0, still: 0, pass: 0, patience: 0, lying: 0, down: 0, pose: this.keep.get(p) })
       Object.assign(p.bike, { x: v.x, z: v.z, heading: Math.atan2(m.x - n.x, m.z - n.z), fallen: 0 })
