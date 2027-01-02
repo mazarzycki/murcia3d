@@ -12,6 +12,7 @@ const CARDS: [find: string, title: string, fact: string, /** For sights that the
   ['', 'Casa Cerdá', 'One of the best-known houses of Murcia, with a round tower and a dome on its corner. José Antonio Rodríguez designed it, and it went up between 1934 and 1936.', [-86, -405]],
   ['Puente Viejo', 'Puente Viejo', 'The oldest bridge in the city, finished in 1742. It is also called Puente de los Peligros, after the Virgin in the small temple at its southern end.'],
   ['Puente Nuevo', 'Puente Nuevo', 'An iron bridge finished in 1903, also called Puente de Hierro. In spite of its name, it is the second oldest bridge in the city. Since 2001 it has been only for people on foot.'],
+  ['Puente del Hospital', 'Puente del Hospital', 'The old bridge in the middle is now only for people on foot. In the 1990s the architect Santiago Calatrava was asked to double its width. He put a road on each side, carried by a white steel arch that leans outwards.', [607.5, 245.8]],
   ['Mercado de Verónicas', 'Mercado de Verónicas', 'A market hall by the architect Pedro Cerdán, finished in 1916. The vegetables of the huerta and the fish of the coast meet here.'],
   ['Muralla de Verónicas', 'Muralla de Verónicas', 'The city wall of Islamic Murcia, from the 11th to the 13th century. It was found in 1985, when the old convent of Verónicas was pulled down.'],
   ['Centro de Arte Palacio Almudí', 'Palacio Almudí', 'Once the public grain store of the city. The relief of 1575 on its front shows the Matron of Murcia with her children. Today its hall of columns holds exhibitions.'],

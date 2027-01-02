@@ -42,6 +42,7 @@ from redonda import CORE, ground as redonda_ground
 from seda import SEDA, ground as seda_ground, last as seda_last
 from malecon import OWN as MALECON, footpaths as malecon_paths, ground as malecon_ground, gather as malecon_gather
 from alfonso import CLOSED, SHORTER, footpaths as avenue_paths, ground as avenue_ground
+from hospital import ROAD as HOSPITAL_ROAD, ROADS as HOSPITAL_ROADS, decks as hospital_decks, river_path
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
@@ -442,6 +443,8 @@ def build(sample: bool = False) -> dict:
             if "lanes" in tags and cars:
                 width = max(width, number(tags["lanes"], 1) * 3.1)
             width = min(max(number(tags.get("width"), width), 1.5), 24)
+            if el["id"] in HOSPITAL_ROADS and not sample:
+                width = HOSPITAL_ROAD
             line = LineString(pts)
             if kind == "service" and not sample and DRY.contains(line.centroid):
                 width = max(width, 5.2)  # on the car parks two cars must be able to pass each other
@@ -504,6 +507,7 @@ def build(sample: bool = False) -> dict:
     if not sample:
         avenue_paths(roads)
         malecon_paths(roads)
+        river_path(roads)
     all_water = unary_union(water)
     river = all_water.intersection(bounds)
     for line in river_lines:  # river mapped only as a line: give it a typical width
@@ -553,6 +557,8 @@ def build(sample: bool = False) -> dict:
     for line, width, cars in lines:
         if line.intersection(river).length > 10:
             bridges.append(longer(line).buffer(width / 2 + 0.4, cap_style="flat"))
+    if not sample:
+        bridges += hospital_decks()
     # Lanes and pavements of one bridge are mapped separately: close the slits between them.
     deck = unary_union(bridges).buffer(2, join_style="mitre").buffer(-2, join_style="mitre")
     deck = deck.intersection(river.buffer(0.5))  # overlaps the bank, a hairline gap would swallow cars
