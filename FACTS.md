@@ -311,7 +311,7 @@ Arab baths of Gran Vía (`game/src/banos.ts`), only a story and a sign, checked 
 - They lay in the half-basement of a house in Calle Madre de Dios (number 15, in some papers 17), at the corner of a narrow lane. From the 11th or 12th century (Torres Balbás). Monument by the decree of 3 June 1931.
 - The middle line of the new street ran through the building. It was pulled down on 7 February 1953, from before dawn and through the day, until nothing was left.
 - The academy of San Fernando had asked on 16 December 1952 to keep them. The report of the Academy of History, which praised them and regretted their loss, was approved on 13 February 1953, six days after the demolition.
-- Approximate: the place. The article describes it at the crossing of Gran Vía and Calle Madre de Dios; our sign stands on the pavement there, perhaps 20 m from the real spot.
+- Approximate: the place. The article describes it at the crossing of Gran Vía and Calle Madre de Dios; our sign stands at the kerb of Calle Madre de Dios there, perhaps 20 m from the real spot.
 - Invented: the sign. We do not know of a real one. Its arches are our own drawing and do not show the real baths.
 
 Invented on purpose: the story and its people, the matches and guest teams, all shop names, all menus and prices, and the simplified interiors.

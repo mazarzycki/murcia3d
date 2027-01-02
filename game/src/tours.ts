@@ -35,7 +35,7 @@ export const TOURS: Tour[] = [
   { id: 'Islamic Murcia', about: 'City walls, a fortress and a lost quarter', metres: 2120, stops: [
     { id: 'Muralla de Santa Eulalia', text: 'This wall is from the 12th century, when Murcia had its own king: Ibn Mardanis, called the Wolf King. Its material is a kind of medieval concrete. The way through the later gate had a bend, which made it hard to storm.' },
     { id: 'San Juan de Dios', text: 'Below this oval church lies the Alcázar Mayor, the fortress of the rulers. Archaeologists found 30 metres of its wall, a small oratory and a royal burial place.' },
-    { id: 'Arab baths', at: [-285.4, -49.2], text: 'Arab baths stood where the cars drive now, under a house in Calle Madre de Dios. They were from the 11th or 12th century, and a protected monument since 1931. On 7 February 1953 they were pulled down in a single day.' },
+    { id: 'Arab baths', at: [-282.1, -49.5], text: 'Arab baths stood where the cars drive now, under a house in Calle Madre de Dios. They were from the 11th or 12th century, and a protected monument since 1931. On 7 February 1953 they were pulled down in a single day.' },
     { id: 'Muralla de Verónicas', text: 'This wall and its tower stood hidden in a convent until 1985. Look down over the railing: the city of that time lay lower than our streets.' },
     { id: 'San Esteban', text: 'An underground car park was planned here. In 2009 the diggers found a whole quarter of the Arrixaca instead, about 10,000 square metres. A garden that floats above it is planned.' },
     { id: 'Santa Clara la Real', text: 'Our last stop. The nuns have lived here since 1365, on the ground of an Islamic palace of the 13th century. Part of the convent is a museum, so you can see both worlds in one house.' },

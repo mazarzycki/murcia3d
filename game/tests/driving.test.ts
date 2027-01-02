@@ -60,7 +60,7 @@ import { FLORES } from '../src/flores'
 import { FLORES_FOUNTAIN, FLORES_LAMPS, floresTables, FlowerSquare, plantFlores } from '../src/flowersquare'
 import { ABOVE, alongRedonda, furnished, jail, LAWN, MALECON as GROUND, onFlores, SEDA } from '../src/places'
 import { archAt, hospital, HospitalBridge } from '../src/hospital'
-import { BATHS, BathSign } from '../src/banos'
+import { BATHS, BathSign, WIDE } from '../src/banos'
 import { BRIDGE_LAMPS, Bridges, nuevo, widenBridge } from '../src/puentes'
 import { CATALINA_LAMPS, CatalinaSquare, catalinaTables, plantCatalina, VIRGIN } from '../src/catalinasquare'
 import { CATALINA } from '../src/catalina'
@@ -1834,10 +1834,15 @@ test('the sign for the Arab baths stands beside its stop, in nobody’s way', ()
   const { c, net } = life()
   if (c.sample) return
   const w = new Collision(c), stop = TOURS.flatMap(t => t.stops).find(s => s.id === 'Arab baths')!
-  for (const u of [-0.55, 0, 0.55]) { const x = BATHS.x + Math.cos(BATHS.a) * u, z = BATHS.z - Math.sin(BATHS.a) * u; expect([x, z, w.isFree(x, z, 0.3), net.onRoad(x, z, 0.5)]).toEqual([x, z, true, false]) }
+  for (const u of [-WIDE / 2, 0, WIDE / 2]) { const x = BATHS.x + Math.cos(BATHS.a) * u, z = BATHS.z - Math.sin(BATHS.a) * u; expect([x, z, w.isFree(x, z, 0.3), net.onRoad(x, z, 0.1)]).toEqual([x, z, true, false]) }
   new BathSign(w)
-  expect(w.isFree(BATHS.x, BATHS.z, 0.3)).toBe(false)
+  for (const side of [-1, 1]) for (const u of [-0.7, 0, 0.7]) { // nobody walks through the board, from the pavement or from the street
+    const p = { x: BATHS.x + u, z: BATHS.z + side * 1.2 }
+    for (let i = 0; i < 60; i++) { p.z -= side * 0.05; w.push(p, 0.35, STREET | THINGS) }
+    expect([side, u, (p.z - BATHS.z) * side > 0.35]).toEqual([side, u, true])
+  }
   expect(w.isFree(stop.at![0], stop.at![1], 0.4)).toBe(true)
+  for (let x = BATHS.x - 3; x <= BATHS.x + 3; x += 0.1) { const o = w.push({ x, z: BATHS.z - 0.9 }, 0.4, STREET | THINGS); expect([x, o.x, o.z]).toEqual([x, 0, 0]) } // room to walk past
   expect(Math.hypot(stop.at![0] - BATHS.x, stop.at![1] - BATHS.z)).toBeLessThan(4)
   expect(translate('Arab baths')).toBe('Baños árabes')
 })
