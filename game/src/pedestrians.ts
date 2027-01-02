@@ -18,6 +18,8 @@ export class Pedestrians {
   list: Person[] = []
   share = 1 // part of the people who are out now
   onFall = (_: Person, __: Vehicle) => {}
+  /** Is there something to look at here? Then this is the place to stand. */
+  watch: ((p: Person) => { x: number; z: number; heading: number } | null) | null = null
   constructor(net: Navigation, private world: Collision, private rnd: () => number, count: number, readonly walks = new Sidewalks(net, world)) {
     this.resize(count)
   }
@@ -125,6 +127,13 @@ export class Pedestrians {
         const a = this.walks.points[p.a], begun = Math.hypot(p.x - a.x, p.z - a.z) > 1.1
         if (begun) pace = Math.max(pace, 1.75)
         else if (this.danger(p, close)) { p.patience += dt; pace = 0; if (p.patience > 9) this.back(p) }
+      }
+      const post = this.watch?.(p)
+      if (post) { // stop at the side of the street and look
+        const far = Math.hypot(post.x - p.x, post.z - p.z)
+        want = far > 0.25 ? Math.atan2(post.x - p.x, post.z - p.z) : post.heading
+        pace = far > 0.25 ? Math.min(1.3, far * 1.5) : 0
+        p.stuck = 0
       }
       for (const c of fast) {
         const dx = p.x - c.x, dz = p.z - c.z, sin = Math.sin(c.heading), cos = Math.cos(c.heading), way = Math.sign(c.speed)

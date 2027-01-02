@@ -125,9 +125,9 @@ export class Lights {
           return mesh
         }
         make(post, mat, scene).castShadow = true
-        make(bulb, this.bulbs, scene)
-        make(iris, this.pools, this.pool, true).renderOrder = 1
-        make(new THREE.PlaneGeometry(1, 1), halos, this.pool).renderOrder = 3
+        const glass = make(bulb, this.bulbs, scene), spot = make(iris, this.pools, this.pool, true), air = make(new THREE.PlaneGeometry(1, 1), halos, this.pool)
+        spot.renderOrder = 1; air.renderOrder = 3
+        l.forEach(([x, z], i) => this.posts.push({ x, z, i, glass, light: [spot, air], off: null }))
       }
     }
     const ring = city.sample ? [] : spots.filter(([x, z]) => Math.hypot(x + 198.2, z + 937.6) < 108) // the pavement around Plaza Circular
@@ -173,6 +173,25 @@ export class Lights {
     this.beams = new Copies(scene, new THREE.PlaneGeometry(7, 14).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(0, 0.07, 9), this.beam, 90, false)
     this.beams.mesh.renderOrder = 1
     scene.add(this.head, this.head.target)
+  }
+
+  private posts: { x: number; z: number; i: number; glass: THREE.InstancedMesh; light: THREE.InstancedMesh[]; off: THREE.Matrix4[] | null }[] = []
+  private out = 0
+  /** Switches off the lamps for which this is true, and the others on again. null: all are on. */
+  dim(dark: ((p: { x: number; z: number }) => boolean) | null, near: { x: number; z: number }) {
+    if (!dark && !this.out) return
+    const none = new THREE.Matrix4().makeScale(0, 0, 0), grey = new THREE.Color(0.1, 0.11, 0.14), white = new THREE.Color(1, 1, 1)
+    for (const p of this.posts) {
+      if (!p.off && (!dark || Math.abs(p.x - near.x) > 260 || Math.abs(p.z - near.z) > 260)) continue
+      const off = !!dark?.(p)
+      if (off === !!p.off) continue
+      if (off) { p.off = p.light.map(m => { const old = new THREE.Matrix4(); m.getMatrixAt(p.i, old); m.setMatrixAt(p.i, none); return old }); this.out++ }
+      else { p.light.forEach((m, k) => m.setMatrixAt(p.i, p.off![k])); p.off = null; this.out-- }
+      if (!p.glass.instanceColor) for (let i = 0; i < p.glass.count; i++) p.glass.setColorAt(i, white)
+      p.glass.setColorAt(p.i, off ? grey : white)
+      p.glass.instanceColor!.needsUpdate = true
+      for (const m of p.light) m.instanceMatrix.needsUpdate = true
+    }
   }
 
   draw(night: number, cars: Vehicle[], own: Vehicle | null, eye: THREE.Vector3, lens: (c: Vehicle) => [number, number, number]) { // the lens says where the lamps sit

@@ -18,6 +18,8 @@ export interface Scene {
   green: number // 0 to 1, trees around
   hall?: boolean // in a big stone room, like the Cathedral
   siren?: Vec | null
+  /** 0 to 1: everybody is silent here. */
+  hush?: number
   night?: number
 }
 const GEARS = [0, 7, 14, 22, 30, 60], VOICES = 6, SOUND_SPEED = 343
@@ -262,6 +264,25 @@ export class Sound {
   kick(p: Vec) { this.hit('kick', p, 90, 1, { speed: this.vary() }) }
   /** Countdown and checkpoints: higher = go. */
   beep(high: boolean) { this.mallet(high ? 880 : 440, 0.34, 0, high ? 1 : 0.5) }
+  /** A drum under a black cloth: low and dull, and the whole street hears it. */
+  muffled(p: Vec, strong: boolean) {
+    const s = this.place(p, 120), c = this.ctx, t = c.currentTime, k = s.gain * (strong ? 1 : 0.6)
+    if (k < 0.004) return
+    const o = c.createOscillator(), g = c.createGain(), n = c.createBufferSource(), f = c.createBiquadFilter(), ng = c.createGain(), pan = c.createStereoPanner()
+    o.frequency.setValueAtTime(96, t); o.frequency.exponentialRampToValueAtTime(62, t + 0.12)
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9 * k, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5)
+    n.buffer = this.noise; f.type = 'lowpass'; f.frequency.value = 420
+    ng.gain.setValueAtTime(0.5 * k, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.13)
+    pan.pan.value = s.pan * 0.8
+    o.connect(g).connect(pan); n.connect(f).connect(ng).connect(pan); pan.connect(this.out)
+    if (this.sends[0]) { const e = c.createGain(); e.gain.value = 1.5; pan.connect(e); e.connect(this.sends[0]) }
+    o.start(t); o.stop(t + 0.55); n.start(t, this.rnd() * 2, 0.2)
+  }
+  /** One stroke on a small bell of silver, for those who carry the float. */
+  stroke(p: Vec) {
+    const k = this.place(p, 90).gain
+    if (k > 0.01) for (const [f, v, l] of [[1180, 0.2, 2.4], [1770, 0.09, 1.6], [2980, 0.06, 0.9]]) this.mallet(f, v * k, 0, l)
+  }
   coins() { this.hit('coins', null, 0, 0.8, { speed: this.vary() }) }
   no() { this.mallet(196, 0.3, 0, 0.35); this.mallet(165, 0.3, 0.12, 0.5) }
   /** Two strokes on the bell of a tram. */
@@ -311,7 +332,7 @@ export class Sound {
     to(this.siren.gain.gain, far ? 0.03 + far.gain * 0.5 : 0, 0.15)
     if (far) { to(this.siren.pan.pan, far.pan); to(this.siren.tone.frequency, Math.max(900, 5200 * Math.exp(-far.d / 80))) }
 
-    const inside = s.car && !s.car.kind ? 0.5 : 1, night = s.night ?? 0, guests = s.guests ?? 0 // the car body keeps street noise out
+    const inside = (s.car && !s.car.kind ? 0.5 : 1) * (1 - 0.8 * (s.hush ?? 0)), night = s.night ?? 0, guests = s.guests ?? 0 // the car body keeps street noise out
     to(this.hall.gain, s.hall ? 0.9 : 0, 0.3); to(this.wet.gain, s.hall ? 0 : 0.16, 0.3)
     this.level('traffic', (0.5 - night * 0.2) * (1 - s.green * 0.45) * inside * (s.hall ? 0.15 : 1), 0.5, 2600 - s.green * 1200)
     this.level('terrace', (Math.min(1, guests / 9) * 0.42 + Math.min(1, s.people / 14) * 0.15) * inside, 0.4)
@@ -319,7 +340,7 @@ export class Sound {
     this.level('crickets', s.car ? 0 : s.green * night ** 2 * 0.22, 0.6)
     if ((this.chat -= dt) < 0) { // glasses and laughter at the tables
       this.chat = 1.4 + this.rnd() * 5
-      if (guests > 2 && !s.car) { const p = { x: s.x + (this.rnd() - 0.5) * 22, z: s.z + (this.rnd() - 0.5) * 22 }; this.hit(this.rnd() < 0.72 ? 'clink' : 'laugh', p, 34, 0.3 + this.rnd() * 0.3, { speed: this.vary(0.08) }) }
+      if (guests > 2 && !s.car && !s.hush) { const p = { x: s.x + (this.rnd() - 0.5) * 22, z: s.z + (this.rnd() - 0.5) * 22 }; this.hit(this.rnd() < 0.72 ? 'clink' : 'laugh', p, 34, 0.3 + this.rnd() * 0.3, { speed: this.vary(0.08) }) }
     }
     if ((this.bird -= dt) < 0) {
       this.bird = 0.9 + this.rnd() * 5 * (1.6 - s.green)

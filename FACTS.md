@@ -314,4 +314,17 @@ Arab baths of Gran Vía (`game/src/banos.ts`), only a story and a sign, checked 
 - Approximate: the place. The article describes it at the crossing of Gran Vía and Calle Madre de Dios; our sign stands at the kerb of Calle Madre de Dios there, perhaps 20 m from the real spot.
 - Invented: the sign. We do not know of a real one. Its arches are our own drawing and do not show the real baths.
 
+Silence procession (`game/src/silencio.ts`, `silencioart.ts`), checked on 2 January 2027. R = [the brotherhood on its procession](https://www.cristodelrefugio.es/historia/la-procesion-del-silencio), T = [the brotherhood on its float](https://www.cristodelrefugio.es/nuestro-patrimonios/trono-procesional), W = [Wikipedia](https://es.wikipedia.org/wiki/Cofrad%C3%ADa_del_Refugio_(Murcia)).
+
+- Cofradía del Santísimo Cristo del Refugio, founded on 15 November 1942 (W), first procession in 1943 (R). It walks on the night of Maundy Thursday and leaves at 22:00 (R). The streets switch off their lights, and the penitents promise silence (R).
+- Route: Plaza Cristo del Refugio, Alejandro Séiquer, Merced, Plaza de Santo Domingo, Trapería, Plaza Hernández Amores, Nicolás Salzillo, Plaza del Cardenal Belluga, Apóstoles, Plaza de los Apóstoles, Isidoro de la Cierva, Plaza Cetina, Alejandro Séiquer (W). 1,180 m, 30 minutes to pass: [La 7, 2026](https://www.la7tv.es/articulo/fiestas-tradiciones/silencio-apodera-murcia-salida-cristo-refugio-noche-jueves-santo/20260402103244066831.html).
+- Clothes: black satin tunic, purple hood, purple cord and gloves, sandals, everybody the same (W, [ONCE](https://www.once.es/noticias/el-75-aniversario-de-la-cofradaa-del-santasimo)). Covered drums open and close the procession, there is no other music (R, W). Fourteen lanterns with the stations of the cross, and a guide cross (R).
+- Float: silver-plated, cut corners, 32 bearers on four poles of 8 m, a bell at the front (T). It rests on its legs (W).
+- The hood as a habit of penance that hides who you are: [El Debate](https://www.eldebate.com/historia/20250411/cual-origen-capirote-llevan-nazarenos_286572.html). Sources do not agree on when it came into the processions, so the game gives no year.
+- Holy Week 2027, 19 to 28 March: [itrem](https://itrem.carm.es/en/event/semana-santa-de-murcia--M425244/). The code works out the dates of every year from Easter; that it always starts on the Friday before Palm Sunday is deduced from 2027.
+- Simplified: about 100 people, fewer than in reality. They walk a closed loop of about 1,050 m and do not come out of the church. Nobody kneels at the end and no choir sings. The lamps go out only near the procession.
+- Changed on purpose: it walks every night of Holy Week from 22:00 to 05:00 and starts near the player. The clock of the game runs slowly while you watch.
+- Guessed: the order of the people, the rhythm of the drums, how often the float rests, the size of the cross and the figure, where people stand and watch.
+- Our own drawing: the figure of Christ, the banner, the lanterns and the plain metal plate on the chest. The real shield, the real carving and the real paintings are not in the game. The photographs of the brotherhood were only looked at. No photo is in the game.
+
 Invented on purpose: the story and its people, the matches and guest teams, all shop names, all menus and prices, and the simplified interiors.
