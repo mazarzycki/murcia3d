@@ -27,7 +27,7 @@ Sizes are the working time of Claude, without waiting for answers. They come fro
 | 2 | [A finder for glitches](#2-a-finder-for-glitches) | M | Nothing |
 | 3 | [Map to the west: Museo Salzillo and Malecón](#3-map-to-the-west) | L | Nothing |
 | 4 | [Seven more places on today's map](#4-seven-more-places-on-todays-map) | L | Nothing |
-| 5 | [Spring festivals](#5-spring-festivals) | L | Try the procession on a phone |
+| 5 | [Spring festivals](#5-spring-festivals) | L | Nothing |
 | 6 | [Story, chapter two](#6-story-chapter-two) | L | Approve the story |
 | 7 | [Safe progress](#7-safe-progress) | S | Nothing |
 | 8 | [Home Screen and offline](#8-home-screen-and-offline) | M | Test in flight mode, one iPhone |
@@ -176,7 +176,7 @@ Each one needs a real look, a checked text in two languages, a postcard and a pl
 - [ ] A calendar in the code with start and end of every festival, and a switch in the settings to see one at any time. Done for Holy Week (`calendar.ts`)
 - [ ] **Bando de la Huerta:** people in traditional clothes, food huts on the squares with dishes from the album, flowers on the balconies, a parade with floats
 - [ ] **Entierro de la Sardina:** evening parade, whistles and toys thrown from the floats, the sardine burns by the river, fireworks you can see from the Cathedral
-- [x] **Holy Week:** the silence procession of Maundy Thursday at night, with candles, covered drums and closed streets. In the test version since 2 January 2027. Left out: the door of the church of San Lorenzo, which is a plain block in the game, and all other processions
+- [x] **Holy Week:** the silence procession of Maundy Thursday at night, with candles, covered drums and closed streets. In the normal game since 2 January 2027. Left out: the door of the church of San Lorenzo, which is a plain block in the game, and all other processions
 - [ ] One small job per festival: bring food to a hut, collect the toys
 - [ ] Clothes for the people we already have. This is the hardest part, because the free models have no traditional clothes
 
