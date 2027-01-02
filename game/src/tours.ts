@@ -22,6 +22,7 @@ export const TOURS: Tour[] = [
     { id: 'Teatro Romea', text: 'Our last stop. Queen Isabel II came to the opening in 1862. And in 1933 Federico García Lorca brought his travelling student theatre, La Barraca, to this stage.' },
   ] },
   { id: 'From the river to the flowers', about: 'Bridges, mills, a sardine and the market', metres: 2140, stops: [
+    { id: 'Puente del Hospital', text: 'We start between two white arches by Santiago Calatrava, on the old bridge in the middle. Each arch rises to 11.2 metres, and each of the new roads is 53.5 metres long. He also designed a footbridge about 300 metres down the river, beyond our map. Now follow the green arrows up the river.' },
     { id: 'Puente Nuevo', text: 'This iron bridge was once 152 metres long. You see only 54 of them: the parts on both sides are under the ground today. Let us cross to the garden.' },
     { id: 'Jardín de Floridablanca', text: 'Ten giant ficus trees stand in this garden. Look for the old stone portal too: it belonged to a slaughterhouse of the 18th century and moved here in 1986.' },
     { id: 'Molinos del Río', text: 'The mills are from the 18th century. The architect Juan Navarro Baldeweg turned them into a museum, which opened in 1989. The stables beside it, with walls of rough stone, are from 1776.' },
@@ -34,11 +35,12 @@ export const TOURS: Tour[] = [
   { id: 'Islamic Murcia', about: 'City walls, a fortress and a lost quarter', metres: 2060, stops: [
     { id: 'Muralla de Santa Eulalia', text: 'This wall is from the 12th century, when Murcia had its own king: Ibn Mardanis, called the Wolf King. Its material is a kind of medieval concrete. The way through the later gate had a bend, which made it hard to storm.' },
     { id: 'San Juan de Dios', text: 'Below this oval church lies the Alcázar Mayor, the fortress of the rulers. Archaeologists found 30 metres of its wall, a small oratory and a royal burial place.' },
+    { id: 'Arab baths', at: [-285.4, -49.2], text: 'Arab baths stood where the cars drive now, half below the ground, under a house in Calle Madre de Dios. They were probably from the 11th or 12th century, and a protected monument since 1931. Before dawn on 7 February 1953 workers began to pull them down. By the end of the day nothing was left.' },
     { id: 'Muralla de Verónicas', text: 'This wall and its tower stood hidden in a convent until 1985. Look down over the railing: the city of that time lay lower than our streets.' },
     { id: 'San Esteban', text: 'An underground car park was planned here. In 2009 the diggers found a whole quarter of the Arrixaca instead, about 10,000 square metres. A garden that floats above it is planned.' },
     { id: 'Santa Clara la Real', text: 'Our last stop. The nuns have lived here since 1365, on the ground of an Islamic palace of the 13th century. Part of the convent is a museum, so you can see both worlds in one house.' },
   ], asides: [
-    { x: -290, z: 20, near: 55, title: 'On the way: Gran Vía', text: 'Arab baths once stood in the line of this street. They were a protected monument, but they were pulled down to build it.' },
+    { x: -290, z: 20, near: 55, title: 'On the way: Gran Vía', text: 'Two royal academies were asked about the baths, and both wanted to keep them. The report of the Academy of History was approved on 13 February 1953, six days too late.' },
   ] },
   { id: 'Four houses of art', about: 'Painting, sculpture and a prison that changed', metres: 2570, stops: [
     { id: 'Museo Ramón Gaya', text: 'Ramón Gaya was still alive when his museum opened in 1990. It is in the Casa Palarea, a mansion of the 19th century. The church beside it, Santa Catalina, is one of the oldest of the city.' },

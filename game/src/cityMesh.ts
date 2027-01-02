@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { groupRings, type City, type Ring } from './city'
 import { Batch, buildChunk, partition, TILE, type Arrays, type Chunk, type ChunkData, type Many } from './chunk'
 import { WATER_Y } from './collision'
+import { onHospital } from './hospital'
 import { bridgeStone, isBridge } from './puentes'
 import { riverWater } from './river'
 import { buildCathedral } from './cathedral'
@@ -201,7 +202,7 @@ function banks(city: City, mat: THREE.Material) {
   steps(city.cut, CUT_Y, 0.75)
   tint.set('#d6c3a4')
   if (!city.sample) bridgeStone(b)
-  for (const line of city.rails) if (city.sample || !isBridge(line)) for (let i = 0; i + 3 < line.length; i += 2) {
+  for (const line of city.rails) if (city.sample || !(isBridge(line) || onHospital(line))) for (let i = 0; i + 3 < line.length; i += 2) {
     const [ax, az, bx, bz] = line.slice(i, i + 4)
     const len = Math.hypot(bx - ax, bz - az) || 1, nx = (-(bz - az) / len) * 0.12, nz = ((bx - ax) / len) * 0.12
     b.wall(ax + nx, az + nz, bx + nx, bz + nz, -0.7, 0.95, tint, L.stone, len / 4, 0.4)

@@ -153,7 +153,7 @@ export function bridgeLamp(): [post: THREE.BufferGeometry, glass: THREE.BufferGe
 
 const IRON = '#26292c', STEEL = '#7f929e', STEEL2 = '#6f818c'
 /** Iron that is lit a little from below after dark. */
-function ironwork(flood: number) {
+export function ironwork(flood: number) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { night: dark.night, flood: { value: flood } })
@@ -163,7 +163,7 @@ function ironwork(flood: number) {
   return m
 }
 /** A flat bar between two points: wide across it, thin the other way. side: the direction it is wide in. */
-function strap(a: P3, b: P3, wide: number, thin: number, side: P3, c: string) {
+export function strap(a: P3, b: P3, wide: number, thin: number, side: P3, c: string) {
   const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(), z = d.clone().normalize(), x = new THREE.Vector3(...side), y = new THREE.Vector3().crossVectors(z, x).normalize(); x.crossVectors(y, z).normalize()
   return tinted(new THREE.BoxGeometry(wide, thin, l).applyMatrix4(new THREE.Matrix4().makeBasis(x, y, z).setPosition((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)), c)
 }

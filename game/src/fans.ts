@@ -19,7 +19,7 @@ const W = 2048, H = 1280, RED = '#b3131f', DEEP = '#7a0a14', CREAM = '#f7f1e6', 
 
 /** Billboards on two legs: x, z, direction they look at, picture. Chosen beside wide roads and squares, with room around them. */
 export const BOARDS: [x: number, z: number, a: number, art: Art][] = [
-  [280.2, 711, 0.627, 'scarf'], [439.1, 469.9, 1.412, 'town'], [595.7, 218.4, -1.773, 'tram'], [740.7, -755.9, -2.295, 'hundred'],
+  [280.2, 711, 0.627, 'scarf'], [439.1, 469.9, 1.412, 'town'], [527.5, 238, -1.773, 'tram'], [740.7, -755.9, -2.295, 'hundred'],
   [959.3, -1025.8, -0.963, 'hundred'], [-396.3, -1147, -2.911, 'scarf'], [230.5, -1431.6, -0.043, 'town'], [1171.9, -1422.7, 2.17, 'tram'],
   [-28.2, -1935.5, 3.124, 'tram'], [1664.1, -2197.9, -0.967, 'hundred'], [-105.3, -2562.6, 2.405, 'scarf'], [2035.2, -2812.4, -0.972, 'town'],
   [-217.4, -3010, -0.025, 'town'], [2361.6, -3404.6, 2.158, 'tram'], [-739.1, -3460.4, -0.114, 'hundred'], [2590.5, -3735.9, -0.984, 'scarf'],
