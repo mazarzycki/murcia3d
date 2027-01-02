@@ -28,6 +28,7 @@ Before publishing, look for what was reported most: walls you can walk through o
 | `bash tools/test.sh` | All game tests, with the invented city and with the real map. About 3 minutes |
 | `bash tools/map.sh` | Real map again, after a change in `mapbuilder/`. Also run `python3 -m pytest -q mapbuilder` |
 | `python3 tools/views.py j1,c1 game/dist .work/a.png 12.5` | Pictures from fixed cameras at 12:30, up to six. Add `big` at the end for 1600 by 900, saved as `.work/view_j1.png` |
+| `python3 tools/procession.py high '[[420,54,1.9,1.7,5.5,54,3]]'` | Pictures of the silence procession at night. The numbers are explained in the file |
 | `python3 tools/routes.py` | Do all guided walks have a way over pavements? |
 | `python3 tools/walks.py es 0` | Walks tour 0 in Spanish and takes pictures |
 | `python3 tools/walkpages.py`, `newbie.py`, `pages.py es` | Menus of the walks, first minutes of a new player, map and About page |
