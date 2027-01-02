@@ -303,7 +303,7 @@ Puente del Hospital (`game/src/hospital.ts`, `mapbuilder/hospital.py`), checked 
 - Places and widths come from the official aerial photograph (PNOA, CC BY 4.0 scne.es): the old bridge is 11.9 m wide, the middles of the two bases are 46.6 m apart, with a gap of open water on both sides of the old bridge. The shape of the arches, cables, ribs and railings was seen on the four photographs of that page.
 - Deduced: the 11.2 m are the length of the slope. The photographs show the top only about 8.5 m above the road, and with a lean of about 7.3 m both numbers fit.
 - Estimated: the lean, the span of the arches (51.2 m), the number of ribs and cables, the shape of the steel below the road, the stone blocks and the drains on the old bridge, its two piers.
-- Simplified: the river of the game is 40 m wide here and lies 3.2 m below the street. The real opening is about 54 m, deeper, with paths along the water below the bridge. The real roadways rise a little towards the middle, ours are flat. The round lamps in the floor do not shine at night.
+- Simplified: the river of the game is 40 m wide here and lies 3.2 m below the street. The real opening is about 54 m, deeper, with paths along the water below the bridge. The real roadways rise a little towards the middle, ours are flat. The round lamps in the floor do not shine at night. The path by the Segura, which goes below the bridge in reality, goes up to the pavement and over the crossings in the game.
 - No photo is in the game.
 
 Arab baths of Gran Vía (`game/src/banos.ts`), only a story and a sign, checked on 2 January 2027. Everything is from Joaquín Martínez Pino in [Biblio 3W 1085, University of Barcelona](https://www.ub.edu/geocrit/b3w-1085.htm).
