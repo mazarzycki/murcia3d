@@ -59,6 +59,12 @@ export const TOURS: Tour[] = [
     { id: 'Iglesia de la Merced', at: [108, -405.6], text: 'This front was carved from 1711 to 1713. The friars of La Merced collected money to free Christian prisoners. In the upper niche stands the Virgen de los Remedios. Now go through the open door of the university.' },
     { id: 'Campus de la Merced', text: 'Listen, how quiet it is. Pedro Monte designed this courtyard, with columns of marble from the Sierra de los Filabres. In the Civil War the house was a hospital of the International Brigades. Our walk ends here.' },
   ] },
+  { id: 'South of the river', about: 'The Barrio del Carmen, from the garden to the old barracks', metres: 930, stops: [
+    { id: 'Jardín de Floridablanca', text: 'The Carmelites had a monastery on this side of the river, until the flood of 14 October 1651 destroyed it. Follow the green arrows to the church that came after it.' },
+    { id: 'Iglesia del Carmen', text: 'On Wednesday of Holy Week the brotherhood of this church walks through the city in red robes. People call them “los Coloraos”, the red ones. Their museum beside the church opened in September 1994.' },
+    { id: 'Museo de la Ciencia y el Agua', text: 'This low block with its leaning walls held water for the whole city. The real walls are painted too, with plants and animals. The picture you see here is our own. Walk around it and look for the fish.' },
+    { id: 'Cuartel de Artillería', text: 'The engineer Tomás Moreno Lázaro planned these barracks, and up to 355 workers built them. In 1924 he also worked on plans for La Condomina, the football ground. The white tower was for water. Our walk ends here.' },
+  ] },
   { id: 'The Real Murcia route', about: 'Three grounds of the club. Take the tram to the last one', metres: 2100, tram: true, stops: [
     { id: 'Plaza de Toros', text: 'The bullring is from 1887. In 1924 football moved in next door. Follow the green arrows to the old ground, it is only a few steps.' },
     { id: 'La Condomina', text: 'Real Murcia opened this ground at Christmas 1924, against Martinenc of Barcelona. The last match was in November 2006. The name comes from a drain that ran to the Segura beside the pitch.' },

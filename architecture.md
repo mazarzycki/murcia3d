@@ -30,7 +30,7 @@
 | Main page with city flight, settings, help and About | Built |
 | Day and night, lit windows, street lamps, headlights | Built |
 | English and Spanish | Built |
-| Murcia album: 37 postcards with facts, 18 dishes that you eat in bars, cafés, restaurants and bakeries all over the city; signs on both maps, listed as walks on the About page | Built |
+| Murcia album: 40 postcards with facts, 18 dishes that you eat in bars, cafés, restaurants and bakeries all over the city; signs on both maps, listed as walks on the About page | Built |
 | Puente Viejo, Puente Nuevo, bus stops, taxi ranks, Christmas lights | Built, simplified |
 | Graphics setting: high or low | Built, in the menu |
 | Sound: engine, traffic, steps, crashes, horn, river, birds, Cathedral bells | Built from 63 public domain recordings (CC0) |
@@ -191,6 +191,8 @@ murcia-open-world/
     │   ├── nicolas.ts            Church of San Nicolás and Casa Díaz Cassou, as real houses
     │   ├── merced.ts             Universidad, Campus de la Merced: front, tower, open cloister with its garden and the paths into it
     │   ├── mercedchurch.ts       Church of La Merced, as a real house
+    │   ├── cuartel.ts            Cuartel de Artillería: pavilions, library, water tower, trees and paving of the square
+    │   ├── agua.ts               Museo de la Ciencia y el Agua: leaning walls with our own painting
     │   ├── circo.ts              Teatro Circo: entrance in the block of flats and the round roof behind it
     │   ├── seda.ts               Jardín de la Seda: where everything stands, plants, shore and what stops you
     │   ├── sedapark.ts           Jardín de la Seda: chimney, banks, bridges, auditorium, café, playground, ducks
@@ -337,7 +339,7 @@ This is not legal advice.
 - `chunk.ts` packs colours and normals into three bytes each. Positions and surface codes stay at full float precision. Indices use 16 bits unless a batch has more than 65,535 vertices; WebGL reserves index 65,535.
 - `coach.ts`: six steps (walk, look, get in, drive, map, Lola). Each waits until you did it. `hail` in `main.ts` brings a parked taxi to the nearest kerb. Settings > First steps shows it again.
 - `cab.ts`: the Taxi button on the map. `stop` finds where you get out: the pavement of the nearest street for cars, or a footpath a few steps from the place. `exact` is only for the test version, where a ride is free and goes exactly to the point you tapped, also on the rock. `callCab`, `travel` and `arrive` in `main.ts` do the ride: dark, the clock runs, light again when the streets are loaded. `depart` in `traffic.ts` lets the taxi drive away.
-- `tours.ts`: `TOURS` holds the eight walks. A stop is the name of a postcard, or any name with `at`. `Guide` keeps the walk in the wallet (`walk`, and `stamps` for finished ones). Work, missions, races and matches come first; afterwards `plan` goes back to the walk. On foot the way comes from `Sidewalks.walk` (pavements and crossings), in a car from `Navigation.route`. The About page groups the postcards by walk (`WALKS`).
+- `tours.ts`: `TOURS` holds the nine walks. A stop is the name of a postcard, or any name with `at`. `Guide` keeps the walk in the wallet (`walk`, and `stamps` for finished ones). Work, missions, races and matches come first; afterwards `plan` goes back to the walk. On foot the way comes from `Sidewalks.walk` (pavements and crossings), in a car from `Navigation.route`. The About page groups the postcards by walk (`WALKS`).
 - `fans.ts`: one picture of 2048 by 1280 points holds all motifs. `BOARDS` and `SHEETS` were chosen with a search over the map (free ground beside wide roads, not on the tram; blind walls that can be seen from the street) and then looked at one by one.
 - For recessed entrances, solid fronts, steps and pavements, see [Ground and walking routes](#ground-and-walking-routes).
 - `hill.ts`: the rock of Monteagudo. `hill.bin` (113 KB) is a grid of heights every 3 m, made by `build_hill.py` from the official heights.
@@ -401,6 +403,8 @@ This is not legal advice.
 - The Jardín de la Seda: `seda.py` cuts the ground, `seda.ts` has the same shore (a test compares them). Its lakes are not part of the river: `last` takes them out of `river`, `deck` and `rails`, and the material `pond` of the ground `water` is drawn at `LEVEL`, just below the grass. Nobody can fall in: the stones of `BANK` run up to the railings of the bridges, and `addPond` in `collision.ts` keeps things from being put into the water. The builder chooses its trees before the garden is cut out, so every tree in the city keeps its number, and `plantSeda` moves those that stand in the way.
 - `nicolas.ts`: two more entries of `HOUSES`. The church is one low house; nave, crossing, drum and tower stand on it as free fronts (`walls`, in metres along and behind the main front). The round corner of the house is drawn in seven flat pieces (`turn`).
 - `merced.ts`: one entry of `HOUSES` for the whole convent, drawn in metres east and north of its main door (`merced(e, n)`). `addMerced` runs before the houses and the footpaths, like `addMuseum`: it opens the walls for collisions (`foot` of two buildings), lays lawns and sand in the courtyard, adds the paths around the galleries, and moves five trees of the map inside the courtyard without changing their numbers. `arcade` draws one side of the courtyard, `gallery` the wall behind it with its ceilings. `Cloister` has hedges, the well and the low walls that stop you. No lamps or benches are put there (`CLOISTER` in `places.ts`).
+- `cuartel.ts`: each pavilion is one entry of `HOUSES`, made by `pavilion` from its four corners in the order of the land registry (`Box`); `door` is the side with the white entrance. `addCuartel` joins the parts of the arts centre into one outline and makes the planter of the tower an eight-sided low building, so that you cannot step into it. It also adds the glass staircase of the library as a building of its own (style 1962), so that it stops you like a wall. Every wall needs a front, or the game puts ordinary shops in it. `area.json` was widened around the barracks; `drop_barracks_trees` takes the five mapped trees away, so that all later trees keep their number, and `plantCuartel` plants our own.
+- `agua.ts`: the museum is not in the map, so `addAgua` adds it. `lean` draws flat shapes on a leaning wall: `r` of the building is its edge at the top, `foot` its edge on the ground. `mural` paints bands that run through waves, from water at one corner to land at the other.
 - A stop of a walk with `at` is no postcard, for example the church of La Merced. `WALKS` leaves it out.
 - `sidewalks.ts`: in the west, people use the middle of a narrow street with crooked walls; without that the streets south of San Nicolás had no way on foot.
 - `jets.ts`: streams of water as ribbons along the path of the drops, and the surface of basins.

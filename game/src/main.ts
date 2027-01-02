@@ -56,6 +56,8 @@ import { EulaliaSquare, plantEulalia } from './eulaliasquare'
 import { addDig, Dig } from './dig'
 import { addMuseum, guardMuseum, plantMuseum } from './mubam'
 import { addMerced, Cloister, plantMerced } from './merced'
+import { addAgua } from './agua'
+import { addCuartel, plantCuartel } from './cuartel'
 import { guardPrison, plantPrison } from './prison'
 import { guardJuan } from './sanjuan'
 import { guardEsteban } from './sanesteban'
@@ -134,8 +136,8 @@ async function start() {
   const [city, hill] = await Promise.all([loadCity(n => bar.to(0.04 + n * 0.5)), loadHill(), loadMaterials()]), rock = city.sample ? null : hill, horizon = city.sample ? null : await loadHorizon(!rock)
   bar.to(0.74, 5, tr('Building the city'))
   await bar.breathe()
-  const hasGround = addStadium(city), hasRing = addBullring(city) && addRingside(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), isOld = (addMuseum(city), addMerced(city), addOldTown(city)), hasPit = isOld && addRampart(city)
-  if (isOld) { plantSquares(city); plantGarden(city); plantGlorieta(city); plantBanks(city); plantFlores(city); plantCatalina(city); plantClara(city); plantEulalia(city); plantCentre(city); addDig(city); plantMuseum(city); plantPrison(city); plantAvenue(city); plantMalecon(city); plantSeda(city); plantMerced(city); widenBridge(city) }
+  const hasGround = addStadium(city), hasRing = addBullring(city) && addRingside(city), hasArena = addArena(city), hasPlaza = addPlaza(city), isDry = addDryland(city), isOld = (addMuseum(city), addMerced(city), addCuartel(city), addAgua(city), addOldTown(city)), hasPit = isOld && addRampart(city)
+  if (isOld) { plantSquares(city); plantGarden(city); plantGlorieta(city); plantBanks(city); plantFlores(city); plantCatalina(city); plantClara(city); plantEulalia(city); plantCentre(city); addDig(city); plantMuseum(city); plantPrison(city); plantAvenue(city); plantMalecon(city); plantSeda(city); plantMerced(city); plantCuartel(city); widenBridge(city) }
   const world = new Collision(city)
   /** Street entrances have steps; the rock of Monteagudo has its own terrain. */
   const rise = (p: { x: number; z: number }) => world.stepHeight(p) || (rock?.at(p.x, p.z) ?? 0)
