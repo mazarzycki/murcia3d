@@ -1881,7 +1881,7 @@ async function start() {
     camera.setViewOffset(innerWidth, innerHeight, tall ? 0 : -innerWidth * 0.2, tall ? innerHeight * 0.1 : 0, innerWidth, innerHeight)
   }
   let tiled = 0
-  let quiet = 0
+  let quiet = 0, dimmed = 0
   const figures: Figure[] = [], LAMP = new THREE.Color('#f2f6ff')
   /** Draws the city from the roof once, and hands the picture to the terrace. */
   function lookOut() {
@@ -1964,7 +1964,7 @@ async function start() {
     if (!interiors.inside && !seat) grass.draw(eye, driving ?? player, driving ? driving.half + 0.55 : 0.55)
     fans.draw(daylight.night)
     if (march) {
-      lights.dim(march.out ? p => march!.dark(p) : null, eye)
+      if (now - dimmed > 250 || now < dimmed) { dimmed = now; lights.dim(march.out ? p => march!.dark(p) : null, eye) }
       if (!interiors.inside && !seat) art!.draw(eye, now / 1000, daylight.night, quality === 'low')
       else art!.group.visible = false
     }

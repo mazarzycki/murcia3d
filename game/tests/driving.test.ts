@@ -87,6 +87,8 @@ import { addMuseum, guardMuseum, MUBAM, MUSEUM_LAMPS, plantMuseum } from '../src
 import { guardPrison, JAIL_LAMPS, plantPrison, PRISON } from '../src/prison'
 import { follow } from '../src/follow'
 import { advance, Daylight } from '../src/daylight'
+import { easter, isHolyWeek } from '../src/calendar'
+import { company, FLOAT, LONG, Silencio, VIEWS } from '../src/silencio'
 import { missing, translate } from '../src/i18n'
 import { AGAIN, isIPhone } from '../src/iphone'
 import { DISHES, eateries, Food, menuOf, serves, whereFor } from '../src/food'
@@ -1845,4 +1847,53 @@ test('the sign for the Arab baths stands beside its stop, in nobody’s way', ()
   for (let x = BATHS.x - 3; x <= BATHS.x + 3; x += 0.1) { const o = w.push({ x, z: BATHS.z - 0.9 }, 0.4, STREET | THINGS); expect([x, o.x, o.z]).toEqual([x, 0, 0]) } // room to walk past
   expect(Math.hypot(stop.at![0] - BATHS.x, stop.at![1] - BATHS.z)).toBeLessThan(4)
   expect(translate('Arab baths')).toBe('Baños árabes')
+})
+test('Holy Week starts and ends on the right day', () => {
+  const day = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+  expect([2024, 2025, 2026, 2027, 2028, 2038].map(y => day(easter(y)))).toEqual(['2024-3-31', '2025-4-20', '2026-4-5', '2027-3-28', '2028-4-16', '2038-4-25'])
+  for (const [m, d, h, on] of [[3, 18, 23, false], [3, 19, 0, true], [3, 25, 22, true], [3, 28, 23, true], [3, 29, 0, false], [1, 2, 12, false]] as const) expect([m, d, isHolyWeek(new Date(2027, m - 1, d, h))]).toEqual([m, d, on])
+})
+test('the silence procession fits in its streets, and nobody stands in its way', () => {
+  const { c, net } = life()
+  if (c.sample) return // no real streets there
+  const w = new Collision(c), m = new Silencio(w), S = m.stations
+  expect(m.long).toBeGreaterThan(950); expect(m.long).toBeLessThan(1180)
+  for (let i = 0; i < S.length; i++) {
+    const a = S[i], b = S[(i + 1) % S.length]
+    expect([i, Math.hypot(a.x - b.x, a.z - b.z) < 1.1]).toEqual([i, true]) // no jumps
+    for (const o of [-a.wide, 0, a.wide]) expect([i, o, w.isFree(a.x + a.dz * o, a.z - a.dx * o, 0.22)]).toEqual([i, o, true])
+  }
+  // The whole procession at every metre: nobody in a wall, and the float does not touch a house.
+  m.out = true
+  for (m.head = 0; m.head < m.long; m.head += 3) {
+    for (const p of m.people) { const q = m.place(p); expect([m.head, p.role, p.back, w.isFree(q.x, q.z, 0.12)]).toEqual([m.head, p.role, p.back, true]) }
+    const f = m.float(), s = Math.sin(f.heading), k = Math.cos(f.heading)
+    for (const [x, z] of [[-1.05, -1.6], [1.05, -1.6], [-1.05, 1.6], [1.05, 1.6], [-1.05, 0], [1.05, 0], [1.02, 4], [-1.02, 4], [1.02, -4], [-1.02, -4]]) expect([m.head, x, z, w.isFree(f.x + x * k + z * s, f.z - x * s + z * k, 0.04)]).toEqual([m.head, x, z, true])
+  }
+  expect(m.watchers.length).toBeGreaterThan(150)
+  for (const p of m.watchers) { expect([p.n, w.isFree(p.x, p.z, 0.2)]).toEqual([p.n, true]); expect(S.every(s => Math.hypot(s.x - p.x, s.z - p.z) > s.wide + 0.3)).toBe(true) }
+  for (const v of VIEWS) expect([v.name, w.isFree(v.x, v.z, 0.35), S.some(s => Math.hypot(s.x - v.x, s.z - v.z) < 9), S.every(s => Math.hypot(s.x - v.x, s.z - v.z) > s.wide + 0.5)]).toEqual([v.name, true, true, true])
+  const shut = m.closed(net)
+  expect(shut.size).toBeGreaterThan(0)
+  // Cars do not choose a closed street, and everything opens again.
+  const t = new Traffic(net, w, [], Math.random, () => ({ colour: 0, kind: 0 })), had = () => (t as unknown as { good: Set<unknown> }).good.size, all = had()
+  t.close(shut); expect(had()).toBeLessThan(all); expect(had()).toBeGreaterThan(all * 0.9); t.close(null); expect(had()).toBe(all)
+})
+test('the silence procession comes at night, walks, rests and goes away unseen', () => {
+  const { c } = life()
+  if (c.sample) return
+  const w = new Collision(c), m = new Silencio(w), me = { ...VIEWS[0] }, run = (s: number, night: boolean, hide = true) => { for (let i = 0; i < s * 60; i++) m.step(1 / 60, me, night, true, () => hide) }
+  let bells = 0, drums = 0
+  m.onBell = () => bells++; m.onDrum = () => drums++
+  run(20, false); expect([m.out, bells, drums]).toEqual([false, 0, 0])
+  run(1, true); expect(m.out).toBe(true); expect(m.far(me)).toBeGreaterThan(18)
+  let least = 99, rested = false
+  for (let k = 0; k < 220; k++) { run(1, true, false); least = Math.min(least, m.far(me)); rested ||= m.down > 0.9 }
+  expect(least).toBeLessThan(6); expect(rested).toBe(true); expect(bells).toBeGreaterThan(3); expect(drums).toBeGreaterThan(80)
+  // You cannot walk through it, from both sides
+  for (const side of [-1, 1]) { const p = m.at(m.head - FLOAT, side * 3), goal = m.at(m.head - FLOAT, -side * 3); for (let i = 0; i < 300; i++) { const d = Math.hypot(goal.x - p.x, goal.z - p.z); p.x += ((goal.x - p.x) / d) * 0.05; p.z += ((goal.z - p.z) / d) * 0.05; m.push(p, 0.3) } expect(Math.hypot(goal.x - p.x, goal.z - p.z)).toBeGreaterThan(3.5) }
+  const seen = m.at(m.head - 20); me.x = seen.x + 5; me.z = seen.z
+  run(3, false, false); expect(m.out).toBe(true) // not while you look at it
+  me.x += 900; run(1, false); expect(m.out).toBe(false)
+  const all = company(); expect([all.filter(p => p.role === 'bearer').length, all.filter(p => p.role === 'lantern').length, all.filter(p => p.role === 'drum').length]).toEqual([32, 14, 6]); expect(Math.max(...all.map(p => p.back))).toBeLessThanOrEqual(LONG)
 })
