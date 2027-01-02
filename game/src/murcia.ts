@@ -41,6 +41,9 @@ const CARDS: [find: string, title: string, fact: string, /** For sights that the
   ['Campus de la Merced', 'Campus de la Merced', 'The cloister of an old convent. In 1604 a mason got the order for its 72 marble columns. The University of Murcia has been in this house since 1935.', [116.5, -442.1]],
   ['Museo Salzillo', 'Museo Salzillo', 'The museum of the sculptor Francisco Salzillo, who was born in Murcia in 1707. It keeps the groups of figures that he carved for the procession of Good Friday, and a nativity scene with more than 500 small figures.', [-851, -300]],
   ['', 'Jardín de la Seda', 'A large silk factory worked here until the middle of the 20th century. Its brick chimney still stands beside the lake. The garden opened in 1990, with two lakes, a stream and many kinds of trees.', [-940, -529]],
+  ['Iglesia del Carmen', 'Iglesia del Carmen', 'Work on this church began in 1721 and ended in 1769. The museum next door belongs to a brotherhood, the Archicofradía de la Sangre. It keeps the Cristo de la Sangre, carved by Nicolás de Bussy in 1693.', [-127.3, 477.4]],
+  ['Museo de la Ciencia y el Agua', 'Museo de la Ciencia y el Agua', 'The water for the city was once kept here. The old tanks became a museum in stages, from 1996 to 1998, with a planetarium and a room about water.', [-441, 354.6]],
+  ['Cuartel de Artillería', 'Cuartel de Artillería', 'These barracks were built from 1921 to 1925. The artillery stayed until 1995, and three years later the city got the land and the houses. Today they hold museums, a library and a centre for new art.', [-527.5, 594]],
 ]
 export interface Card extends Vec { id: string; fact: string; /** Its name in the map data. */ place: string }
 export interface Spot extends Vec { name: string; kind: 'garage' | 'delivery' | 'race'; id?: string }

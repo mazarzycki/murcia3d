@@ -256,6 +256,26 @@ San Nicolás de Bari and Casa Díaz Cassou (`game/src/nicolas.ts`), checked on 3
 - Guessed: all heights (tower of the church about 33 m with its cross, house about 13 m without the round top), the eastern and northern walls of the church, the number of windows on the yellow side of the house, the walls towards the yards.
 - No photo is in the game.
 
+Cuartel de Artillería (`game/src/cuartel.ts`), checked on 1 January 2027.
+
+- Planned as barracks for the infantry, "Jaime I el Conquistador", by the military engineer Tomás Moreno Lázaro. First stone on 11 December 1921, handed over on 24 November 1925, up to 355 workers. In June 1924 he also worked on a project for the football ground La Condomina. The artillery came in 1933, its last unit stayed until 1995, and the city got the land and buildings in 1998: [Náyades 10, Ricardo Montes Bernárdez](https://www.regmurcia.com/docs/nayades/N010/N10-008.pdf). The Spain Film Commission gives 1921 to 1926.
+- Today: Centro Párraga and CENDEAC in pavilion 5, neo-Mudéjar style with strong colours ([city brochure of the Barrio del Carmen](https://www.turismoregiondemurcia.es/catalogos/OTMURCIA36827211poliptico_barrio_del_carmen_esp.pdf)); museums, a library and exhibition rooms (Náyades).
+- Outlines come from the land registry, roofs and the cross on the square from the official aerial photograph (PNOA), fronts from photographs on Wikimedia Commons: "Murcia - Cuartel de Artillería 10", "Murcia - Cuartel de Artillería, Torre de Agua 1, 3 and 6", "Conservatorio de Música de Murcia", "Centroparragamurcia", "Murcia - Biblioteca Río Segura 1".
+- Measured on photographs: 17 windows on a long side, ledge 13.5 m high, entrance 5.3 m wide. They can be wrong by a few decimetres.
+- Guessed: height of the water tower (about 23 m), the sides that no photograph shows, the order of the windows on the library, the east pavilion as a whole, the size of the glass staircase at the library, and the exact place of the trees. The banners on the tower are left out.
+
+Museo de la Ciencia y el Agua (`game/src/agua.ts`), checked on 1 January 2027.
+
+- Opened in stages from 1996 to 1998 in the old water tanks of the city, with a room about water, the Sala Descubre and a planetarium: [city brochure of the Barrio del Carmen](https://www.turismoregiondemurcia.es/catalogos/OTMURCIA36827211poliptico_barrio_del_carmen_esp.pdf).
+- It is missing in our map data. Outline measured on the official aerial photograph (59 by 40 m), leaning walls, windows and doors from photographs on Wikimedia Commons: "Murcia - Museo de la Ciencia y el Agua 1 and 3", "Fachadamurcia".
+- The real walls are painted all around with plants, animals and water. That picture belongs to its artist, so ours is different: only the colours are similar. The walk says so.
+- Guessed: height (3.8 m), number of windows on each side, the two sides towards the school.
+
+Church of El Carmen, more facts for the postcard and the walk, checked on 1 January 2027.
+
+- The monastery of the Carmelites was destroyed by the flood of 14 October 1651. First stone of today's church on 14 September 1721, finished in 1769. The procession of the Coloraos leaves here on Wednesday of Holy Week: [Murcia Today](https://murciatoday.com/iglesia-arciprestal-de-nuestra-señora-del-carmen-murcia_24910-a.html).
+- The museum of the Archicofradía de la Sangre opened on 9 September 1994 and shows the Cristo de la Sangre (1693) by Nicolás de Bussy: [city brochure of the Barrio del Carmen](https://www.turismoregiondemurcia.es/catalogos/OTMURCIA36827211poliptico_barrio_del_carmen_esp.pdf).
+
 Teatro Circo (`game/src/circo.ts`), checked on 1 January 2027.
 
 - Opened on 5 November 1892. The architect was Justo Millán, who also built the bullring and worked on the Teatro Romea after its fires. The businessman Enrique Villar had it built, and it was first called Teatro Circo Villar. It became a cinema, closed in 1984, stood empty for 27 years and opened again in 2011 as a theatre of the city ([history](https://www.teatrocircomurcia.es/historia.php) and [building](https://www.teatrocircomurcia.es/edificio.php) on its own site, [Spanish Wikipedia](https://es.wikipedia.org/wiki/Teatro_Circo_(Murcia)), [My Murcia](https://mymurcia.com/en/murcia/info/1313-what-to-see/circus-theatre)).

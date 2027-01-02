@@ -77,6 +77,8 @@ import { SALZILLO } from '../src/salzillo'
 import { ESTEBAN, guardEsteban } from '../src/sanesteban'
 import { addDig, Dig, DIG_LAMPS } from '../src/dig'
 import { addMerced, Cloister, merced, MERCED, plantMerced } from '../src/merced'
+import { addAgua, AGUA } from '../src/agua'
+import { addCuartel, CUARTEL, plantCuartel, TOWER } from '../src/cuartel'
 import { MERCED_CHURCH } from '../src/mercedchurch'
 import { CIRCO } from '../src/circo'
 import { addMuseum, guardMuseum, MUBAM, MUSEUM_LAMPS, plantMuseum } from '../src/mubam'
@@ -188,7 +190,7 @@ test('cars obey one-way streets, people on foot do not', () => {
 })
 test('traffic keeps moving, stays out of buildings and drives around by itself', () => {
   const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
-  addMerced(c) // the way into its cloister
+  addMerced(c); addCuartel(c); addAgua(c) // the way into its cloister, and the science museum
   const w = new Collision(c), cars: Vehicle[] = [], rnd = seeded(3), net = new Navigation(c)
   const t = new Traffic(net, w, cars, rnd, () => ({ colour: 0, kind: 0 })), p = new Pedestrians(net, w, rnd, 40)
   t.resize(24)
@@ -312,12 +314,12 @@ test('lights never show green to crossing streets at the same time', () => {
 test('every postcard, bar and garage can be reached on foot', () => {
   const { c, w, net } = life(), all = [...cards(c, net), ...spots(c, net)]
   for (const p of all) expect([p, w.isFree(p.x, p.z, 0.4)]).toEqual([p, true])
-  if (!c.sample) { expect(cards(c, net).length).toBe(35); expect(spots(c, net).length).toBeGreaterThanOrEqual(5) }
+  if (!c.sample) { expect(cards(c, net).length).toBe(38); expect(spots(c, net).length).toBeGreaterThanOrEqual(5) }
 })
 test('the tour lists every postcard once, and the signs on the map do not cover each other', () => {
   const { c, net } = life(), all = cards(c, net), ids = WALKS.flatMap(([, l]) => l)
   expect(new Set(ids).size).toBe(ids.length)
-  expect(ids.length).toBe(37) // two of them come with the stadiums
+  expect(ids.length).toBe(40) // two of them come with the stadiums
   for (const p of all) expect(ids).toContain(p.id)
   for (const t of [...WALKS.map(([n]) => n), '7 found', '23 to discover', 'You have found 7 of 30 postcards.']) translate(t)
   expect([...missing]).toEqual(expect.not.arrayContaining(WALKS.map(([n]) => n)))
@@ -1232,7 +1234,7 @@ test('the loading bar follows the download', async () => {
 
 test('the real houses around the Cathedral stand on their own buildings, and you can still walk everywhere', () => {
   const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City
-  addMuseum(c); addMerced(c) // the gate in its courtyard is not in the map, nor the way into the cloister
+  addMuseum(c); addMerced(c); addCuartel(c); addAgua(c) // the gate in its courtyard is not in the map, nor the way into the cloister
   expect(addOldTown(c)).toBe(!c.sample)
   if (c.sample) return // the small test city has no Cathedral square
   expect(HOUSES.filter((_, i) => !c.buildings.some(b => b.f === i)).map(h => h.name)).toEqual([])
@@ -1256,7 +1258,7 @@ test('the real houses around the Cathedral stand on their own buildings, and you
       walls += a.idx.length / 3
     }
   }
-  expect(walls).toBeLessThan(1700000) // all tiles with such houses together; what is close by is far less
+  expect(walls).toBeLessThan(1800000) // all tiles with such houses together; what is close by is far less
   // Awnings, cross, fountain and pots: nobody walks into them, and the player gets around them.
   const w = new Collision(c), before = new Collision(c), squares = new Squares(w), clear = (x: number, z: number) => w.isFree(x, z, 0.4)
   expect(squares.group.children.length).toBe(3)
@@ -1791,4 +1793,19 @@ test('La Merced: the open door leads into the cloister, its low walls have one g
   const way = walks.walk({ x: 17, z: -442 }, { x: merced(8.3, 10.8)[0], z: merced(8.3, 10.8)[1] }); expect(way && way.metres < 260).toBe(true)
   for (const [x, z] of [[18, -442.9], [108, -405.6], [104.9, -430]]) expect([x, z, w.isFree(x, z, 0.35)]).toEqual([x, z, true])
   for (const m of yard.group.children as Mesh[]) expect(m.geometry.getAttribute('position').array.every(Number.isFinite)).toBe(true)
+}, 60000)
+
+test('Barrio del Carmen: the barracks stand around a free square, and nobody walks through the science museum', () => {
+  const c = JSON.parse(readFileSync('public/world/city.json', 'utf8')) as City, trees = c.trees.length, n = c.buildings.length
+  addCuartel(c); addAgua(c); expect(c.buildings.length).toBe(c.sample ? n : n - 2) // five parts of the arts centre became one; the museum and a staircase are new
+  if (!addOldTown(c)) return
+  plantCuartel(c); expect(c.trees.length).toBe(trees)
+  for (const o of [...CUARTEL, ...AGUA]) { const i = HOUSES.indexOf(o), mine = c.buildings.filter(b => b.own === i); expect([o.name, mine.length]).toEqual([o.name, 1]); expect([o.name, mine[0].line?.length ?? 0]).toEqual([o.name, o.fronts.length]) }
+  const w = new Collision(c), net = new Navigation(c), walks = new Sidewalks(net, w), solid = new Solids(c, w)
+  for (let i = 0; i < 80; i++) solid.step({ x: -540, z: 600 })
+  expect(c.buildings.filter(b => [...CUARTEL, ...AGUA].some(o => HOUSES.indexOf(o) === b.own)).flatMap(b => b.e).every(e => e === -2)).toBe(true) // no shops of ordinary houses in these walls
+  for (const [x, z] of [[-527.5, 594], [-441, 354.6], [-127.3, 477.4], [-560, 592], [-500, 570], [-592, 618], [-545, 655]]) expect([x, z, w.isFree(x, z, 0.35)]).toEqual([x, z, true])
+  for (const [x, z] of [[-491, 561], [-561, 626], [-589, 650], [-498, 625], [-554, 562], [-425, 375], [-603, 607], TOWER]) for (let k = 0; k < 12; k++) expect([x, z, k, w.clear({ x: x + Math.sin(k * 0.5236) * 45, z: z + Math.cos(k * 0.5236) * 45 }, { x, z }, 0.5) < 1]).toEqual([x, z, k, true]) // walls all around
+  for (const [a, b] of [[[-527.5, 594], [-441, 354.6]], [[-588, 618], [-460, 575]]]) { const way = walks.walk({ x: a[0], z: a[1] }, { x: b[0], z: b[1] }); expect([a, !!way && way.metres < 440]).toEqual([a, true]) }
+  const own = c.planted!; for (let i = 0; i < own.length; i += 6) if (own[i] < -470 && own[i] > -625 && own[i + 1] > 500) expect([own[i], own[i + 1], c.buildings.some(b => { let hit = false; const r = b.r[0]; for (let k = 0, j = r.length - 2; k < r.length; j = k, k += 2) if ((r[k + 1] > own[i + 1]) !== (r[j + 1] > own[i + 1]) && own[i] < ((r[j] - r[k]) * (own[i + 1] - r[k + 1])) / (r[j + 1] - r[k + 1]) + r[k]) hit = !hit; return hit })]).toEqual([own[i], own[i + 1], false]) // no tree in a house
 }, 60000)

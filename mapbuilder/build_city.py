@@ -725,6 +725,7 @@ def build(sample: bool = False) -> dict:
     if not sample:
         city["street"]["stops"] = without_bays(city["street"]["stops"])
         west_last(city)
+        drop_barracks_trees(city["trees"])
         malecon_gather(city["trees"])
         seda_last(city)
     check(city)
@@ -807,6 +808,11 @@ def is_ground(shape, lots, osm_buildings) -> bool:
     if sum(shape.intersection(a).area for a in lots if a.intersects(shape)) > 0.6 * shape.area and shape.area > 150:
         return True
     return DRY.contains(shape.centroid) and shape.area > 150 and 4 * math.pi * shape.area / shape.length ** 2 < 0.19
+
+
+def drop_barracks_trees(trees: list[float]) -> None:
+    """The five mapped trees around the barracks go. The game plants its own there (game/src/cuartel.ts), and all later trees keep their number."""
+    trees[:] = [v for x, z in zip(trees[::2], trees[1::2]) if not (-640 < x < -537 and 498 < z < 705) for v in (x, z)]
 
 
 def grove_trees(field, groves) -> list[Point]:

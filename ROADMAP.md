@@ -164,10 +164,10 @@ Each one needs a real look, a checked text in two languages, a postcard and a pl
 | C, river | Puente del Hospital, the lost Arab baths of Gran Vía (only a story and a sign) | Added to the river walk and to Islamic Murcia |
 
 - [x] Part A: Teatro Circo, the university of La Merced with its cloister, which you can walk into, and the church beside it; two postcards and an eighth guided walk
-- [ ] Part B
+- [x] Part B: the barracks around their square with the white water tower (the map now ends 90 metres further west there), the science museum with its leaning painted walls, the church of El Carmen as a stop; three postcards and a ninth guided walk
 - [ ] Part C
 
-**Done when:** the album has 41 postcards (37 after part A) and none of them stands in front of a plain house.
+**Done when:** the album has 41 postcards (37 after part A, 40 after part B) and none of them stands in front of a plain house.
 
 ## 5. Spring festivals
 
@@ -326,6 +326,8 @@ They are honest gaps, listed in [FACTS.md](FACTS.md). A photo of any of these fr
 | Calle Trapería 34 and 36 | The front, hidden by nets on all photos |
 | The west | Floors of the houses beside the motorway MU-33, west of x = -1045, where our copy of the land registry ends; the trees behind the motorway; its bridges and slip roads |
 | Teatro Circo | Where exactly the entrance lies in the block of flats, and the walls towards the lanes |
+| Cuartel de Artillería | Height of the water tower, the east pavilion, the back of the other pavilions, the sides of the library |
+| Museo de la Ciencia y el Agua | Height, the sides towards the school |
 | La Merced | Inside of the door on Calle Santo Cristo and the way to the cloister, the wings towards the campus, the side walls of the church |
 | Avenida Alfonso X | Two white stones on dark platforms: we do not know what they remember |
 | La Condomina | Floodlights, gate in Calle Amberes, inside of the passages |
@@ -368,7 +370,7 @@ Food in the whole city, the city side of the Molinos del Río, the postcard at T
 | Teatro Circo | Theatre and circus of 1892 by Justo Millán, closed for 27 years, open again since 2011 | [Murcia Today](https://murciatoday.com/teatro-circo-murcia_13616-a.html), [My Murcia](https://mymurcia.com/en/murcia/info/1313-what-to-see/circus-theatre) |
 | Universidad, Campus de la Merced | Cloister designed by Pedro Monte, begun in 1604, in a former convent | [Heritage office of the Region](https://patrimoniocultural.carm.es/documents/1806272/1814999/30LAMERC.pdf/2b4a5422-b376-48cc-9303-35ea03b084c3) |
 | Iglesia del Carmen and Museo de la Sangre | Cristo de la Sangre by Nicolás de Bussy, 1693, and the procession of the Coloraos | [Murcia Today](https://murciatoday.com/iglesia-arciprestal-de-nuestra-señora-del-carmen-murcia_24910-a.html) |
-| Cuartel de Artillería | Barracks of 1921 to 1926, now music, city and university | [Spain Film Commission](https://spainfilmcommission.com/en/?p=11141) |
+| Cuartel de Artillería | Barracks of 1921 to 1925, now museums, library and arts centre | [Náyades 10](https://www.regmurcia.com/docs/nayades/N010/N10-008.pdf) |
 | Museo de la Ciencia y el Agua | In the old water tanks of the city, since 1996 | [Guía Repsol](https://www.guiarepsol.com/es/fichas/museo/museo-de-la-ciencia-y-el-agua-179950/) |
 | Puente del Hospital | Widened by Santiago Calatrava, 1993 to 1999 | [Calatrava](https://calatrava.com/projects/puente-hospital-murcia.html) |
 | Lost Arab baths, Gran Vía | Only a story: they were pulled down for the street | [Biblio 3W](https://www.ub.edu/geocrit/b3w-1085.htm) |
