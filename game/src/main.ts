@@ -27,6 +27,9 @@ import { bikeLamps, Bikes, isBike, KICK, MOTORCYCLE, SCOOTER } from './bikes'
 import { CarFleet, STREET_KINDS, TAXI } from './carModels'
 import { DISHES, eateries, Food, menuOf, whereFor, type Dish } from './food'
 import { asPlaces, cards, isChristmas, spots } from './murcia'
+import { isHolyWeek } from './calendar'
+import { Silencio, VIEWS } from './silencio'
+import { SilencioArt } from './silencioart'
 import { arrows, Guide, WALKS, type Tour } from './tours'
 import { Fans, proudLamps } from './fans'
 import { Trail } from './trail'
@@ -279,6 +282,25 @@ async function start() {
   ], isChristmas(new Date()), isOld ? [...tables(), ...floresTables(), ...catalinaTables(), ...traperiaTables(), ...avenueTables(), ...(hasPlaza ? redondaTables() : [])] : [])
   const terraces = new Terraces(clutter, world, isOld ? avenueBenches() : []), dogs = new Dogs(scene, world, roads), riders = new Riders(scene, roads, world, signals, dice, e => traffic.leads(e))
   riders.taken = (n, last, h) => traffic.taken(n, last, h)
+  // ---- the silence procession of Holy Week
+  let week: 'auto' | 'on' | 'off' = 'auto', march: Silencio | null = null, art: SilencioArt | null = null, shownMarch = false, closed = false, silent = 0
+  try { const k = localStorage.getItem(`${SAVE}-week`); if (k === 'on' || k === 'off') week = k } catch { /* follows the calendar */ }
+  const marching = () => !city.sample && isOld && (week === 'on' || (week === 'auto' && isHolyWeek(new Date())))
+  function prepareMarch() {
+    if (march || !marching()) return
+    march = new Silencio(world, [...[...clutter.cells.values()].flat().filter(t => t.kind !== 'tree'), ...cars.filter(c => !traffic.has(c))])
+    art = new SilencioArt(scene, march)
+    march.onBell = p => sound?.stroke(p)
+    march.onDrum = (p, strong) => sound?.muffled(p, strong)
+    walkers.watch = p => march!.stand(p)
+  }
+  const watching: Person[] = [], faces: Person[] = [] // those who stand at the edge of the street, and how they look
+  function spectator(w: { x: number; z: number; heading: number; n: number }) {
+    const p = (faces[w.n] ??= new Person({ ...randomLook(dice), plain: true }))
+    p.x = w.x; p.z = w.z; p.heading = w.heading
+    return p
+  }
+  prepareMarch()
   const beacons = new Beacons(scene), trail = new Trail(scene)
   city.places.push(...asPlaces(places))
   const food = new Food(eateries(city, world, houseDoors))
@@ -1178,6 +1200,10 @@ async function start() {
       era = era === 'auto' ? 'day' : era === 'day' ? 'night' : 'auto'
       try { localStorage.setItem(`${SAVE}-time`, era) } catch { /* not remembered */ }
     } },
+    ...(city.sample || !isOld ? [] : [
+      { title: 'Silence procession', text: week === 'auto' ? 'By the calendar: every night of Holy Week, from 22:00. The real one walks on Maundy Thursday.' : week === 'on' ? 'On: every night from 22:00. Choose “Always night” above to see it at once.' : 'Off, also in Holy Week', choices: ([['auto', 'Calendar'], ['on', 'On'], ['off', 'Off']] as const).map(([k, label]) => ({ label, now: week === k, act: () => { week = k; try { localStorage.setItem(`${SAVE}-week`, k) } catch { /* only for this visit */ } prepareMarch() } })) },
+      ...(begun && marching() && !busy() && !interiors.inside ? [{ title: 'Where to watch it', text: 'It walks through the old town and comes to you when you stand on its way.', button: 'Show the way', act: () => { const at = spotOutside(), [v] = [...VIEWS].sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z)); goal = { ...v }; route = null; planWait = 0; backToMenu = false; closePanel() } }] : []),
+    ]),
     ...(!newcomer() && !coach.on && !seat && !story.mission && !race.running && !police.stars && !interiors.inside ? [{ title: 'First steps', text: 'A short guide for new players: walking, driving and the map', button: 'Show', act: () => { backToMenu = false; closePanel(); coach.start(!story.done) } }] : []),
     { title: 'Sound', text: soundOn ? 'On' : 'Off', button: soundOn ? 'Turn off' : 'Turn on', act: () => {
       soundOn = !soundOn
@@ -1346,6 +1372,7 @@ async function start() {
       guests: interiors.inside || seat ? 0 : terraces.people.filter(p => p.pose && Math.abs(p.x - at.x) < 16 && Math.abs(p.z - at.z) < 16).length,
       hall: !!interiors.inside && interiors.inside.height > 9,
       night: daylight.night,
+      hush: silent,
       siren: police.chasing.map(u => u.car).sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0] ?? null,
     }, dt)
   }
@@ -1581,14 +1608,35 @@ async function start() {
   }
 
   tram.onBell = p => sound?.tram(p)
-  /** A tram pushes a car aside. */
-  function shove(c: Vehicle) {
+  /** A tram pushes a car aside. The procession only stops it. */
+  function shove(c: Vehicle, by: { push(p: { x: number; z: number }, r: number): unknown }, soft = false) {
     for (const e of [c.size.axle, -c.size.axle]) {
       const p = { x: c.x + Math.sin(c.heading) * e, z: c.z + Math.cos(c.heading) * e }, x = p.x, z = p.z
-      if (!tram.push(p, c.size.radius)) continue
+      if (!by.push(p, c.size.radius)) continue
       c.x += p.x - x; c.z += p.z - z
+      if (soft) { c.vx *= 0.5; c.vz *= 0.5; continue }
       if (Math.hypot(c.vx, c.vz) > 3) c.impact = c.jolt = Math.hypot(c.vx, c.vz) * 0.6
       c.vx *= 0.7; c.vz *= 0.7
+    }
+  }
+  /** The procession walks at night, while you have time for it. */
+  function stepMarch(me: { x: number; z: number }) {
+    const h = now24(), on = marching(), m = march!, was = m.out
+    m.step(STEP, me, on && (h >= 22 || h < 5), !busy() && !interiors.inside && !police.stars, hidden)
+    if (!on && m.out && !begun) m.out = false
+    if (m.out !== closed) {
+      closed = m.out
+      const shut = closed ? m.closed(roads) : null
+      traffic.close(shut)
+      riders.shut = shut
+    }
+    silent = m.out && !interiors.inside ? m.hush(me) : 0
+    if (!m.out && !was) return
+    if (driving) shove(driving, m, true)
+    else if (player.y === 0) { m.push(player, 0.3); for (const w of watching) { const dx = player.x - w.x, dz = player.z - w.z, d = Math.hypot(dx, dz); if (d < 0.5 && d > 1e-3) { player.x += (dx / d) * (0.5 - d); player.z += (dz / d) * (0.5 - d) } } world.push(player, 0.35, STREET | LOOSE) }
+    if (!shownMarch && m.far(me) < 16 && begun) {
+      shownMarch = true
+      toast('The silence procession', 'On Maundy Thursday the lights go out and the whole street is silent. The pointed hoods are an old habit of penance: nobody is seen, and all are the same. Here it walks on every night of Holy Week.', 14)
     }
   }
   let crowded = false // extra traffic around the ground
@@ -1662,7 +1710,7 @@ async function start() {
     const me = spotOutside()
     interiors.step(STEP, player)
     energy -= STEP
-    hour = advance(hour, STEP)
+    hour = advance(hour, silent > 0.3 ? STEP * 0.12 : STEP) // the night waits while you watch the procession
     const late = isNight(now24())
     traffic.share = late ? 0.55 : 1
     walkers.share = late ? 0.4 : 1
@@ -1674,9 +1722,11 @@ async function start() {
     const people = [...walkers.list, ...police.units.flatMap(u => u.officer ?? []), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...match.fans.map(f => f.p), ...terraces.people.filter(p => !p.pose), ...riders.list.filter(p => p.lying > 0)]
     motorway.step(STEP, me)
     tram.step(STEP, me, cars, driving ? [...walkers.list, ...riders.list] : [...walkers.list, ...riders.list, player])
-    if (driving) shove(driving)
+    if (driving) shove(driving, tram)
     else if (player.y === 0) tram.push(player, 0.35)
+    if (march) stepMarch(me)
     traffic.riders = riders.list.map(p => ({ x: p.bike.x, z: p.bike.z, heading: p.bike.heading, v: p.v, still: p.still, to: p.to, dist: p.dist, last: p.last }))
+    if (march?.out) for (const p of march.points()) people.push({ ...p, pace: 1 } as unknown as (typeof people)[0])
     traffic.step(STEP, me, driving ? people : [...people, player], hidden)
     lawAndOrder()
     police.step(STEP, me, driving, hidden)
@@ -1831,6 +1881,7 @@ async function start() {
     camera.setViewOffset(innerWidth, innerHeight, tall ? 0 : -innerWidth * 0.2, tall ? innerHeight * 0.1 : 0, innerWidth, innerHeight)
   }
   let tiled = 0
+  let quiet = 0
   const figures: Figure[] = [], LAMP = new THREE.Color('#f2f6ff')
   /** Draws the city from the roof once, and hands the picture to the terrace. */
   function lookOut() {
@@ -1867,11 +1918,13 @@ async function start() {
     const indoors = !!interiors.inside
     indoorSun.intensity = indoors ? 1.25 : 0
     if (seat) { fill.color.lerp(LAMP, daylight.night); fill.groundColor.lerp(LAMP, daylight.night * 0.6); fill.intensity += daylight.night * 1.15; sun.color.lerp(LAMP, daylight.night); sun.intensity += daylight.night * 0.6 } // floodlights
+    quiet += (silent * daylight.night - quiet) * Math.min(1, dt * 1.5)
+    if (quiet > 0.01) { fill.intensity *= 1 - 0.42 * quiet; sun.intensity *= 1 - 0.3 * quiet } // the street lights are off
     scenery.group.visible = !seat // nothing of the city can be seen from the stands
     if (interiors.inside?.home) { indoorSun.intensity = 1.35 - daylight.night * 0.3; tiled += ((interiors.inside.home.see(player, quality !== 'low') ? 1 : 0) - tiled) * Math.min(1, dt * 4) }
     if (indoors) { fill.color.set('#fff1dc'); fill.groundColor.set(interiors.inside?.home ? '#dccbb4' : '#a8896a'); fill.intensity = interiors.inside?.home ? 1.95 - daylight.night * 0.45 : 1.95; sun.intensity = 0 }
     if (interiors.inside?.home) { fill.color.lerp(LAMP, tiled * 0.7); fill.groundColor.lerp(LAMP, tiled * 0.45); fill.intensity += tiled * 0.9 } // white tiles make a bright room
-    dark.night.value = daylight.night
+    dark.night.value = daylight.night * (1 - 0.84 * quiet) // shops and windows too
     dark.high.value.copy(daylight.top); dark.low.value.copy(daylight.low)
     dark.awake.value = h > 12 ? Math.max(0.12, 0.62 - Math.max(0, h - 21.5) * 0.17) : h < 5 ? 0.1 : 0.3 // people go to bed
     fleet.shine(1 - daylight.night * 0.86)
@@ -1910,6 +1963,11 @@ async function start() {
     grass.mesh.visible = !interiors.inside && !seat && grass.count > 0
     if (!interiors.inside && !seat) grass.draw(eye, driving ?? player, driving ? driving.half + 0.55 : 0.55)
     fans.draw(daylight.night)
+    if (march) {
+      lights.dim(march.out ? p => march!.dark(p) : null, eye)
+      if (!interiors.inside && !seat) art!.draw(eye, now / 1000, daylight.night, quality === 'low')
+      else art!.group.visible = false
+    }
     lights.draw(daylight.night, cars, driving, eye, c => (c.bike ? bikeLamps(c.kind) : CarFleet.lens(c)))
     if (driving && driving.damage > 0.45 && Math.random() < dt * 14 * driving.damage) puffs.push({ x: driving.x + Math.sin(driving.heading) * 1.6, y: 0.9 + driving.y, z: driving.z + Math.cos(driving.heading) * 1.6, age: 0 })
     smoke.begin()
@@ -1938,18 +1996,24 @@ async function start() {
     }
     for (const s of [...signs, ...tramSigns, ...(arenaSign ? [arenaSign] : [])]) { // larger from afar, so they can be read across a square
       const d = Math.hypot(s.position.x - eye.x, s.position.z - eye.z), k = Math.max(1, Math.min(2.4, d / 12))
-      s.visible = begun && !seat && d < 110 && d > 4.4 && world.clear(at, s.position, 2.5) === 1
+      s.visible = begun && !seat && quiet < 0.5 && d < 110 && d > 4.4 && world.clear(at, s.position, 2.5) === 1
       s.scale.set(2.9 * k, k, 1)
       s.position.y = 2.8 + k * 0.5
     }
     if (arena && !race.running) marks.push({ x: arenaDoor.x, z: arenaDoor.z, colour: '#ff3b45', size: 1.5 })
     if (!race.running && !penalties.on) for (const q of interiors.rooms) marks.push({ x: q.door.x, z: q.door.z, colour: q.home ? '#ff7a59' : '#ffe2a0', size: 1.1 })
-    beacons.draw(begun ? marks : [], eye, now / 1000)
+    beacons.draw(begun ? (quiet > 0.5 ? marks.slice(0, lead ? 1 : 0) : marks) : [], eye, now / 1000)
     const sway = player.y <= AFLOAT + 0.05 ? Math.sin(now / 500) * 0.05 : 0
     figures.length = 0
     if (!driving && !seat) figures.push({ ...player, y: player.y + sway + (player.y === 0 ? rise(player) : 0), me: true })
     if (driving?.bike) figures.push({ ...player, me: true, ...bikes.seat(driving), y: driving.y, heading: driving.heading, pace: 0, down: 0, flat: 0, pose: bikes.pose(driving, driving.kind === KICK ? 0xf1efe8 : driving.colour) })
     if (!interiors.inside && !seat) figures.push(...bikes.riders(cars, eye))
+    watching.length = 0
+    if (march && !interiors.inside && !seat) { // on Low every third one
+      const reach = quality === 'low' ? 38 : 62, every = quality === 'low' ? 3 : 1
+      for (const w of march.watchers) if (w.here && w.n % every === 0 && Math.hypot(w.x - eye.x, w.z - eye.z) < reach) watching.push(spectator(w))
+      figures.push(...watching)
+    }
     for (const p of walkers.list) if (p.x < 1e5) p.y = world.stepHeight(p) // up on the Malecón, and on steps
     crowd.draw([...figures, ...(league ? league.people : queue), ...(taxi.visible ? [taxi.visible] : []), ...delivery.people, ...story.folk, ...match.people, ...(penalties.on ? [penalties.keeper] : []), ...(interiors.inside?.people ?? []), ...police.units.flatMap(u => u.officer ?? []), ...(choosing ? walkers.list.filter(p => Math.hypot(p.x - eye.x, p.z - eye.z) > 6) : walkers.list), ...(seat || interiors.inside ? [] : [...terraces.people, ...riders.list])], eye)
     splash.update(dt)
@@ -2099,7 +2163,7 @@ async function start() {
   last = now = performance.now()
   // Tests drive the clock themselves with ?manual.
   const manual = new URLSearchParams(location.search).has('manual')
-  if (manual) Object.assign(window, { game: { guide, trail, fans, food, rise, rock, coach, get quality() { return quality }, get ratio() { return ratio }, cab, callCab, frame, get trip() { return trip }, get goal() { return goal }, set goal(v: Goal | null) { goal = v }, set now(v: number) { now = v }, crowd, terraces, dogs, riders, grass, choose, stage, get choosing() { return choosing }, clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
+  if (manual) Object.assign(window, { game: { get march() { return march }, set week(v: 'auto' | 'on' | 'off') { week = v; prepareMarch() }, guide, trail, fans, food, rise, rock, coach, get quality() { return quality }, get ratio() { return ratio }, cab, callCab, frame, get trip() { return trip }, get goal() { return goal }, set goal(v: Goal | null) { goal = v }, set now(v: number) { now = v }, crowd, terraces, dogs, riders, grass, choose, stage, get choosing() { return choosing }, clutter, arena, tickets, attend, goHome, wantHome, save, shower, bathe, get washing() { return !!wash }, cheerOn, get league() { return league }, get seat() { return seat }, toArena, fromArena, arenaDoor, scenery, tram, motorway, bays, ride, sleep, rest, lookOut, get napping() { return !!nap }, interiors, enter, leave, ground, match, penalties, toWorld, toLocal, gate, story, delivery, race, courses, lineUp, say, lights, roads, missing, set hour(v: number) { hour = v }, get hour() { return hour }, tour, aside, draw, set begun(v: boolean) { begun = v }, taxi, police, wallet, signals, places, postcards, chance, act, garage, eat, listen, get sound() { return sound }, get audio() { return audio }, big, openMap, closeMap, plan, get route() { return route }, player, cars, traffic, walkers, setQuality, world, city, input, renderer, step, use, play, pause,
     get driving() { return driving }, set yaw(v: number) { yaw = v }, get camYaw() { return yaw }, set pitch(v: number) { pitch = v },
     // The offline city checker needs the very same models and obstacles as a player. Only exposed with ?manual.
     audit: { indoors, solids, segura, malecon, silk, HOUSES, houseDoors, frontOf, buildChunk, lookOf, hallOf, isCathedral, streetAt, STREET, THINGS: LOOSE, QUAY,

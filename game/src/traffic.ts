@@ -40,9 +40,12 @@ export class Traffic {
   onHonk = (_: Vehicle) => {}
   private starts: { a: number; e: Edge }[] = []
   private good = new Set<Edge>()
+  /** Every street that leads somewhere, also those that are closed tonight. */
+  private every = new Set<Edge>()
   private exits = new Map<number, Vec[]>()
   constructor(private net: Navigation, private world: Collision, private cars: Vehicle[], private rnd: () => number, private make: () => { colour: number; kind: number }, private signals: Signals | null = null, city: City | null = null) {
     this.plan(city)
+    this.every = this.good
     this.group()
     net.nodes.forEach((n, a) => { for (const e of n.to) if (this.good.has(e) && e.d > 6) this.starts.push({ a, e }) })
   }
@@ -57,6 +60,15 @@ export class Traffic {
       })
     }
     N.forEach(n => n.to.forEach(e => { if (e.car) this.good.add(e) }))
+    this.prune()
+  }
+  /** Closes streets for everyone but the player, for example for a procession. Whoever is in them drives out. */
+  close(shut: Set<Edge> | null) {
+    this.good = new Set(shut ? [...this.every].filter(e => !shut.has(e)) : this.every)
+    if (shut) this.prune()
+  }
+  private prune() {
+    const N = this.net.nodes
     for (let changed = true; changed;) {
       changed = false
       N.forEach((_, a) => {
@@ -164,7 +176,7 @@ export class Traffic {
   private choose(from: number, e: Edge): Edge | null {
     const here = this.net.nodes[e.n], a = this.net.nodes[from]
     if (this.exits.has(e.n)) return null
-    const all = here.to.filter(t => t.n !== from && this.good.has(t)), open = all.filter(t => !this.lane(e.n, t).shut), list = open.length ? open : all
+    const good = here.to.filter(t => t.n !== from && this.good.has(t)), all = good.length ? good : here.to.filter(t => t.n !== from && this.every.has(t)), open = all.filter(t => !this.lane(e.n, t).shut), list = open.length ? open : all
     if (!list.length) return null
     const dx = (here.x - a.x) / e.d, dz = (here.z - a.z) / e.d
     const weight = list.map(t => { // mostly straight on, and rather a wide street than an alley
@@ -220,7 +232,7 @@ export class Traffic {
     for (let k = 0; k < tries && starts.length; k++) {
       const s = starts[Math.floor(this.rnd() * starts.length)], lane = this.rnd()
       const v = this.at(s.a, s.e, s.e.d * (0.2 + this.rnd() * 0.6), lane), d = Math.hypot(v.x - me.x, v.z - me.z)
-      if (this.jam.has(s.e) || this.lane(s.a, s.e).shut || d < near || d > far || (d < 150 && !hidden(v.x, v.z)) || !this.world.isFree(v.x, v.z, 1.05)) continue
+      if (!this.good.has(s.e) || this.jam.has(s.e) || this.lane(s.a, s.e).shut || d < near || d > far || (d < 150 && !hidden(v.x, v.z)) || !this.world.isFree(v.x, v.z, 1.05)) continue
       if (this.cars.some(c => c !== not && Math.abs(c.x - v.x) + Math.abs(c.z - v.z) < 12)) continue
       if (this.riders.some(r => Math.abs(r.x - v.x) + Math.abs(r.z - v.z) < 12)) continue
       const n = this.net.nodes[s.a], m = this.net.nodes[s.e.n]
@@ -274,7 +286,7 @@ export class Traffic {
   private idle = new WeakMap<object, number>()
   private count = 0
   /** Streets that lead somewhere. */
-  leads(e: Edge) { return this.good.has(e) }
+  leads(e: Edge) { return this.every.has(e) }
   /** The player's car, which also has rights at junctions. */
   guest: Vehicle | null = null
 
