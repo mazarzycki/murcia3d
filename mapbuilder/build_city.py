@@ -42,7 +42,7 @@ from redonda import CORE, ground as redonda_ground
 from seda import SEDA, ground as seda_ground, last as seda_last
 from malecon import OWN as MALECON, footpaths as malecon_paths, ground as malecon_ground, gather as malecon_gather
 from alfonso import CLOSED, SHORTER, footpaths as avenue_paths, ground as avenue_ground
-from hospital import ROAD as HOSPITAL_ROAD, ROADS as HOSPITAL_ROADS, decks as hospital_decks
+from hospital import ROAD as HOSPITAL_ROAD, ROADS as HOSPITAL_ROADS, decks as hospital_decks, river_path
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
@@ -507,6 +507,7 @@ def build(sample: bool = False) -> dict:
     if not sample:
         avenue_paths(roads)
         malecon_paths(roads)
+        river_path(roads)
     all_water = unary_union(water)
     river = all_water.intersection(bounds)
     for line in river_lines:  # river mapped only as a line: give it a typical width
